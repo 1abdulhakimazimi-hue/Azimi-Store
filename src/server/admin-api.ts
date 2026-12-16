@@ -1,0 +1,353 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  categories,
+  coupons,
+  customers,
+  images,
+  notifications,
+  orders,
+  products,
+  reviews,
+  settings,
+} from "@/db/schema";
+import {
+  ADMIN_COOKIE,
+  checkAdminPassword,
+  clearRate,
+  cookieOpts,
+  makeAdminToken,
+  rateLimit,
+  verifyAdminToken,
+} from "./auth";
+import { body, clientIp, fail, json, num, str } from "./http";
+import { DEFAULT_SETTINGS, ensureSeed } from "./seed";
+
+const STATUSES = ["new", "preparing", "shipped", "delivered", "cancelled"];
+const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
+
+function parseProduct(d: Record<string, unknown>) {
+  const price = num(d.price);
+  const sale = d.salePrice === null || d.salePrice === "" || d.salePrice === undefined ? null : num(d.salePrice);
+  const imgs = Array.isArray(d.images) ? d.images.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
+  return {
+    name: str(d.name, 200),
+    namePs: str(d.namePs, 200) || null,
+    nameEn: str(d.nameEn, 200) || null,
+    description: str(d.description, 3000),
+    descriptionPs: str(d.descriptionPs, 3000) || null,
+    descriptionEn: str(d.descriptionEn, 3000) || null,
+    categoryId: d.categoryId ? num(d.categoryId) : null,
+    price,
+    salePrice: sale && sale > 0 ? sale : null,
+    stock: Math.max(0, num(d.stock, 0)),
+    images: imgs,
+    featured: !!d.featured,
+    active: d.active === undefined ? true : !!d.active,
+  };
+}
+
+function report(unit: "day" | "week" | "month", since: string) {
+  return db.execute(sql`
+    select to_char(date_trunc(${sql.raw(`'${unit}'`)}, created_at at time zone 'Asia/Kabul'), 'YYYY-MM-DD') as label,
+           count(*)::int as orders,
+           coalesce(sum(total), 0)::int as revenue
+    from orders
+    where status <> 'cancelled' and created_at >= now() - ${sql.raw(`interval '${since}'`)}
+    group by 1 order by 1`);
+}
+
+export async function handleAdmin(req: NextRequest, seg: string[]): Promise<NextResponse> {
+  const m = req.method;
+  const [a, b] = seg;
+
+  try {
+    /* ---------- ورود / خروج مدیر ---------- */
+    if (a === "session") {
+      if (m === "POST") {
+        const ip = clientIp(req);
+        if (!rateLimit(`admin:${ip}`, 6, 15 * 60 * 1000)) return fail("TOO_MANY", 429);
+        const d = await body(req);
+        if (!checkAdminPassword(typeof d.password === "string" ? d.password : "")) {
+          await new Promise((r) => setTimeout(r, 600));
+          return fail("LOGIN_INVALID", 401);
+        }
+        clearRate(`admin:${ip}`);
+        const res = json({ ok: true });
+        res.cookies.set(ADMIN_COOKIE, makeAdminToken(), cookieOpts(7));
+        return res;
+      }
+      if (m === "DELETE") {
+        const res = json({ ok: true });
+        res.cookies.delete(ADMIN_COOKIE);
+        return res;
+      }
+      return json({ admin: verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value) });
+    }
+
+    if (!verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) return fail("UNAUTHORIZED", 401);
+    await ensureSeed();
+
+    /* ---------- آمار و گزارش ---------- */
+    if (a === "stats" && m === "GET") {
+      const [[p], [c], [o], [pend], [rv], [rev]] = await Promise.all([
+        db.select({ n: count() }).from(products),
+        db.select({ n: count() }).from(customers),
+        db.select({ n: count() }).from(orders),
+        db.select({ n: count() }).from(orders).where(eq(orders.status, "new")),
+        db.select({ n: count(), avg: sql<number>`coalesce(round(avg(${reviews.rating})::numeric,1)::float,0)` }).from(reviews),
+        db.select({ s: sql<number>`coalesce(sum(${orders.total}),0)::int` }).from(orders).where(sql`${orders.status} <> 'cancelled'`),
+      ]);
+      const [daily, weekly, monthly, top] = await Promise.all([
+        report("day", "14 days"),
+        report("week", "84 days"),
+        report("month", "365 days"),
+        db.execute(sql`
+          select it->>'name' as name, sum((it->>'qty')::int)::int as qty
+          from orders, jsonb_array_elements(items) it
+          where status <> 'cancelled' group by 1 order by 2 desc limit 5`),
+      ]);
+      const sumLast = (rows: { revenue: number; orders: number }[], n: number) =>
+        rows.slice(-n).reduce((s, r) => ({ revenue: s.revenue + r.revenue, orders: s.orders + r.orders }), { revenue: 0, orders: 0 });
+      return json({
+        counts: { products: p.n, customers: c.n, orders: o.n, newOrders: pend.n, reviews: rv.n, avgRating: rv.avg, revenue: rev.s },
+        reports: { daily: daily.rows, weekly: weekly.rows, monthly: monthly.rows },
+        top: top.rows,
+        today: sumLast(daily.rows as never, 1),
+        week: sumLast(daily.rows as never, 7),
+        month: sumLast(daily.rows as never, 30),
+      });
+    }
+
+    /* ---------- بارگذاری عکس ---------- */
+    if (a === "upload" && m === "POST") {
+      const form = await req.formData();
+      const file = form.get("file");
+      if (!(file instanceof File)) return fail("NO_FILE");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return fail("BAD_TYPE");
+      if (file.size > 8 * 1024 * 1024) return fail("TOO_BIG");
+      const data = Buffer.from(await file.arrayBuffer());
+      const [img] = await db.insert(images).values({ mime: file.type, data }).returning({ id: images.id });
+      return json({ url: `/api/images/${img.id}` });
+    }
+
+    /* ---------- محصولات ---------- */
+    if (a === "products") {
+      if (m === "GET") return json(await db.select().from(products).orderBy(desc(products.createdAt)));
+      if (m === "POST") {
+        const d = parseProduct(await body(req));
+        if (!d.name || d.price <= 0) return fail("INVALID");
+        const [p] = await db.insert(products).values(d).returning();
+        await db.insert(notifications).values({
+          type: "product",
+          title: `محصول جدید: ${p.name}`,
+          body: p.salePrice ? `با تخفیف ویژه — قیمت ${p.salePrice} افغانی` : `قیمت ${p.price} افغانی`,
+          link: `/product/${p.id}`,
+        });
+        return json(p);
+      }
+      if ((m === "PUT" || m === "DELETE") && b) {
+        const id = Number(b);
+        if (m === "DELETE") {
+          await db.delete(products).where(eq(products.id, id));
+          return json({ ok: true });
+        }
+        const [old] = await db.select().from(products).where(eq(products.id, id));
+        if (!old) return fail("NOT_FOUND", 404);
+        const d = parseProduct(await body(req));
+        if (!d.name || d.price <= 0) return fail("INVALID");
+        const [p] = await db.update(products).set(d).where(eq(products.id, id)).returning();
+        const hadSale = old.salePrice != null && old.salePrice < old.price;
+        const hasSale = p.salePrice != null && p.salePrice < p.price;
+        if (hasSale && (!hadSale || p.salePrice! < old.salePrice!)) {
+          const pct = Math.round(((p.price - p.salePrice!) / p.price) * 100);
+          await db.insert(notifications).values({
+            type: "discount",
+            title: `${pct}٪ تخفیف ویژه: ${p.name}`,
+            body: `قیمت قبلی ${p.price} ← قیمت جدید ${p.salePrice} افغانی`,
+            link: `/product/${p.id}`,
+          });
+        }
+        return json(p);
+      }
+    }
+
+    /* ---------- دسته‌بندی‌ها ---------- */
+    if (a === "categories") {
+      if (m === "GET") return json(await db.select().from(categories).orderBy(asc(categories.sortOrder), asc(categories.id)));
+      if (m === "POST" || (m === "PUT" && b)) {
+        const d = await body(req);
+        const v = {
+          name: str(d.name, 100),
+          namePs: str(d.namePs, 100) || null,
+          nameEn: str(d.nameEn, 100) || null,
+          icon: str(d.icon, 8) || "🛍️",
+          sortOrder: num(d.sortOrder),
+        };
+        if (!v.name) return fail("INVALID");
+        if (m === "POST") return json((await db.insert(categories).values(v).returning())[0]);
+        return json((await db.update(categories).set(v).where(eq(categories.id, Number(b))).returning())[0]);
+      }
+      if (m === "DELETE" && b) {
+        await db.delete(categories).where(eq(categories.id, Number(b)));
+        return json({ ok: true });
+      }
+    }
+
+    /* ---------- سفارش‌ها ---------- */
+    if (a === "orders") {
+      if (m === "GET") return json(await db.select().from(orders).orderBy(desc(orders.createdAt)).limit(300));
+      if (m === "PATCH" && b) {
+        const d = await body(req);
+        const id = Number(b);
+        const [old] = await db.select().from(orders).where(eq(orders.id, id));
+        if (!old) return fail("NOT_FOUND", 404);
+        const patch: Partial<typeof orders.$inferInsert> = {};
+        if (typeof d.status === "string" && STATUSES.includes(d.status)) patch.status = d.status;
+        if (d.paymentStatus === "paid" || d.paymentStatus === "unpaid") patch.paymentStatus = d.paymentStatus;
+        await db.transaction(async (tx) => {
+          await tx.update(orders).set(patch).where(eq(orders.id, id));
+          // لغو سفارش: موجودی کالاها برگردانده می‌شود
+          if (patch.status === "cancelled" && old.status !== "cancelled") {
+            for (const it of old.items) {
+              await tx.update(products).set({ stock: sql`${products.stock} + ${it.qty}` }).where(eq(products.id, it.productId));
+            }
+          }
+        });
+        return json({ ok: true });
+      }
+      if (m === "DELETE" && b) {
+        await db.delete(orders).where(eq(orders.id, Number(b)));
+        return json({ ok: true });
+      }
+    }
+
+    /* ---------- مشتریان ---------- */
+    if (a === "customers" && m === "GET") {
+      const rows = await db
+        .select({
+          id: customers.id,
+          name: customers.name,
+          phone: customers.phone,
+          email: customers.email,
+          points: customers.points,
+          createdAt: customers.createdAt,
+          orders: sql<number>`(select count(*)::int from orders o where o.customer_id = ${customers.id})`,
+        })
+        .from(customers)
+        .orderBy(desc(customers.createdAt))
+        .limit(500);
+      return json(rows);
+    }
+
+    /* ---------- کد تخفیف ---------- */
+    if (a === "coupons") {
+      if (m === "GET") return json(await db.select().from(coupons).orderBy(desc(coupons.createdAt)));
+      if (m === "POST") {
+        const d = await body(req);
+        const code = str(d.code, 40).toUpperCase().replace(/\s+/g, "");
+        const type = d.type === "fixed" ? "fixed" : "percent";
+        const value = num(d.value);
+        if (!code || value <= 0 || (type === "percent" && value > 100)) return fail("INVALID");
+        const exp = str(d.expiresAt, 30);
+        try {
+          const [c] = await db
+            .insert(coupons)
+            .values({
+              code,
+              type,
+              value,
+              minOrder: Math.max(0, num(d.minOrder)),
+              maxUses: Math.max(0, num(d.maxUses)),
+              expiresAt: exp ? new Date(exp + "T23:59:59") : null,
+              note: str(d.note, 200) || null,
+            })
+            .returning();
+          return json(c);
+        } catch {
+          return fail("CODE_EXISTS", 409);
+        }
+      }
+      if (m === "PATCH" && b) {
+        const d = await body(req);
+        await db.update(coupons).set({ active: !!d.active }).where(eq(coupons.id, Number(b)));
+        return json({ ok: true });
+      }
+      if (m === "DELETE" && b) {
+        await db.delete(coupons).where(eq(coupons.id, Number(b)));
+        return json({ ok: true });
+      }
+    }
+
+    /* ---------- نظرات ---------- */
+    if (a === "reviews") {
+      if (m === "GET") {
+        return json(
+          await db
+            .select({
+              id: reviews.id,
+              name: reviews.name,
+              rating: reviews.rating,
+              comment: reviews.comment,
+              createdAt: reviews.createdAt,
+              productName: products.name,
+              productId: products.id,
+            })
+            .from(reviews)
+            .innerJoin(products, eq(products.id, reviews.productId))
+            .orderBy(desc(reviews.createdAt))
+            .limit(300),
+        );
+      }
+      if (m === "DELETE" && b) {
+        await db.delete(reviews).where(eq(reviews.id, Number(b)));
+        return json({ ok: true });
+      }
+    }
+
+    /* ---------- اعلان‌ها ---------- */
+    if (a === "notifications") {
+      if (m === "GET") return json(await db.select().from(notifications).orderBy(desc(notifications.createdAt)).limit(200));
+      if (m === "POST") {
+        const d = await body(req);
+        const title = str(d.title, 150);
+        if (!title) return fail("INVALID");
+        const [n] = await db
+          .insert(notifications)
+          .values({ type: "message", title, body: str(d.body, 1000), link: str(d.link, 200) || null })
+          .returning();
+        return json(n);
+      }
+      if (m === "DELETE" && b) {
+        await db.delete(notifications).where(eq(notifications.id, Number(b)));
+        return json({ ok: true });
+      }
+    }
+
+    /* ---------- تنظیمات فروشگاه و بنر ---------- */
+    if (a === "settings") {
+      if (m === "GET") {
+        const rows = await db.select().from(settings);
+        return json(Object.fromEntries(rows.map((r) => [r.key, r.value])));
+      }
+      if (m === "PUT") {
+        const d = await body(req);
+        for (const key of SETTING_KEYS) {
+          if (typeof d[key] === "string") {
+            const value = (d[key] as string).slice(0, 1000);
+            await db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
+          }
+        }
+        return json({ ok: true });
+      }
+    }
+  } catch (e) {
+    console.error("[admin-api]", e);
+    return fail("SERVER_ERROR", 500);
+  }
+
+  return fail("NOT_FOUND", 404);
+}
+
+void and;

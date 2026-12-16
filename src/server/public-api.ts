@@ -1,0 +1,370 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { and, desc, eq, ilike, inArray, isNotNull, or, sql, asc } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  categories,
+  coupons,
+  customers,
+  images,
+  notifications,
+  orders,
+  products,
+  reviews,
+  settings,
+  wishlist,
+} from "@/db/schema";
+import {
+  CUSTOMER_COOKIE,
+  clearRate,
+  cookieOpts,
+  createCustomerSession,
+  customerFromToken,
+  destroyCustomerSession,
+  hashPassword,
+  rateLimit,
+  verifyPassword,
+} from "./auth";
+import { body, clientIp, fail, json, normPhone, num, str } from "./http";
+import { ensureSeed } from "./seed";
+import { ShopError, calcOrder, genOrderCode, withRatings } from "./shop";
+
+async function currentCustomer(req: NextRequest) {
+  return customerFromToken(req.cookies.get(CUSTOMER_COOKIE)?.value);
+}
+
+export async function getSettings() {
+  const rows = await db.select().from(settings);
+  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+}
+
+export async function handlePublic(req: NextRequest, seg: string[]): Promise<NextResponse> {
+  await ensureSeed();
+  const m = req.method;
+  const [a, b, c] = seg;
+  const url = new URL(req.url);
+
+  try {
+    /* ---------- تنظیمات و دسته‌ها ---------- */
+    if (a === "settings" && m === "GET") return json(await getSettings());
+    if (a === "categories" && m === "GET") {
+      return json(await db.select().from(categories).orderBy(asc(categories.sortOrder), asc(categories.id)));
+    }
+
+    /* ---------- عکس‌ها ---------- */
+    if (a === "images" && b && m === "GET") {
+      const id = Number(b);
+      if (!Number.isInteger(id)) return fail("not found", 404);
+      const [img] = await db.select().from(images).where(eq(images.id, id)).limit(1);
+      if (!img) return fail("not found", 404);
+      return new NextResponse(new Uint8Array(img.data), {
+        headers: { "Content-Type": img.mime, "Cache-Control": "public, max-age=31536000, immutable" },
+      });
+    }
+
+    /* ---------- محصولات ---------- */
+    if (a === "products" && !b && m === "GET") {
+      const q = str(url.searchParams.get("q"), 80);
+      const cat = num(url.searchParams.get("category"), 0);
+      const sort = url.searchParams.get("sort") ?? "new";
+      const ids = (url.searchParams.get("ids") ?? "")
+        .split(",")
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n > 0)
+        .slice(0, 100);
+      const conds = [eq(products.active, true)];
+      if (q) {
+        const like = `%${q.replace(/[%_]/g, "")}%`;
+        conds.push(
+          or(
+            ilike(products.name, like),
+            ilike(products.nameEn, like),
+            ilike(products.namePs, like),
+            ilike(products.description, like),
+          )!,
+        );
+      }
+      if (cat) conds.push(eq(products.categoryId, cat));
+      if (url.searchParams.get("sale") === "1") {
+        conds.push(isNotNull(products.salePrice), sql`${products.salePrice} < ${products.price}`);
+      }
+      if (url.searchParams.get("featured") === "1") conds.push(eq(products.featured, true));
+      if (url.searchParams.has("ids")) {
+        if (!ids.length) return json([]);
+        conds.push(inArray(products.id, ids));
+      }
+      const eff = sql`coalesce(nullif(${products.salePrice}, 0), ${products.price})`;
+      const order =
+        sort === "price-asc"
+          ? asc(eff)
+          : sort === "price-desc"
+            ? desc(eff)
+            : sort === "discount"
+              ? desc(sql`(${products.price} - ${eff})::float / ${products.price}`)
+              : desc(products.createdAt);
+      const limit = Math.min(Math.max(num(url.searchParams.get("limit") || 60, 60), 1), 100);
+      const rows = await db.select().from(products).where(and(...conds)).orderBy(order, desc(products.id)).limit(limit);
+      return json(await withRatings(rows));
+    }
+
+    if (a === "products" && b && !c && m === "GET") {
+      const id = Number(b);
+      const [p] = await db.select().from(products).where(and(eq(products.id, id), eq(products.active, true))).limit(1);
+      if (!p) return fail("NOT_FOUND", 404);
+      const [full] = await withRatings([p]);
+      const list = await db
+        .select({
+          id: reviews.id,
+          name: reviews.name,
+          rating: reviews.rating,
+          comment: reviews.comment,
+          createdAt: reviews.createdAt,
+        })
+        .from(reviews)
+        .where(eq(reviews.productId, id))
+        .orderBy(desc(reviews.createdAt))
+        .limit(50);
+      const related = p.categoryId
+        ? await withRatings(
+            await db
+              .select()
+              .from(products)
+              .where(and(eq(products.categoryId, p.categoryId), eq(products.active, true), sql`${products.id} <> ${id}`))
+              .limit(4),
+          )
+        : [];
+      return json({ product: full, reviews: list, related });
+    }
+
+    if (a === "products" && b && c === "reviews" && m === "POST") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const d = await body(req);
+      const rating = num(d.rating);
+      if (rating < 1 || rating > 5) return fail("RATING_INVALID");
+      const productId = Number(b);
+      const [p] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId));
+      if (!p) return fail("NOT_FOUND", 404);
+      // هر مشتری یک نظر برای هر محصول؛ نظر جدید جایگزین قبلی می‌شود
+      await db.delete(reviews).where(and(eq(reviews.productId, productId), eq(reviews.customerId, cu.id)));
+      await db.insert(reviews).values({
+        productId,
+        customerId: cu.id,
+        name: cu.name,
+        rating,
+        comment: str(d.comment, 1000),
+      });
+      return json({ ok: true });
+    }
+
+    /* ---------- سبد خرید / سفارش ---------- */
+    if (a === "orders" && b === "quote" && m === "POST") {
+      const d = await body(req);
+      const cu = await currentCustomer(req);
+      try {
+        const r = await calcOrder({
+          items: (d.items as { id: number; qty: number }[]) ?? [],
+          couponCode: str(d.couponCode, 40),
+          usePoints: !!d.usePoints,
+          customerId: cu?.id,
+        });
+        return json(r);
+      } catch (e) {
+        if (e instanceof ShopError) return fail(e.message, e.status);
+        throw e;
+      }
+    }
+
+    if (a === "orders" && !b && m === "POST") {
+      const d = await body(req);
+      const cu = await currentCustomer(req);
+      const name = str(d.name, 100);
+      const phone = normPhone(d.phone);
+      const address = str(d.address, 500);
+      if (name.length < 2) return fail("NAME_REQUIRED");
+      if (phone.length < 9 || phone.length > 16) return fail("PHONE_INVALID");
+      if (address.length < 5) return fail("ADDRESS_REQUIRED");
+      if (!rateLimit(`order:${clientIp(req)}`, 20, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
+
+      const q = await calcOrder({
+        items: (d.items as { id: number; qty: number }[]) ?? [],
+        couponCode: str(d.couponCode, 40),
+        usePoints: !!d.usePoints,
+        customerId: cu?.id,
+      });
+      if (q.problems.length) return json({ error: "STOCK", problems: q.problems }, 409);
+      if (str(d.couponCode, 40) && q.couponError) return fail(q.couponError);
+
+      const order = await db.transaction(async (tx) => {
+        for (const l of q.lines) {
+          const r = await tx
+            .update(products)
+            .set({ stock: sql`${products.stock} - ${l.qty}` })
+            .where(and(eq(products.id, l.productId), sql`${products.stock} >= ${l.qty}`))
+            .returning({ id: products.id });
+          if (!r.length) throw new ShopError("STOCK", 409);
+        }
+        if (q.couponCode) {
+          const r = await tx
+            .update(coupons)
+            .set({ used: sql`${coupons.used} + 1` })
+            .where(and(eq(coupons.code, q.couponCode), or(eq(coupons.maxUses, 0), sql`${coupons.used} < ${coupons.maxUses}`)))
+            .returning({ id: coupons.id });
+          if (!r.length) throw new ShopError("COUPON_USED_UP");
+        }
+        if (cu) {
+          await tx
+            .update(customers)
+            .set({ points: sql`${customers.points} - ${q.pointsUsed} + ${q.pointsEarned}` })
+            .where(eq(customers.id, cu.id));
+        }
+        for (let i = 0; i < 5; i++) {
+          try {
+            const [o] = await tx
+              .insert(orders)
+              .values({
+                code: genOrderCode(),
+                customerId: cu?.id ?? null,
+                name,
+                phone,
+                address,
+                note: str(d.note, 500) || null,
+                items: q.lines,
+                subtotal: q.subtotal,
+                discount: q.discount,
+                pointsUsed: q.pointsUsed,
+                couponCode: q.couponCode,
+                total: q.total,
+              })
+              .returning();
+            return o;
+          } catch (e) {
+            if (i === 4) throw e;
+          }
+        }
+        throw new Error("order code");
+      });
+      return json({ code: order.code, total: order.total, pointsEarned: q.pointsEarned });
+    }
+
+    if (a === "orders" && b === "track" && m === "GET") {
+      const code = str(url.searchParams.get("code"), 20).toUpperCase();
+      if (!rateLimit(`track:${clientIp(req)}`, 40, 10 * 60 * 1000)) return fail("TOO_MANY", 429);
+      const [o] = await db.select().from(orders).where(eq(orders.code, code)).limit(1);
+      if (!o) return fail("NOT_FOUND", 404);
+      // اطلاعات حساس مشتری مخفی می‌شود
+      return json({
+        code: o.code,
+        status: o.status,
+        createdAt: o.createdAt,
+        items: o.items,
+        subtotal: o.subtotal,
+        discount: o.discount,
+        pointsUsed: o.pointsUsed,
+        total: o.total,
+        paymentStatus: o.paymentStatus,
+        nameMasked: o.name.slice(0, 1) + "•••",
+      });
+    }
+
+    /* ---------- حساب کاربری ---------- */
+    if (a === "auth" && b === "register" && m === "POST") {
+      const d = await body(req);
+      const name = str(d.name, 100);
+      const phone = normPhone(d.phone);
+      const password = typeof d.password === "string" ? d.password : "";
+      if (name.length < 2) return fail("NAME_REQUIRED");
+      if (phone.length < 9 || phone.length > 16) return fail("PHONE_INVALID");
+      if (password.length < 6 || password.length > 100) return fail("PASSWORD_SHORT");
+      if (!rateLimit(`reg:${clientIp(req)}`, 10, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
+      const [exists] = await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, phone));
+      if (exists) return fail("PHONE_EXISTS", 409);
+      const [cu] = await db
+        .insert(customers)
+        .values({ name, phone, email: str(d.email, 120) || null, passwordHash: hashPassword(password), points: 20 })
+        .returning({ id: customers.id });
+      const token = await createCustomerSession(cu.id);
+      const res = json({ ok: true });
+      res.cookies.set(CUSTOMER_COOKIE, token, cookieOpts(30));
+      return res;
+    }
+
+    if (a === "auth" && b === "login" && m === "POST") {
+      const d = await body(req);
+      const phone = normPhone(d.phone);
+      const key = `login:${clientIp(req)}:${phone}`;
+      if (!rateLimit(key)) return fail("TOO_MANY", 429);
+      const [cu] = await db.select().from(customers).where(eq(customers.phone, phone)).limit(1);
+      const pass = typeof d.password === "string" ? d.password : "";
+      if (!cu || !verifyPassword(pass, cu.passwordHash)) return fail("LOGIN_INVALID", 401);
+      clearRate(key);
+      const token = await createCustomerSession(cu.id);
+      const res = json({ ok: true });
+      res.cookies.set(CUSTOMER_COOKIE, token, cookieOpts(30));
+      return res;
+    }
+
+    if (a === "auth" && b === "logout" && m === "POST") {
+      const t = req.cookies.get(CUSTOMER_COOKIE)?.value;
+      if (t) await destroyCustomerSession(t);
+      const res = json({ ok: true });
+      res.cookies.delete(CUSTOMER_COOKIE);
+      return res;
+    }
+
+    if (a === "auth" && b === "me") {
+      const cu = await currentCustomer(req);
+      if (m === "GET") return json({ customer: cu });
+      if (m === "PATCH") {
+        if (!cu) return fail("LOGIN_REQUIRED", 401);
+        const d = await body(req);
+        const name = str(d.name, 100) || cu.name;
+        await db.update(customers).set({ name, email: str(d.email, 120) || null }).where(eq(customers.id, cu.id));
+        return json({ ok: true });
+      }
+    }
+
+    if (a === "account" && b === "orders" && m === "GET") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const rows = await db.select().from(orders).where(eq(orders.customerId, cu.id)).orderBy(desc(orders.createdAt)).limit(100);
+      return json(rows);
+    }
+
+    /* ---------- علاقه‌مندی‌ها ---------- */
+    if (a === "wishlist") {
+      const cu = await currentCustomer(req);
+      if (!cu) return m === "GET" ? json({ ids: [], products: [] }) : fail("LOGIN_REQUIRED", 401);
+      if (m === "GET") {
+        const rows = await db
+          .select({ p: products })
+          .from(wishlist)
+          .innerJoin(products, eq(products.id, wishlist.productId))
+          .where(and(eq(wishlist.customerId, cu.id), eq(products.active, true)))
+          .orderBy(desc(wishlist.createdAt));
+        const list = await withRatings(rows.map((r) => r.p));
+        return json({ ids: list.map((p) => p.id), products: list });
+      }
+      if (m === "POST") {
+        const d = await body(req);
+        const productId = num(d.productId);
+        await db.insert(wishlist).values({ customerId: cu.id, productId }).onConflictDoNothing();
+        return json({ ok: true });
+      }
+      if (m === "DELETE" && b) {
+        await db.delete(wishlist).where(and(eq(wishlist.customerId, cu.id), eq(wishlist.productId, Number(b))));
+        return json({ ok: true });
+      }
+    }
+
+    /* ---------- اعلان‌ها ---------- */
+    if (a === "notifications" && m === "GET") {
+      return json(await db.select().from(notifications).orderBy(desc(notifications.createdAt)).limit(40));
+    }
+  } catch (e) {
+    if (e instanceof ShopError) return fail(e.message, e.status);
+    console.error("[api]", e);
+    return fail("SERVER_ERROR", 500);
+  }
+
+  return fail("NOT_FOUND", 404);
+}
