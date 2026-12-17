@@ -323,6 +323,21 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       }
     }
 
+    if (a === "ranking" && m === "GET") {
+      const rows = await db.select({
+        id: customers.id,
+        name: customers.name,
+        points: customers.points,
+        totalSpent: sql<number>.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)::int"),
+        orderCount: sql<number>.raw("count(case when orders.status <> 'cancelled' then orders.id end)::int"),
+      }).from(customers)
+        .leftJoin(orders, eq(orders.customerId, customers.id))
+        .groupBy(customers.id)
+        .orderBy(desc(sql.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)")), desc(customers.points))
+        .limit(50);
+      return json(rows.map((r, i) => ({ ...r, rank: i + 1, points: Math.max(r.points, r.totalSpent) })));
+    }
+
     if (a === "account" && b === "orders" && m === "GET") {
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
