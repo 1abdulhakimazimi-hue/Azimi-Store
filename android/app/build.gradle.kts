@@ -11,8 +11,24 @@ android {
         applicationId = "com.azimi.store"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("azimi-store.jks")
+            storePassword = System.getenv("AZIMI_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = "azimi"
+            keyPassword = System.getenv("AZIMI_KEYSTORE_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {
