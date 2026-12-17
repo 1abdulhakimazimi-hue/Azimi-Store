@@ -337,6 +337,32 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       }
     }
 
+    if (a === "customer-profile" && b && m === "GET") {
+      const customerId = Number(b);
+      if (!Number.isInteger(customerId) || customerId < 1) return fail("NOT_FOUND", 404);
+      const rows = await db.select({
+        id: customers.id,
+        name: customers.name,
+        points: customers.points,
+        totalSpent: sql.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)::int"),
+        orderCount: sql.raw("count(case when orders.status <> 'cancelled' then orders.id end)::int"),
+      }).from(customers)
+        .leftJoin(orders, eq(orders.customerId, customers.id))
+        .where(eq(customers.id, customerId))
+        .groupBy(customers.id)
+        .limit(1);
+      if (!rows.length) return fail("NOT_FOUND", 404);
+      const all = await db.select({
+        id: customers.id,
+        totalSpent: sql.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)::int"),
+      }).from(customers).leftJoin(orders, eq(orders.customerId, customers.id))
+        .groupBy(customers.id)
+        .orderBy(desc(sql.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)")));
+      const rank = all.findIndex((r) => r.id === customerId) + 1;
+      const r = rows[0];
+      return json({ id: r.id, name: r.name, points: Math.max(r.points, Number(r.totalSpent)), totalSpent: r.totalSpent, orderCount: r.orderCount, rank });
+    }
+
     if (a === "ranking" && m === "GET") {
       const rows = await db.select({
         id: customers.id,
