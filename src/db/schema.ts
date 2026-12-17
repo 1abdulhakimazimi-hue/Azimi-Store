@@ -177,6 +177,7 @@ export const settings = pgTable("settings", {
 export const manualSales = pgTable("manual_sales", {
   id: serial("id").primaryKey(),
   productId: integer("product_id").references(() => products.id, { onDelete: "set null" }),
+  orderId: integer("order_id").references(() => orders.id, { onDelete: "set null" }),
   productName: text("product_name").notNull(),
   qty: integer("qty").notNull(),
   salePrice: integer("sale_price").notNull(),
