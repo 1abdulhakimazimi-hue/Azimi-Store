@@ -544,25 +544,25 @@ class MainActivity : Activity() {
         sectionTitle(tr("حساب من", "Mening hisobim"))
         val summary = card()
         summary.addView(label(tr("خوش آمدی، ", "Xush kelibsiz, ") + cu.optString("name"), 20f, navy, true))
-        summary.addView(label("شماره: \${cu.optString("phone")}", 13f, Color.DKGRAY))
-        summary.addView(label("ایمیل: \${cu.optString("email", "ثبت نشده")}", 13f, Color.DKGRAY))
-        summary.addView(label("امتیاز خرید: \${cu.optInt("points")}", 15f, Color.rgb(170, 95, 0), true))
+        summary.addView(label("شماره: ${cu.optString("phone")}", 13f, Color.DKGRAY))
+        summary.addView(label("ایمیل: ${cu.optString("email", "ثبت نشده")}", 13f, Color.DKGRAY))
+        summary.addView(label("امتیاز خرید: ${cu.optInt("points")}", 15f, Color.rgb(170, 95, 0), true))
         val spent = (0 until accountOrders.length()).sumOf { accountOrders.optJSONObject(it)?.optInt("total") ?: 0 }
-        summary.addView(label("تعداد سفارش‌ها: \${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
+        summary.addView(label("تعداد سفارش‌ها: ${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
         content.addView(summary)
         sectionTitle(tr("سفارش‌های من", "Buyurtmalarim"))
         if (accountOrders.length() == 0) content.addView(label(tr("هنوز سفارشی ثبت نکرده‌ای.", "Hali buyurtma bermagansiz.")))
         for (i in 0 until accountOrders.length()) {
             val o = accountOrders.optJSONObject(i) ?: continue
             val orderCard = card()
-            orderCard.addView(label("کد سفارش: \${o.optString("code")}", 14f, navy, true))
-            orderCard.addView(label("مبلغ: \${o.optInt("total")} افغانی", 14f, Color.rgb(25,112,70), true))
-            orderCard.addView(label("وضعیت: \${statusFa(o.optString("status"))}", 13f, Color.DKGRAY, true))
-            orderCard.addView(label("تاریخ: \${o.optString("createdAt").take(10)}", 11f, Color.GRAY))
+            orderCard.addView(label("کد سفارش: ${o.optString("code")}", 14f, navy, true))
+            orderCard.addView(label("مبلغ: ${o.optInt("total")} افغانی", 14f, Color.rgb(25,112,70), true))
+            orderCard.addView(label("وضعیت: ${statusFa(o.optString("status"))}", 13f, Color.DKGRAY, true))
+            orderCard.addView(label("تاریخ: ${o.optString("createdAt").take(10)}", 11f, Color.GRAY))
             val items = o.optJSONArray("items") ?: JSONArray()
             for (j in 0 until items.length()) {
                 val it = items.optJSONObject(j) ?: continue
-                orderCard.addView(label("\${it.optString("name")} × \${it.optInt("qty")}", 12f, Color.GRAY))
+                orderCard.addView(label("${it.optString("name")} × ${it.optInt("qty")}", 12f, Color.GRAY))
             }
             content.addView(orderCard); addGap(content, 8)
         }
@@ -624,7 +624,7 @@ class MainActivity : Activity() {
         val info = card()
         info.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ، فروشگاه عظیمی", 13f, navy, true))
         info.addView(label("✉ 1AbdulHakimAzimi@gmail.com", 13f, Color.DKGRAY))
-        info.addView(label("💬 واتساپ: \${storeSettings.optString("whatsapp", "09908561971")}", 13f, Color.DKGRAY))
+        info.addView(label("💬 واتساپ: ${storeSettings.optString("whatsapp", "09908561971")}", 13f, Color.DKGRAY))
         content.addView(info)
         content.addView(actionButton("تماس در واتساپ") { openWhatsApp() })
         content.addView(actionButton("دربارهٔ برنامه") { screen = "about"; render() })
