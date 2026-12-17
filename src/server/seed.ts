@@ -18,6 +18,10 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   whatsapp: STORE.whatsapp,
   email: STORE.email,
   address: STORE.address,
+  appVersionCode: "10",
+  appVersionName: "1.0.9",
+  appDownloadUrl: "https://t.me/azimi800",
+  appUpdateNotes: "نسخهٔ تازهٔ فروشگاه عظیمی آماده است.",
 };
 
 let seeding: Promise<void> | null = null;
