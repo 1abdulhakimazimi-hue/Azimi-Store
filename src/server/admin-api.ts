@@ -270,7 +270,17 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         if (!entry) return fail("STOCK", 409);
         return json(entry);
       }
-      if (m === "DELETE" && b) { await db.delete(manualSales).where(eq(manualSales.id, Number(b))); return json({ ok: true }); }
+      if (m === "DELETE" && b) {
+        const id = Number(b);
+        await db.transaction(async (tx) => {
+          const [row] = await tx.select().from(manualSales).where(eq(manualSales.id, id)).limit(1);
+          if (row?.productId && row.channel === "offline") {
+            await tx.update(products).set({ stock: sql`${products.stock} + ${row.qty}` }).where(eq(products.id, row.productId));
+          }
+          await tx.delete(manualSales).where(eq(manualSales.id, id));
+        });
+        return json({ ok: true });
+      }
     }
 
     if (a === "customers" && b && m === "PATCH") {
