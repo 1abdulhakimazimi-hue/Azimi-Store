@@ -5,6 +5,7 @@ import {
   categories,
   coupons,
   customers,
+  customerMessages,
   images,
   manualSales,
   notifications,
@@ -409,6 +410,24 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         await db.delete(wishlist).where(and(eq(wishlist.customerId, cu.id), eq(wishlist.productId, Number(b))));
         return json({ ok: true });
       }
+    }
+
+    /* ---------- پیام مشتری به فروشگاه ---------- */
+    if (a === "messages" && m === "POST") {
+      const d = await body(req);
+      const cu = await currentCustomer(req);
+      const customerName = str(d.name, 100) || cu?.name || "";
+      const phone = normPhone(str(d.phone, 20) || cu?.phone || "");
+      const message = str(d.message, 2000);
+      if (customerName.length < 2 || phone.length < 9 || message.length < 2) return fail("MESSAGE_FIELDS_REQUIRED");
+      if (!rateLimit(`message:${clientIp(req)}`, 15, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
+      const [row] = await db.insert(customerMessages).values({ customerId: cu?.id ?? null, customerName, phone, message }).returning({ id: customerMessages.id });
+      return json({ ok: true, id: row.id });
+    }
+    if (a === "messages" && m === "GET") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      return json(await db.select({ id: customerMessages.id, message: customerMessages.message, reply: customerMessages.reply, status: customerMessages.status, createdAt: customerMessages.createdAt }).from(customerMessages).where(eq(customerMessages.customerId, cu.id)).orderBy(desc(customerMessages.createdAt)).limit(50));
     }
 
     /* ---------- اعلان‌ها ---------- */
