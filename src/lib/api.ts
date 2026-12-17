@@ -26,6 +26,7 @@ export type Product = {
   descriptionEn: string | null;
   categoryId: number | null;
   price: number;
+  purchaseCost: number;
   salePrice: number | null;
   stock: number;
   images: string[];
