@@ -35,6 +35,7 @@ export function ensureSeed() {
 async function doSeed() {
   await db.execute(sql.raw("ALTER TABLE products ADD COLUMN IF NOT EXISTS purchase_cost integer NOT NULL DEFAULT 0"));
   await db.execute(sql.raw("ALTER TABLE customers ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true"));
+  await db.execute(sql.raw("ALTER TABLE manual_sales ADD COLUMN IF NOT EXISTS order_id integer REFERENCES orders(id) ON DELETE SET NULL"));
   await db.execute(sql.raw("CREATE TABLE IF NOT EXISTS manual_sales (id serial PRIMARY KEY, product_id integer REFERENCES products(id) ON DELETE SET NULL, product_name text NOT NULL, qty integer NOT NULL, sale_price integer NOT NULL, purchase_cost integer NOT NULL DEFAULT 0, channel text NOT NULL, created_at timestamp NOT NULL DEFAULT now())"));
   await db
     .insert(settings)
