@@ -134,6 +134,24 @@ function Dashboard() {
   );
 }
 
+function AppUpdatePanel({ notify }: { notify: (m: string) => void }) {
+  const [v, setV] = useState({ versionCode: "10", versionName: "1.0.9", downloadUrl: "https://t.me/azimi800", notes: "" });
+  useEffect(() => { adm<any>("/app-version").then(r => r.ok && setV({ versionCode: String(r.data.versionCode), versionName: r.data.versionName, downloadUrl: r.data.downloadUrl, notes: r.data.notes })); }, []);
+  const set = (k: keyof typeof v, value: string) => setV(old => ({ ...old, [k]: value }));
+  const publish = async (e: React.FormEvent) => { e.preventDefault(); const r = await adm("/app-version", { method: "PUT", body: { ...v, versionCode: Number(v.versionCode) } }); notify(r.ok ? "اعلان نسخه برای برنامه‌های مشتریان منتشر شد ✔" : "انتشار به‌روزرسانی ناموفق بود"); };
+  return <form onSubmit={publish} className="card space-y-3 p-5">
+    <h3 className="font-extrabold">📲 انتشار به‌روزرسانی برای همه برنامه‌ها</h3>
+    <p className="text-xs text-navy-500">پس از ساخت APK جدید، شماره نسخه و لینک دانلود آن را اینجا ثبت کن. برنامهٔ مشتری هنگام بازشدن نسخهٔ جدید را بررسی می‌کند و هشدار نشان می‌دهد.</p>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="شماره نسخه (Version Code)"><input required type="number" min="1" className="field" value={v.versionCode} onChange={e=>set("versionCode",e.target.value)}/></Field>
+      <Field label="نام نسخه"><input required className="field" value={v.versionName} onChange={e=>set("versionName",e.target.value)}/></Field>
+      <Field label="لینک دریافت APK"><input required dir="ltr" className="field" value={v.downloadUrl} onChange={e=>set("downloadUrl",e.target.value)}/></Field>
+      <Field label="توضیحات نسخه"><input className="field" value={v.notes} onChange={e=>set("notes",e.target.value)}/></Field>
+    </div>
+    <button className="btn-gold w-full rounded-xl py-3">🔔 انتشار هشدار به‌روزرسانی</button>
+  </form>;
+}
+
 function SettingsTab({ notify }: { notify: (m: string) => void }) {
   const [s, setS] = useState<Record<string, string> | null>(null);
   useEffect(() => {
@@ -187,6 +205,7 @@ function SettingsTab({ notify }: { notify: (m: string) => void }) {
           <button className="btn-gold w-full rounded-xl py-3">💾 ذخیره تنظیمات</button>
         </div>
       </form>
+      <AppUpdatePanel notify={notify} />
       <CategoriesAdmin notify={notify} />
     </div>
   );
