@@ -6,6 +6,7 @@ import {
   coupons,
   customers,
   images,
+  manualSales,
   notifications,
   orders,
   products,
@@ -40,6 +41,7 @@ function parseProduct(d: Record<string, unknown>) {
     descriptionEn: str(d.descriptionEn, 3000) || null,
     categoryId: d.categoryId ? num(d.categoryId) : null,
     price,
+    purchaseCost: Math.max(0, num(d.purchaseCost)),
     salePrice: sale && sale > 0 ? sale : null,
     stock: Math.max(0, num(d.stock, 0)),
     images: imgs,
@@ -233,6 +235,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           email: customers.email,
           points: customers.points,
           createdAt: customers.createdAt,
+          active: customers.active,
           orders: sql<number>`(select count(*)::int from orders o where o.customer_id = ${customers.id})`,
           totalSpent: sql<number>`(select coalesce(sum(o.total),0)::int from orders o where o.customer_id = ${customers.id} and o.status <> 'cancelled')`,
         })
@@ -242,6 +245,32 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       return json(rows);
     }
 
+    /* ---------- دفتر فروش و سود محرمانه ---------- */
+    if (a === "sales") {
+      if (m === "GET") {
+        const rows = await db.select().from(manualSales).orderBy(desc(manualSales.createdAt)).limit(500);
+        const summary = await db.execute(sql.raw("select coalesce(sum(qty * sale_price),0)::int as revenue, coalesce(sum(qty * purchase_cost),0)::int as cost, coalesce(sum(qty * (sale_price - purchase_cost)),0)::int as profit, count(*)::int as entries from manual_sales where created_at::date = current_date"));
+        return json({ rows, today: summary.rows[0] ?? { revenue: 0, cost: 0, profit: 0, entries: 0 } });
+      }
+      if (m === "POST") {
+        const d = await body(req);
+        const productId = num(d.productId);
+        const qty = Math.max(1, Math.min(100000, num(d.qty)));
+        const salePrice = Math.max(0, num(d.salePrice));
+        const [p] = await db.select().from(products).where(eq(products.id, productId)).limit(1);
+        if (!p || salePrice <= 0) return fail("INVALID");
+        const purchaseCost = Math.max(0, p.purchaseCost);
+        const [entry] = await db.insert(manualSales).values({ productId: p.id, productName: p.name, qty, salePrice, purchaseCost, channel: "offline" }).returning();
+        return json(entry);
+      }
+      if (m === "DELETE" && b) { await db.delete(manualSales).where(eq(manualSales.id, Number(b))); return json({ ok: true }); }
+    }
+
+    if (a === "customers" && b && m === "PATCH") {
+      const d = await body(req);
+      await db.update(customers).set({ active: !!d.active }).where(eq(customers.id, Number(b)));
+      return json({ ok: true });
+    }
     /* ---------- کد تخفیف ---------- */
     if (a === "coupons") {
       if (m === "GET") return json(await db.select().from(coupons).orderBy(desc(coupons.createdAt)));
