@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
+import android.content.Intent
+import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -93,7 +95,10 @@ class MainActivity : Activity() {
         brand.addView(label("فروشگاه", 19f, Color.WHITE, true))
         brand.addView(label("عظیمی", 21f, gold, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(label("🔔", 23f, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0) })
+        header.addView(label("🔔", 23f, Color.WHITE).apply {
+            gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0)
+            setOnClickListener { checkForUpdates(true) }
+        })
         header.addView(label("🌐", 22f, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0) })
         root.addView(header)
 
@@ -172,9 +177,65 @@ class MainActivity : Activity() {
             try {
                 val p = JSONArray(api("products?limit=100"))
                 val c = JSONArray(api("categories"))
-                runOnUiThread { products = p; categories = c; status.text = "محصولات فروشگاه به‌روز است"; render() }
+                prefs.edit().putString("cached_products", p.toString())
+                    .putString("cached_categories", c.toString()).apply()
+                runOnUiThread {
+                    products = p; categories = c
+                    status.text = "محصولات فروشگاه به‌روز است"
+                    render()
+                }
+                checkForUpdates(false)
             } catch (e: Exception) {
-                runOnUiThread { status.text = "اتصال برقرار نشد"; renderError(e.message ?: "") }
+                val cachedProducts = prefs.getString("cached_products", null)
+                val cachedCategories = prefs.getString("cached_categories", null)
+                if (!cachedProducts.isNullOrBlank()) {
+                    try {
+                        val p = JSONArray(cachedProducts)
+                        val c = JSONArray(cachedCategories ?: "[]")
+                        runOnUiThread {
+                            products = p; categories = c
+                            status.text = "حالت آفلاین: محصولات ذخیره‌شده نمایش داده می‌شود"
+                            render()
+                        }
+                    } catch (_: Exception) {
+                        runOnUiThread { status.text = "اتصال برقرار نشد"; renderError(e.message ?: "") }
+                    }
+                } else {
+                    runOnUiThread { status.text = "اتصال برقرار نشد"; renderError(e.message ?: "") }
+                }
+            }
+        }
+    }
+
+    private fun checkForUpdates(manual: Boolean) {
+        worker.execute {
+            try {
+                val conn = URL("$base/app-version.json").openConnection() as HttpURLConnection
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                val remote = conn.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+                conn.disconnect()
+                val latest = remote.optInt("versionCode", 0)
+                val current = packageManager.getPackageInfo(packageName, 0).longVersionCode.toInt()
+                if (latest > current) {
+                    val lastShown = prefs.getInt("last_update_notice", 0)
+                    if (manual || lastShown < latest) {
+                        prefs.edit().putInt("last_update_notice", latest).apply()
+                        runOnUiThread {
+                            android.app.AlertDialog.Builder(this)
+                                .setTitle("نسخهٔ جدید فروشگاه عظیمی")
+                                .setMessage("نسخه ${remote.optString("versionName")} آماده است. برای دریافت نسخهٔ جدید وارد کانال تلگرام شوید.\n\n${remote.optString("notes")}")
+                                .setNegativeButton("بعداً", null)
+                                .setPositiveButton("رفتن به تلگرام") { _, _ ->
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(remote.optString("downloadUrl", "https://t.me/azimi800"))))
+                                }.show()
+                        }
+                    }
+                } else if (manual) {
+                    runOnUiThread { Toast.makeText(this, "برنامه به‌روز است", Toast.LENGTH_SHORT).show() }
+                }
+            } catch (_: Exception) {
+                if (manual) runOnUiThread { Toast.makeText(this, "بررسی نسخه انجام نشد؛ اینترنت را بررسی کن", Toast.LENGTH_SHORT).show() }
             }
         }
     }
@@ -226,9 +287,20 @@ class MainActivity : Activity() {
         content.addView(hero, LinearLayout.LayoutParams(-1, -2))
         addGap(content, 10)
         val address = card()
-        address.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ", 12f, navy, true))
-        address.addView(label("فروشگاه عظیمی", 12f, Color.GRAY))
+        address.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ، فروشگاه عظیمی", 12f, navy, true))
+        address.addView(label("خرید آسان، سفارش سریع و ارسال در افغانستان", 12f, Color.GRAY))
         content.addView(address)
+        val promo = card()
+        promo.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(255,247,220), Color.WHITE)).apply {
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), gold)
+        }
+        promo.addView(label("✨ پیشنهادهای ویژه فروشگاه عظیمی", 15f, navy, true))
+        promo.addView(label("محصولات منتخب با قیمت مناسب و تخفیف‌های تازه", 12f, Color.DKGRAY))
+        addGap(promo, 5)
+        promo.addView(actionButton("دیدن محصولات") { searchText = ""; selectedCategory = 0; render() })
+        content.addView(promo)
+        addGap(content, 8)
         sectionTitle("دسته‌بندی محصولات")
         val cats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
         cats.addView(actionButton("همه") { selectedCategory = 0; render() })
@@ -264,7 +336,8 @@ class MainActivity : Activity() {
             val desc = p.optString("description")
             if (desc.isNotBlank()) box.addView(label(desc.take(120), 12f, Color.GRAY))
             if (finalPrice < price) {
-                box.addView(label("۲۰٪ تخفیف ویژه", 13f, Color.RED, true))
+                val discount = if (price > 0) ((price - finalPrice) * 100 / price) else 0
+                box.addView(label("$discount٪ تخفیف ویژه", 14f, Color.RED, true))
                 box.addView(label("قیمت قبلی: $price", 12f, Color.GRAY))
             }
             box.addView(label("قیمت: $finalPrice", 17f, Color.rgb(25, 112, 70), true))
@@ -390,6 +463,14 @@ class MainActivity : Activity() {
         addGap(content, 8)
         content.addView(actionButton("ساخت حساب جدید") { auth("register", name, phone, password) })
         content.addView(label("حساب مشتری با شماره تلفن و رمز عبور ساخته می‌شود.", 12f, Color.GRAY))
+        addGap(content, 12)
+        val info = card()
+        info.addView(label("فروشگاه عظیمی", 16f, navy, true))
+        info.addView(label("نشانی: مزارشریف، نوآباد، کوچه یکه‌باغ", 12f, Color.DKGRAY))
+        info.addView(label("پشتیبانی و اطلاع از نسخه‌های جدید: کانال تلگرام azimi800", 12f, Color.GRAY))
+        addGap(info, 8)
+        info.addView(actionButton("بررسی به‌روزرسانی برنامه") { checkForUpdates(true) })
+        content.addView(info)
     }
     private fun auth(action: String, name: EditText, phone: EditText, password: EditText) {
         if (phone.text.length < 9 || password.text.length < 6 || (action == "register" && name.text.length < 2)) {
