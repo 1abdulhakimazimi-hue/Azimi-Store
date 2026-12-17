@@ -159,6 +159,17 @@ export const wishlist = pgTable(
   (t) => [primaryKey({ columns: [t.customerId, t.productId] })],
 );
 
+export const customerMessages = pgTable("customer_messages", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  customerName: text("customer_name").notNull(),
+  phone: text("phone").notNull(),
+  message: text("message").notNull(),
+  reply: text("reply").default("").notNull(),
+  status: text("status").default("new").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const notifications = pgTable("notifications", {
   id: serial("id").primaryKey(),
   type: text("type").default("message").notNull(), // message | product | discount
