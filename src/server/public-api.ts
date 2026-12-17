@@ -34,7 +34,7 @@ function hideProductCost<T extends { purchaseCost?: number }>(p: T) { const { pu
 
 async function currentCustomer(req: NextRequest) {
   const customer = await customerFromToken(req.cookies.get(CUSTOMER_COOKIE)?.value);
-  return customer?.active === false ? null : customer;
+  return customer;
 }
 
 export async function getSettings() {
