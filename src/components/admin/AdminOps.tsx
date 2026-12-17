@@ -206,7 +206,7 @@ export function ReviewsAdmin({ notify }: { notify: (m: string) => void }) {
   );
 }
 
-type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number };
+type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number; totalSpent: number };
 
 export function CustomersAdmin() {
   const [list, setList] = useState<Cust[]>([]);
@@ -217,7 +217,7 @@ export function CustomersAdmin() {
     <div className="card overflow-x-auto">
       <table className="w-full min-w-[640px] text-sm">
         <thead className="bg-navy-50 text-navy-600">
-          <tr>{["نام", "شماره تماس", "ایمیل", "سفارش‌ها", "امتیاز", "تاریخ عضویت"].map((h) => <th key={h} className="p-3 text-start font-bold">{h}</th>)}</tr>
+          <tr>{["نام", "شماره تماس", "ایمیل", "سفارش‌ها", "مجموع خرید (افغانی)", "امتیاز", "تاریخ عضویت"].map((h) => <th key={h} className="p-3 text-start font-bold">{h}</th>)}</tr>
         </thead>
         <tbody>
           {list.map((c) => (
@@ -226,6 +226,7 @@ export function CustomersAdmin() {
               <td className="p-3" dir="ltr"><a href={`tel:${c.phone}`}>{c.phone}</a></td>
               <td className="p-3" dir="ltr">{c.email ?? "—"}</td>
               <td className="p-3">{faNum(c.orders)}</td>
+              <td className="p-3 font-bold text-emerald-700">{faNum(c.totalSpent)}</td>
               <td className="p-3">{faNum(c.points)}</td>
               <td className="p-3 text-xs">{faDate(c.createdAt)}</td>
             </tr>
