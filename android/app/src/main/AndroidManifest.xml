@@ -5,8 +5,8 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:label="فروشگاه عظیمی"
-        android:icon="@drawable/store_logo"
-        android:roundIcon="@drawable/store_logo"
+        android:icon="@drawable/azimi_banner"
+        android:roundIcon="@drawable/azimi_banner"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity

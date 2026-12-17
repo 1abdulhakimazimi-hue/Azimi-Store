@@ -102,7 +102,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(10), dp(14), dp(10)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy2, navy))
         }
         headerLogo = ImageView(this).apply {
-            setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageResource(R.drawable.azimi_banner); scaleType = ImageView.ScaleType.CENTER_CROP
             background = shape(Color.WHITE, 15, gold, 2); clipToOutline = true
         }
         header.addView(headerLogo, LinearLayout.LayoutParams(dp(58), dp(58)))
@@ -211,8 +211,6 @@ class MainActivity : Activity() {
                     .putString("cached_categories", c.toString()).apply()
                 runOnUiThread {
                     products = p; categories = c
-                    val logoUrl = storeSettings.optString("bannerImage")
-                    if (logoUrl.isNotBlank() && logoUrl != "null") loadProductImage(logoUrl, headerLogo)
                     status.text = "محصولات فروشگاه به‌روز است"
                     render()
                     loadCustomer(false)
@@ -312,18 +310,14 @@ class MainActivity : Activity() {
                 cornerRadius = dp(28).toFloat(); setStroke(dp(3), gold)
             }
         }
-        val heroLogo = ImageView(this).apply {
-            setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.FIT_CENTER
-            background = shape(Color.WHITE, 22, gold, 2); clipToOutline = true
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+        val heroBanner = ImageView(this).apply {
+            setImageResource(R.drawable.azimi_banner)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = shape(Color.WHITE, 18, gold, 2)
+            clipToOutline = true
+            contentDescription = "تصویر اصلی فروشگاه عظیمی"
         }
-        hero.addView(heroLogo, LinearLayout.LayoutParams(dp(190), dp(190)))
-        val bannerUrl = storeSettings.optString("bannerImage")
-        if (bannerUrl.isNotBlank() && bannerUrl != "null") {
-            val bannerView = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; background = shape(Color.WHITE, 16, gold, 1) }
-            hero.addView(bannerView, LinearLayout.LayoutParams(-1, dp(300)).apply { topMargin = dp(12) })
-            loadProductImage(bannerUrl, bannerView)
-        }
+        hero.addView(heroBanner, LinearLayout.LayoutParams(-1, dp(310)))
         hero.addView(label("فروشگاه", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
         hero.addView(label("عظیمی", 32f, gold, true).apply { gravity = Gravity.CENTER })
         hero.addView(label("برای تمام خانواده‌ها", 14f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
