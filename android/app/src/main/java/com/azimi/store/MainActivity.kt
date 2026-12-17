@@ -241,7 +241,7 @@ class MainActivity : Activity() {
     private fun checkForUpdates(manual: Boolean) {
         worker.execute {
             try {
-                val conn = URL("$base/app-version.json").openConnection() as HttpURLConnection
+                val conn = URL("$base/api/app-version").openConnection() as HttpURLConnection
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 val remote = conn.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
