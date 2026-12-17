@@ -29,6 +29,8 @@ import { body, clientIp, fail, json, normPhone, num, str } from "./http";
 import { ensureSeed } from "./seed";
 import { ShopError, calcOrder, genOrderCode, withRatings } from "./shop";
 
+function hideProductCost<T extends { purchaseCost?: number }>(p: T) { const { purchaseCost: _privateCost, ...safe } = p; return safe; }
+
 async function currentCustomer(req: NextRequest) {
   const customer = await customerFromToken(req.cookies.get(CUSTOMER_COOKIE)?.value);
   return customer?.active === false ? null : customer;
@@ -105,7 +107,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
               : desc(products.createdAt);
       const limit = Math.min(Math.max(num(url.searchParams.get("limit") || 60, 60), 1), 100);
       const rows = await db.select().from(products).where(and(...conds)).orderBy(order, desc(products.id)).limit(limit);
-      return json(await withRatings(rows));
+      return json((await withRatings(rows)).map(hideProductCost));
     }
 
     if (a === "products" && b && !c && m === "GET") {
@@ -134,7 +136,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
               .limit(4),
           )
         : [];
-      return json({ product: full, reviews: list, related });
+      return json({ product: hideProductCost(full), reviews: list, related: related.map(hideProductCost) });
     }
 
     if (a === "products" && b && c === "reviews" && m === "POST") {
@@ -365,7 +367,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
           .where(and(eq(wishlist.customerId, cu.id), eq(products.active, true)))
           .orderBy(desc(wishlist.createdAt));
         const list = await withRatings(rows.map((r) => r.p));
-        return json({ ids: list.map((p) => p.id), products: list });
+        return json({ ids: list.map((p) => p.id), products: list.map(hideProductCost) });
       }
       if (m === "POST") {
         const d = await body(req);
