@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private var screen = "shop"
     private var searchText = ""
     private var selectedCategory = 0
+    private var productPage = 0
     private var customer: JSONObject? = null
     private var accountOrders = JSONArray()
     private var leaderboard = JSONArray()
@@ -360,13 +361,16 @@ class MainActivity : Activity() {
         var shown = 0
         var gridRow: LinearLayout? = null
         var gridColumn = 0
-        for (i in 0 until products.length()) {
-            val p = products.optJSONObject(i) ?: continue
-            if (screen == "favorites" && !favoriteIds().contains(p.optInt("id").toString())) continue
-            if (selectedCategory != 0 && p.optInt("categoryId") != selectedCategory) continue
+        val filteredProducts = (0 until products.length()).mapNotNull { products.optJSONObject(it) }.filter { p ->
+            val productName = p.optString("name")
+            (screen != "favorites" || favoriteIds().contains(p.optInt("id").toString())) &&
+                (selectedCategory == 0 || p.optInt("categoryId") == selectedCategory) &&
+                (searchText.isBlank() || productName.contains(searchText, true))
+        }
+        shown = filteredProducts.size
+        val pageItems = filteredProducts.drop(productPage * 6).take(6)
+        for (p in pageItems) {
             val name = p.optString("name")
-            if (searchText.isNotBlank() && !name.contains(searchText, true)) continue
-            shown++
             val price = p.optInt("price")
             val sale = p.optInt("salePrice", 0)
             val finalPrice = if (sale > 0 && sale < price) sale else price
@@ -429,6 +433,13 @@ class MainActivity : Activity() {
         }
         if (gridColumn == 1) gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (shown == 0) content.addView(label(if (screen == "favorites") "هنوز محصولی را قلب نکرده‌ای." else if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
+        if (shown > 6) {
+            val pager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+            if (productPage > 0) pager.addView(actionButton("صفحه قبلی") { productPage--; render() }, LinearLayout.LayoutParams(0, -2, 1f))
+            pager.addView(label("صفحه " + (productPage + 1) + " از " + ((shown + 5) / 6), 12f, navy, true).apply { gravity = Gravity.CENTER })
+            if ((productPage + 1) * 6 < shown) pager.addView(actionButton("محصولات بعدی") { productPage++; render() }, LinearLayout.LayoutParams(0, -2, 1f))
+            content.addView(pager)
+        }
     }
 
     private fun loadProductImage(path: String, target: ImageView) {
