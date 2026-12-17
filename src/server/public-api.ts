@@ -328,14 +328,14 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         id: customers.id,
         name: customers.name,
         points: customers.points,
-        totalSpent: sql<number>.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)::int"),
-        orderCount: sql<number>.raw("count(case when orders.status <> 'cancelled' then orders.id end)::int"),
+        totalSpent: sql.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)::int"),
+        orderCount: sql.raw("count(case when orders.status <> 'cancelled' then orders.id end)::int"),
       }).from(customers)
         .leftJoin(orders, eq(orders.customerId, customers.id))
         .groupBy(customers.id)
         .orderBy(desc(sql.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)")), desc(customers.points))
         .limit(50);
-      return json(rows.map((r, i) => ({ ...r, rank: i + 1, points: Math.max(r.points, r.totalSpent) })));
+      return json(rows.map((r, i) => ({ ...r, rank: i + 1, points: Math.max(r.points, Number(r.totalSpent)) })));
     }
 
     if (a === "account" && b === "orders" && m === "GET") {
