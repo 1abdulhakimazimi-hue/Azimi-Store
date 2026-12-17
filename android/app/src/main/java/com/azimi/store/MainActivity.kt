@@ -581,9 +581,8 @@ class MainActivity : Activity() {
         for (i in 0 until leaderboard.length()) {
             val r = leaderboard.optJSONObject(i) ?: continue
             if (r.optInt("id") == cu.optInt("id")) myRank = i + 1
-            if (i < 10) {
-                val row = card()
-                val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "${i + 1}." }
+            val row = card()
+                val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "${i + 1." }
                 row.addView(label("$medal ${r.optString("name")}  |  خرید: ${r.optInt("totalSpent")} افغانی", 13f, navy, true))
                 content.addView(row); addGap(content, 4)
             }
