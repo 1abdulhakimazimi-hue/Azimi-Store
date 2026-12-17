@@ -212,6 +212,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           await tx.update(orders).set(patch).where(eq(orders.id, id));
           // لغو سفارش: موجودی کالاها برگردانده می‌شود
           if (patch.status === "cancelled" && old.status !== "cancelled") {
+            await tx.delete(manualSales).where(eq(manualSales.orderId, id));
             for (const it of old.items) {
               await tx.update(products).set({ stock: sql`${products.stock} + ${it.qty}` }).where(eq(products.id, it.productId));
             }
