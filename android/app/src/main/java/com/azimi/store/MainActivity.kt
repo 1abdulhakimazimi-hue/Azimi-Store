@@ -630,9 +630,9 @@ class MainActivity : Activity() {
         for (i in 0 until leaderboard.length()) {
             val r = leaderboard.optJSONObject(i) ?: continue
             val row = card()
-            val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "\${i + 1}." }
-            row.addView(label("$medal \${r.optString("name")}", 15f, navy, true))
-            row.addView(label("مجموع خرید: \${r.optInt("totalSpent")} افغانی  |  سفارش: \${r.optInt("orderCount")}", 12f, Color.DKGRAY))
+            val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "${i + 1}." }
+            row.addView(label("$medal ${r.optString("name")}", 15f, navy, true))
+            row.addView(label("مجموع خرید: ${r.optInt("totalSpent")} افغانی  |  سفارش: ${r.optInt("orderCount")}", 12f, Color.DKGRAY))
             content.addView(row); addGap(content, 7)
         }
         content.addView(actionButton("تازه‌سازی رتبه‌بندی") { loadCustomer(true) })
