@@ -488,9 +488,12 @@ class MainActivity : Activity() {
                         val result = JSONObject(api("orders", "POST", data))
                         runOnUiThread {
                             cart.clear()
-                            android.app.AlertDialog.Builder(this).setTitle("سفارش ثبت شد")
-                                .setMessage("کد پیگیری: ${result.optString("code")}\nمبلغ: ${result.optInt("total")}")
-                                .setPositiveButton("باشه") { _, _ -> screen = "track"; renderTrackWithCode(result.optString("code")) }.show()
+                            android.app.AlertDialog.Builder(this).setTitle("سفارش دریافت شد")
+                                .setMessage("سفارش شما در انتظار تأیید فروشگاه عظیمی است.\nکد پیگیری: ${result.optString("code")}\nمبلغ: ${result.optInt("total")} افغانی")
+                                .setPositiveButton("مشاهده حساب") { _, _ ->
+                                    if (customer != null) { screen = "account"; loadCustomer(false) }
+                                    else { screen = "track"; renderTrackWithCode(result.optString("code")) }
+                                }.show()
                         }
                     } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ثبت سفارش ناموفق بود", Toast.LENGTH_LONG).show() } }
                 }
@@ -547,7 +550,7 @@ class MainActivity : Activity() {
         summary.addView(label("شماره: ${cu.optString("phone")}", 13f, Color.DKGRAY))
         summary.addView(label("ایمیل: ${cu.optString("email", "ثبت نشده")}", 13f, Color.DKGRAY))
         summary.addView(label("امتیاز خرید: ${cu.optInt("points")}", 15f, Color.rgb(170, 95, 0), true))
-        val spent = (0 until accountOrders.length()).sumOf { accountOrders.optJSONObject(it)?.optInt("total") ?: 0 }
+        val spent = (0 until accountOrders.length()).sumOf { i -> val o = accountOrders.optJSONObject(i); if (o?.optString("status") == "cancelled") 0 else o?.optInt("total") ?: 0 }
         summary.addView(label("تعداد سفارش‌ها: ${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
         content.addView(summary)
         sectionTitle(tr("سفارش‌های من", "Buyurtmalarim"))
