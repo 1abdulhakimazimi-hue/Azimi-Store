@@ -56,6 +56,7 @@ export const products = pgTable(
       onDelete: "set null",
     }),
     price: integer("price").notNull(),
+    purchaseCost: integer("purchase_cost").default(0).notNull(),
     salePrice: integer("sale_price"),
     stock: integer("stock").default(50).notNull(),
     images: jsonb("images").$type<string[]>().default([]).notNull(),
@@ -73,6 +74,7 @@ export const customers = pgTable("customers", {
   email: text("email"),
   passwordHash: text("password_hash").notNull(),
   points: integer("points").default(0).notNull(),
+  active: boolean("active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -169,4 +171,16 @@ export const notifications = pgTable("notifications", {
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
+});
+
+
+export const manualSales = pgTable("manual_sales", {
+  id: serial("id").primaryKey(),
+  productId: integer("product_id").references(() => products.id, { onDelete: "set null" }),
+  productName: text("product_name").notNull(),
+  qty: integer("qty").notNull(),
+  salePrice: integer("sale_price").notNull(),
+  purchaseCost: integer("purchase_cost").default(0).notNull(),
+  channel: text("channel").default("offline").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
