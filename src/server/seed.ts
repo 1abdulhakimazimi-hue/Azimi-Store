@@ -1,4 +1,4 @@
-import { count } from "drizzle-orm";
+import { count, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, coupons, notifications, products, settings } from "@/db/schema";
 
@@ -33,6 +33,9 @@ export function ensureSeed() {
 }
 
 async function doSeed() {
+  await db.execute(sql.raw("ALTER TABLE products ADD COLUMN IF NOT EXISTS purchase_cost integer NOT NULL DEFAULT 0"));
+  await db.execute(sql.raw("ALTER TABLE customers ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true"));
+  await db.execute(sql.raw("CREATE TABLE IF NOT EXISTS manual_sales (id serial PRIMARY KEY, product_id integer REFERENCES products(id) ON DELETE SET NULL, product_name text NOT NULL, qty integer NOT NULL, sale_price integer NOT NULL, purchase_cost integer NOT NULL DEFAULT 0, channel text NOT NULL, created_at timestamp NOT NULL DEFAULT now())"));
   await db
     .insert(settings)
     .values(Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value })))
