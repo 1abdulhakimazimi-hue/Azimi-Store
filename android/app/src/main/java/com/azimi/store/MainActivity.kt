@@ -136,14 +136,14 @@ class MainActivity : Activity() {
             setText(searchText)
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { searchText = s?.toString() ?: ""; render() }
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { searchText = s?.toString() ?: ""; productPage = 0; render() }
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
         searchBar.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
         val go = TextView(this).apply {
             text = "🔍"; textSize = 22f; gravity = Gravity.CENTER
-            background = shape(gold, 28); setOnClickListener { searchText = search.text.toString(); render() }
+            background = shape(gold, 28); setOnClickListener { searchText = search.text.toString(); productPage = 0; render() }
         }
         searchBar.addView(go, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginStart = dp(6) })
         root.addView(searchBar)
@@ -171,7 +171,7 @@ class MainActivity : Activity() {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(2), dp(4), dp(2), dp(4))
-                setOnClickListener { screen = item.third; if (screen == "notifications") loadNotifications() else render() }
+                setOnClickListener { screen = item.third; render() }
             }
             cell.addView(label(item.first, 19f, if (screen == item.third) gold else Color.WHITE).apply { gravity = Gravity.CENTER })
             cell.addView(label(item.second, 9f, if (screen == item.third) gold else Color.LTGRAY).apply { gravity = Gravity.CENTER })
@@ -343,7 +343,7 @@ class MainActivity : Activity() {
         promo.addView(label("✨ پیشنهادهای ویژه فروشگاه عظیمی", 15f, navy, true))
         promo.addView(label("محصولات منتخب با قیمت مناسب و تخفیف‌های تازه", 12f, Color.DKGRAY))
         addGap(promo, 5)
-        promo.addView(actionButton("دیدن محصولات") { searchText = ""; selectedCategory = 0; render() })
+        promo.addView(actionButton("دیدن محصولات") { searchText = ""; selectedCategory = 0; productPage = 0; render() })
         content.addView(promo)
         addGap(content, 8)
         sectionTitle("دسته‌بندی محصولات")
@@ -352,7 +352,7 @@ class MainActivity : Activity() {
         for (i in 0 until categories.length()) {
             val c = categories.optJSONObject(i) ?: continue
             val id = c.optInt("id")
-            val chip = actionButton(c.optString("name")) { selectedCategory = id; render() }
+            val chip = actionButton(c.optString("name")) { selectedCategory = id; productPage = 0; render() }
             cats.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         }
         val catScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cats) }
