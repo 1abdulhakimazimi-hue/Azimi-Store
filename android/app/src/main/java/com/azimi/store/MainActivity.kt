@@ -804,7 +804,7 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_SENDTO).apply {
             data = Uri.parse("mailto:1AbdulHakimAzimi@gmail.com")
             putExtra(Intent.EXTRA_SUBJECT, "پیام مشتری فروشگاه عظیمی")
-            putExtra(Intent.EXTRA_TEXT, "سلام، از برنامه فروشگاه عظیمی پیام می‌فرستم.\\n\\nنام:\\nشماره تماس:\\nمتن پیام:")
+            putExtra(Intent.EXTRA_TEXT, "سلام، از برنامه فروشگاه عظیمی پیام می‌فرستم.\n\nنام:\nشماره تماس:\nمتن پیام:")
         }
         try { startActivity(intent) }
         catch (_: Exception) { Toast.makeText(this, "برنامه ایمیل در گوشی نصب یا تنظیم نشده است.", Toast.LENGTH_LONG).show() }
