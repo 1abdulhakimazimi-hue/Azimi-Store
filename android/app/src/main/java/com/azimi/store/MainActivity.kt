@@ -296,6 +296,8 @@ class MainActivity : Activity() {
             "account" -> renderAccount()
             "settings" -> renderSettings()
             "about" -> renderAbout()
+            "ranking" -> renderRanking()
+            "notifications" -> renderNotifications()
             "favorites" -> renderShop()
         }
     }
@@ -568,6 +570,18 @@ class MainActivity : Activity() {
         val cu = customer!!
         sectionTitle(tr("حساب من", "Mening hisobim"))
         val summary = card()
+        val avatar = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = shape(Color.rgb(255, 240, 247), 48, gold, 2)
+            clipToOutline = true
+            val saved = prefs.getString("customer_avatar_uri", null)
+            if (!saved.isNullOrBlank()) try { setImageURI(Uri.parse(saved)) } catch (_: Exception) {}
+        }
+        summary.addView(avatar, LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = Gravity.CENTER })
+        summary.addView(actionButton("انتخاب عکس پروفایل") {
+            val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*" }
+            startActivityForResult(pick, 410)
+        })
         summary.addView(label(tr("خوش آمدی، ", "Xush kelibsiz, ") + cu.optString("name"), 20f, navy, true))
         summary.addView(label("شماره: ${cu.optString("phone")}", 13f, Color.DKGRAY))
         summary.addView(label("ایمیل: ${cu.optString("email", "ثبت نشده")}", 13f, Color.DKGRAY))
@@ -575,18 +589,6 @@ class MainActivity : Activity() {
         val spent = (0 until accountOrders.length()).sumOf { i -> val o = accountOrders.optJSONObject(i); if (o?.optString("status") == "cancelled") 0 else o?.optInt("total") ?: 0 }
         summary.addView(label("تعداد سفارش‌ها: ${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
         content.addView(summary)
-        sectionTitle("🏆 رتبه‌بندی مشتریان")
-        content.addView(label("خرید بیشتر، رتبه بالاتر ⭐", 14f, Color.rgb(170, 95, 0), true))
-        var myRank = 0
-        for (i in 0 until leaderboard.length()) {
-            val r = leaderboard.optJSONObject(i) ?: continue
-            if (r.optInt("id") == cu.optInt("id")) myRank = i + 1
-            val row = card()
-            val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "${i + 1}." }
-            row.addView(label("$medal ${r.optString("name")}  |  خرید: ${r.optInt("totalSpent")} افغانی", 13f, navy, true))
-            content.addView(row); addGap(content, 4)
-        }
-        content.addView(label(if (myRank > 0) "رتبهٔ شما: $myRank از ${leaderboard.length()} مشتری" else "برای ورود به رتبه‌بندی، خرید ثبت‌شده داشته باش.", 14f, Color.rgb(170, 95, 0), true))
         sectionTitle(tr("سفارش‌های من", "Buyurtmalarim"))
         if (accountOrders.length() == 0) content.addView(label(tr("هنوز سفارشی ثبت نکرده‌ای.", "Hali buyurtma bermagansiz.")))
         for (i in 0 until accountOrders.length()) {
@@ -603,8 +605,59 @@ class MainActivity : Activity() {
             }
             content.addView(orderCard); addGap(content, 8)
         }
+        content.addView(actionButton("🏆 مشاهده رتبه‌بندی همه مشتریان") { screen = "ranking"; render() })
+        content.addView(actionButton("🔔 اعلان‌های فروشگاه") { screen = "notifications"; render() })
         content.addView(actionButton("تازه‌سازی سفارش‌ها") { loadCustomer(true) })
         content.addView(actionButton("خروج از حساب") { logout() })
+    }
+
+    private fun renderRanking() {
+        sectionTitle("🏆 رتبه‌بندی مشتریان")
+        content.addView(label("خرید بیشتر، رتبه بالاتر ⭐", 15f, Color.rgb(170, 95, 0), true))
+        if (leaderboard.length() == 0) content.addView(label("هنوز اطلاعات رتبه‌بندی دریافت نشده است."))
+        for (i in 0 until leaderboard.length()) {
+            val r = leaderboard.optJSONObject(i) ?: continue
+            val row = card()
+            val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "\${i + 1}." }
+            row.addView(label("$medal \${r.optString("name")}", 15f, navy, true))
+            row.addView(label("مجموع خرید: \${r.optInt("totalSpent")} افغانی  |  سفارش: \${r.optInt("orderCount")}", 12f, Color.DKGRAY))
+            content.addView(row); addGap(content, 7)
+        }
+        content.addView(actionButton("تازه‌سازی رتبه‌بندی") { loadCustomer(true) })
+    }
+
+    private fun renderNotifications() {
+        sectionTitle("🔔 اعلان‌های فروشگاه عظیمی")
+        content.addView(actionButton("تازه‌سازی اعلان‌ها") { loadNotifications() })
+        val cached = prefs.getString("cached_notifications", "[]") ?: "[]"
+        val rows = try { JSONArray(cached) } catch (_: Exception) { JSONArray() }
+        renderNotificationRows(rows)
+        loadNotifications()
+    }
+
+    private fun loadNotifications() {
+        worker.execute {
+            try {
+                val rows = JSONArray(api("notifications"))
+                prefs.edit().putString("cached_notifications", rows.toString()).apply()
+                runOnUiThread { if (screen == "notifications") { clear(); sectionTitle("🔔 اعلان‌های فروشگاه عظیمی"); renderNotificationRows(rows) } }
+            } catch (_: Exception) {
+                runOnUiThread { if (screen == "notifications") Toast.makeText(this, "اعلان‌ها دریافت نشد؛ اینترنت را بررسی کن", Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }
+
+    private fun renderNotificationRows(rows: JSONArray) {
+        if (rows.length() == 0) content.addView(label("فعلاً اعلانی وجود ندارد."))
+        for (i in 0 until rows.length()) {
+            val n = rows.optJSONObject(i) ?: continue
+            val box = card()
+            box.addView(label(n.optString("title", "اعلان فروشگاه"), 16f, navy, true))
+            box.addView(label(n.optString("message", n.optString("body", "")), 13f, Color.DKGRAY))
+            box.addView(label(n.optString("createdAt").take(16), 11f, Color.GRAY))
+            content.addView(box); addGap(content, 8)
+        }
+        content.addView(actionButton("بازگشت به حساب") { screen = "account"; render() })
     }
 
     private fun loadCustomer(showMessage: Boolean) {
@@ -679,6 +732,7 @@ class MainActivity : Activity() {
         val about = card()
         about.addView(label("فروشگاه عظیمی", 22f, navy, true))
         about.addView(label("ساخته شده توسط تیم عظیمی", 17f, Color.rgb(180, 20, 120), true))
+        about.addView(label("اولین اپلیکیشن خرید آنلاین افغانستان با تمام امکانات؛ ساخته شده توسط تیم عظیمی.", 15f, Color.DKGRAY, true))
         about.addView(label("فروشگاه آنلاین برای خرید آسان لوازم کودکانه، پوشاک و لوازم آرایشی و زیبایی.", 14f, Color.DKGRAY))
         about.addView(label("هدف ما فراهم‌کردن خرید مطمئن، قیمت مناسب، تخفیف‌های روشن و ارسال سفارش به سراسر افغانستان است.", 13f, Color.GRAY))
         about.addView(label("پشتیبانی: 1AbdulHakimAzimi@gmail.com", 13f, Color.DKGRAY))
@@ -702,6 +756,21 @@ class MainActivity : Activity() {
         val raw = storeSettings.optString("whatsapp", "09908561971").filter { it.isDigit() }
         val international = if (raw.startsWith("0")) "93" + raw.drop(1) else raw
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international")))
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 410 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                prefs.edit().putString("customer_avatar_uri", uri.toString()).apply()
+                if (screen == "account") render()
+            } catch (_: Exception) {
+                Toast.makeText(this, "ذخیره عکس پروفایل انجام نشد", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     override fun onDestroy() { worker.shutdown(); super.onDestroy() }
