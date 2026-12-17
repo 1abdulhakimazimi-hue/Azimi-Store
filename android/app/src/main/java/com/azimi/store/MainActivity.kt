@@ -364,7 +364,7 @@ class MainActivity : Activity() {
             val photo = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = shape(Color.rgb(239, 235, 222), 14); clipToOutline = true
-                setImageResource(R.drawable.store_logo)
+                setImageResource(android.R.drawable.ic_menu_gallery)
                 contentDescription = "تصویر $name"
             }
             box.addView(photo, LinearLayout.LayoutParams(-1, dp(180)))
@@ -466,6 +466,7 @@ class MainActivity : Activity() {
     private fun checkout() {
         val name = field("نام کامل")
         val phone = field("شماره تلفن", InputType.TYPE_CLASS_PHONE)
+        customer?.let { name.setText(it.optString("name")); phone.setText(it.optString("phone")) }
         val address = field("آدرس کامل")
         val note = field("یادداشت (اختیاری)")
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -530,7 +531,7 @@ class MainActivity : Activity() {
             sectionTitle(tr("حساب مشتری", "Mijoz hisobi"))
             val name = field(tr("نام کامل", "To‘liq ism"))
             val phone = field(tr("شماره تلفن", "Telefon raqami"), InputType.TYPE_CLASS_PHONE)
-            val email = field("ایمیل (اختیاری)", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+            val email = field("ایمیل (اختیاری)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
             val password = field(tr("رمز عبور (حداقل ۶ حرف)", "Parol (kamida 6 belgi)"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
             content.addView(name); content.addView(phone); content.addView(email); content.addView(password)
             content.addView(actionButton(tr("ورود به حساب", "Hisobga kirish")) { auth("login", name, phone, email, password) })
