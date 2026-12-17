@@ -63,8 +63,16 @@ class MainActivity : Activity() {
 
     private fun actionButton(value: String, action: () -> Unit): TextView =
         TextView(this).apply {
-            text = value; textSize = 14f; setTextColor(navy); gravity = Gravity.CENTER
-            setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.WHITE, 24, gold, 1)
+            text = value; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            minHeight = dp(48)
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy2, navy)).apply {
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), gold)
+            }
+            elevation = dp(3).toFloat()
+            isClickable = true
             setOnClickListener { action() }
         }
 
@@ -84,8 +92,8 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(navy)
         }
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.CENTER_CROP
-            background = shape(navy2, 15, gold, 2); clipToOutline = true
+            setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.FIT_CENTER
+            background = shape(Color.WHITE, 15, gold, 2); clipToOutline = true
         }
         header.addView(logo, LinearLayout.LayoutParams(dp(58), dp(58)))
         val brand = LinearLayout(this).apply {
@@ -277,6 +285,8 @@ class MainActivity : Activity() {
         }
         val heroLogo = ImageView(this).apply {
             setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.FIT_CENTER
+            background = shape(Color.WHITE, 22, gold, 2); clipToOutline = true
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         hero.addView(heroLogo, LinearLayout.LayoutParams(dp(112), dp(112)))
         hero.addView(label("فروشگاه", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
@@ -326,7 +336,9 @@ class MainActivity : Activity() {
             val box = card()
             val photo = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(Color.rgb(246, 244, 238), 14); clipToOutline = true
+                background = shape(Color.rgb(239, 235, 222), 14); clipToOutline = true
+                setImageResource(R.drawable.store_logo)
+                contentDescription = "تصویر $name"
             }
             box.addView(photo, LinearLayout.LayoutParams(-1, dp(180)))
             val imagePath = p.optJSONArray("images")?.optString(0)
