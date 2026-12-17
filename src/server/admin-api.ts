@@ -234,6 +234,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           points: customers.points,
           createdAt: customers.createdAt,
           orders: sql<number>`(select count(*)::int from orders o where o.customer_id = ${customers.id})`,
+          totalSpent: sql<number>`(select coalesce(sum(o.total),0)::int from orders o where o.customer_id = ${customers.id} and o.status <> 'cancelled')`,
         })
         .from(customers)
         .orderBy(desc(customers.createdAt))
