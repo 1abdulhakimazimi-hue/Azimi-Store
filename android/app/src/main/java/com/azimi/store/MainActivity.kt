@@ -636,9 +636,32 @@ class MainActivity : Activity() {
             val orderCount = r.optInt("orderCount")
             row.addView(label("$medal $rankName", 15f, navy, true))
             row.addView(label("مجموع خرید: $totalSpent افغانی  |  سفارش: $orderCount", 12f, Color.DKGRAY))
+            row.isClickable = true
+            row.setOnClickListener { showCustomerPublicProfile(r.optInt("id")) }
+            row.addView(label("مشاهده پروفایل مشتری  ›", 11f, Color.rgb(190, 20, 120), true))
             content.addView(row); addGap(content, 7)
         }
         content.addView(actionButton("تازه‌سازی رتبه‌بندی") { loadCustomer(true) })
+    }
+
+    private fun showCustomerPublicProfile(customerId: Int) {
+        if (customerId <= 0) return
+        worker.execute {
+            try {
+                val profile = JSONObject(api("customer-profile/$customerId"))
+                runOnUiThread {
+                    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+                    box.addView(label("👤 ${profile.optString("name")}", 20f, navy, true))
+                    box.addView(label("رتبه مشتری: ${profile.optInt("rank")} ⭐", 16f, Color.rgb(170, 95, 0), true))
+                    box.addView(label("امتیاز: ${profile.optInt("points")}", 14f, Color.DKGRAY))
+                    box.addView(label("تعداد خریدها: ${profile.optInt("orderCount")}", 14f, Color.DKGRAY))
+                    box.addView(label("مجموع خرید: ${profile.optInt("totalSpent")} افغانی", 14f, Color.DKGRAY))
+                    android.app.AlertDialog.Builder(this).setTitle("پروفایل مشتری").setView(box).setPositiveButton("بستن", null).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "پروفایل دریافت نشد", Toast.LENGTH_SHORT).show() }
+            }
+        }
     }
 
     private fun renderNotifications() {
@@ -737,6 +760,12 @@ class MainActivity : Activity() {
         info.addView(label("💬 واتساپ: ${storeSettings.optString("whatsapp", "09908561971")}", 13f, Color.DKGRAY))
         content.addView(info)
         content.addView(actionButton("تماس در واتساپ") { openWhatsApp() })
+        content.addView(actionButton("📢 کانال واتساپ فروشگاه عظیمی") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://whatsapp.com/channel/0029Vb7C3699mrGbMQs06F2p")))
+        })
+        content.addView(actionButton("📘 صفحه فیسبوک آموزش تکنولوژی") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/profile.php?id=61585484556537")))
+        })
         content.addView(actionButton("دربارهٔ برنامه") { screen = "about"; render() })
         content.addView(actionButton("بررسی به‌روزرسانی") { checkForUpdates(true) })
         content.addView(actionButton("کانال تلگرام فروشگاه") { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/azimi800"))) })
