@@ -3,90 +3,407 @@ package com.azimi.store
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.BitmapFactory
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.view.View
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.FrameLayout
-import android.widget.ProgressBar
-import android.widget.Toast
+import android.view.ViewGroup
+import android.widget.*
+import android.text.InputType
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.io.OutputStreamWriter
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private lateinit var web: WebView
-    private lateinit var progress: ProgressBar
-    private val storeUrl = "https://azimi-store-5mu8.vercel.app"
+    private val base = "https://azimi-store-5mu8.vercel.app"
+    private val navy = Color.rgb(13, 29, 68)
+    private val navy2 = Color.rgb(22, 43, 91)
+    private val gold = Color.rgb(226, 190, 75)
+    private val pale = Color.rgb(250, 248, 242)
+    private val ink = Color.rgb(25, 35, 57)
+    private val worker = Executors.newSingleThreadExecutor()
+    private val prefs by lazy { getSharedPreferences("azimi_store", MODE_PRIVATE) }
+    private val cart = linkedMapOf<Int, CartLine>()
+    private var products = JSONArray()
+    private var categories = JSONArray()
+    private var screen = "shop"
+    private var searchText = ""
+    private var selectedCategory = 0
+    private lateinit var root: LinearLayout
+    private lateinit var content: LinearLayout
+    private lateinit var status: TextView
+    data class CartLine(val id: Int, val name: String, val price: Int, var qty: Int, val image: String?)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(15, 23, 42)
-        window.navigationBarColor = Color.rgb(15, 23, 42)
+        window.statusBarColor = navy
+        window.navigationBarColor = navy
+        buildShell()
+        loadStore()
+    }
 
-        val layout = FrameLayout(this)
-        web = WebView(this)
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            isIndeterminate = false
-            max = 100
-            progress = 0
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun shape(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT, strokeWidth: Int = 0): GradientDrawable =
+        GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat(); if (strokeWidth > 0) setStroke(dp(strokeWidth), stroke) }
+
+    private fun label(value: String, size: Float = 14f, color: Int = ink, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value; textSize = size; setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+            textDirection = View.TEXT_DIRECTION_RTL
         }
 
-        web.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            databaseEnabled = true
-            loadsImagesAutomatically = true
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
-            builtInZoomControls = false
-            displayZoomControls = false
-            allowFileAccess = false
-            allowContentAccess = true
-            useWideViewPort = true
-            loadWithOverviewMode = false
+    private fun actionButton(value: String, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = value; textSize = 14f; setTextColor(navy); gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.WHITE, 24, gold, 1)
+            setOnClickListener { action() }
         }
-        web.setBackgroundColor(Color.WHITE)
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val url = request?.url?.toString() ?: return false
-                return !url.startsWith(storeUrl)
+
+    private fun addGap(parent: LinearLayout, h: Int) {
+        parent.addView(View(this), LinearLayout.LayoutParams(1, dp(h)))
+    }
+
+    private fun buildShell() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setBackgroundColor(pale)
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(navy)
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.CENTER_CROP
+            background = shape(navy2, 15, gold, 2); clipToOutline = true
+        }
+        header.addView(logo, LinearLayout.LayoutParams(dp(58), dp(58)))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(10), 0)
+        }
+        brand.addView(label("فروشگاه", 19f, Color.WHITE, true))
+        brand.addView(label("عظیمی", 21f, gold, true))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("🔔", 23f, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0) })
+        header.addView(label("🌐", 22f, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0) })
+        root.addView(header)
+
+        val searchBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(navy)
+        }
+        val search = EditText(this).apply {
+            hint = "جست‌وجوی محصول..."
+            textSize = 14f; singleLine = true; setTextColor(ink); setHintTextColor(Color.GRAY)
+            setPadding(dp(16), 0, dp(16), 0); background = shape(Color.WHITE, 28)
+            setText(searchText)
+        }
+        searchBar.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val go = TextView(this).apply {
+            text = "🔍"; textSize = 22f; gravity = Gravity.CENTER
+            background = shape(gold, 28); setOnClickListener { searchText = search.text.toString(); render() }
+        }
+        searchBar.addView(go, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginStart = dp(6) })
+        root.addView(searchBar)
+
+        status = label("در حال دریافت محصولات...", 11f, Color.LTGRAY)
+        status.setPadding(dp(14), dp(4), dp(14), dp(4))
+        status.setBackgroundColor(navy)
+        root.addView(status)
+
+        val scroll = ScrollView(this).apply { fillViewport = true }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(14), dp(14), dp(14), dp(20))
+        }
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER; setBackgroundColor(navy)
+            setPadding(dp(3), dp(5), dp(3), dp(5))
+        }
+        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد خرید","cart"), Triple("❤️","علاقه‌مندی","favorites"), Triple("👤","حساب من","account")).forEach { item ->
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(0, dp(4), 0, dp(4))
+                setOnClickListener { screen = item.third; render() }
             }
-            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
-                if (request?.isForMainFrame == true) {
-                    Toast.makeText(this@MainActivity, "اتصال اینترنت را بررسی کن و دوباره تلاش کن.", Toast.LENGTH_LONG).show()
+            cell.addView(label(item.first, 20f, if (screen == item.third) gold else Color.WHITE).apply { gravity = Gravity.CENTER })
+            cell.addView(label(item.second, 10f, if (screen == item.third) gold else Color.LTGRAY).apply { gravity = Gravity.CENTER })
+            nav.addView(cell, LinearLayout.LayoutParams(0, dp(54), 1f))
+        }
+        root.addView(nav)
+        setContentView(root)
+    }
+
+    private fun api(path: String, method: String = "GET", data: JSONObject? = null): String {
+        val conn = URL(base + "/api/" + path).openConnection() as HttpURLConnection
+        conn.requestMethod = method; conn.connectTimeout = 15000; conn.readTimeout = 20000
+        conn.setRequestProperty("Accept", "application/json")
+        prefs.getString("cookie", null)?.takeIf { it.isNotBlank() }?.let { conn.setRequestProperty("Cookie", it) }
+        if (data != null) {
+            conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(data.toString()) }
+        }
+        conn.getHeaderField("Set-Cookie")?.takeIf { it.isNotBlank() }?.let { prefs.edit().putString("cookie", it.substringBefore(";")).apply() }
+        val code = conn.responseCode
+        val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+        val result = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
+        conn.disconnect()
+        if (code !in 200..299) throw Exception(try { JSONObject(result).optString("error", "خطای ارتباط با فروشگاه") } catch (_: Exception) { "خطای ارتباط ($code)" })
+        return result
+    }
+
+    private fun loadStore() {
+        status.text = "در حال دریافت محصولات..."
+        worker.execute {
+            try {
+                val p = JSONArray(api("products?limit=100"))
+                val c = JSONArray(api("categories"))
+                runOnUiThread { products = p; categories = c; status.text = "محصولات فروشگاه به‌روز است"; render() }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "اتصال برقرار نشد"; renderError(e.message ?: "") }
+            }
+        }
+    }
+
+    private fun clear() = content.removeAllViews()
+    private fun sectionTitle(s: String) {
+        content.addView(label(s, 19f, navy, true).apply { setPadding(dp(2), dp(12), dp(2), dp(9)) })
+    }
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setPadding(dp(13), dp(12), dp(13), dp(12))
+        background = shape(Color.WHITE, 18, Color.rgb(239, 222, 169), 1)
+        elevation = dp(3).toFloat()
+    }
+    private fun renderError(message: String) {
+        clear(); sectionTitle("فروشگاه عظیمی")
+        content.addView(label("برای دریافت محصولات، اینترنت را بررسی کن. $message"))
+        addGap(content, 12); content.addView(actionButton("تلاش دوباره") { loadStore() })
+    }
+
+    private fun render() {
+        clear()
+        when (screen) {
+            "shop" -> renderShop()
+            "cart" -> renderCart()
+            "track" -> renderTrack()
+            "account" -> renderAccount()
+            "favorites" -> { sectionTitle("علاقه‌مندی‌ها"); content.addView(label("هنوز محصولی به علاقه‌مندی‌ها اضافه نشده است.")) }
+        }
+    }
+
+    private fun renderShop() {
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(18), dp(20), dp(18), dp(20))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(navy2, navy, Color.rgb(8,20,50))).apply {
+                cornerRadius = dp(28).toFloat(); setStroke(dp(3), gold)
+            }
+        }
+        val heroLogo = ImageView(this).apply {
+            setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        hero.addView(heroLogo, LinearLayout.LayoutParams(dp(112), dp(112)))
+        hero.addView(label("فروشگاه", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+        hero.addView(label("عظیمی", 32f, gold, true).apply { gravity = Gravity.CENTER })
+        hero.addView(label("برای تمام خانواده‌ها", 14f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
+        addGap(hero, 12)
+        hero.addView(actionButton("📦  ارسال به سراسر افغانستان") { Toast.makeText(this, "ارسال به سراسر افغانستان", Toast.LENGTH_SHORT).show() })
+        content.addView(hero, LinearLayout.LayoutParams(-1, -2))
+        addGap(content, 10)
+        val address = card()
+        address.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ", 12f, navy, true))
+        address.addView(label("فروشگاه عظیمی", 12f, Color.GRAY))
+        content.addView(address)
+        sectionTitle("دسته‌بندی محصولات")
+        val cats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        cats.addView(actionButton("همه") { selectedCategory = 0; render() })
+        for (i in 0 until categories.length()) {
+            val c = categories.optJSONObject(i) ?: continue
+            val id = c.optInt("id")
+            val chip = actionButton(c.optString("name")) { selectedCategory = id; render() }
+            cats.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+        }
+        val catScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cats) }
+        content.addView(catScroll)
+        sectionTitle("محصولات فروشگاه")
+        var shown = 0
+        for (i in 0 until products.length()) {
+            val p = products.optJSONObject(i) ?: continue
+            if (selectedCategory != 0 && p.optInt("categoryId") != selectedCategory) continue
+            val name = p.optString("name")
+            if (searchText.isNotBlank() && !name.contains(searchText, true)) continue
+            shown++
+            val price = p.optInt("price")
+            val sale = p.optInt("salePrice", 0)
+            val finalPrice = if (sale > 0 && sale < price) sale else price
+            val box = card()
+            val photo = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = shape(Color.rgb(246, 244, 238), 14); clipToOutline = true
+            }
+            box.addView(photo, LinearLayout.LayoutParams(-1, dp(180)))
+            val imagePath = p.optJSONArray("images")?.optString(0)
+            if (!imagePath.isNullOrBlank() && imagePath != "null") loadProductImage(imagePath, photo)
+            addGap(box, 8)
+            box.addView(label(name, 17f, navy, true))
+            val desc = p.optString("description")
+            if (desc.isNotBlank()) box.addView(label(desc.take(120), 12f, Color.GRAY))
+            if (finalPrice < price) {
+                box.addView(label("۲۰٪ تخفیف ویژه", 13f, Color.RED, true))
+                box.addView(label("قیمت قبلی: $price", 12f, Color.GRAY))
+            }
+            box.addView(label("قیمت: $finalPrice", 17f, Color.rgb(25, 112, 70), true))
+            box.addView(label("موجودی: ${p.optInt("stock")}", 12f, Color.GRAY))
+            addGap(box, 8)
+            val add = TextView(this).apply {
+                text = "افزودن به سبد خرید  🛒"; gravity = Gravity.CENTER
+                setTextColor(navy); textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+                setPadding(dp(12), dp(12), dp(12), dp(12)); background = shape(gold, 14)
+                setOnClickListener {
+                    val id = p.optInt("id")
+                    val line = cart[id]
+                    if (line == null) cart[id] = CartLine(id, name, finalPrice, 1, imagePath) else line.qty++
+                    Toast.makeText(this@MainActivity, "به سبد خرید اضافه شد", Toast.LENGTH_SHORT).show()
+                }
+            }
+            box.addView(add)
+            content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        }
+        if (shown == 0) content.addView(label(if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
+    }
+
+    private fun loadProductImage(path: String, target: ImageView) {
+        val full = if (path.startsWith("http")) path else base + if (path.startsWith("/")) path else "/$path"
+        worker.execute {
+            try {
+                val conn = URL(full).openConnection() as HttpURLConnection
+                conn.connectTimeout = 10000; conn.readTimeout = 12000
+                val bitmap = conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                conn.disconnect()
+                if (bitmap != null) runOnUiThread { target.setImageBitmap(bitmap) }
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun field(hint: String, type: Int = InputType.TYPE_CLASS_TEXT): EditText =
+        EditText(this).apply { this.hint = hint; inputType = type; textSize = 14f; setSingleLine(false); textDirection = View.TEXT_DIRECTION_RTL }
+
+    private fun renderCart() {
+        sectionTitle("سبد خرید")
+        if (cart.isEmpty()) { content.addView(label("سبد خرید شما خالی است.")); addGap(content, 10); content.addView(actionButton("بازگشت به فروشگاه") { screen = "shop"; render() }); return }
+        cart.values.toList().forEach { item ->
+            val box = card()
+            box.addView(label(item.name, 16f, navy, true))
+            box.addView(label("قیمت: ${item.price}"))
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+            row.addView(actionButton("−") { if (item.qty > 1) item.qty-- else cart.remove(item.id); render() })
+            row.addView(label("  تعداد: ${item.qty}  "))
+            row.addView(actionButton("+") { item.qty++; render() })
+            row.addView(actionButton("حذف") { cart.remove(item.id); render() })
+            box.addView(row); content.addView(box); addGap(content, 8)
+        }
+        val total = cart.values.sumOf { it.price * it.qty }
+        sectionTitle("مجموع خرید: $total")
+        content.addView(actionButton("ثبت سفارش نهایی") { checkout() })
+    }
+
+    private fun checkout() {
+        val name = field("نام کامل")
+        val phone = field("شماره تلفن", InputType.TYPE_CLASS_PHONE)
+        val address = field("آدرس کامل")
+        val note = field("یادداشت (اختیاری)")
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        form.addView(name); form.addView(phone); form.addView(address); form.addView(note)
+        val dialog = android.app.AlertDialog.Builder(this).setTitle("اطلاعات سفارش").setView(form)
+            .setNegativeButton("بازگشت", null).setPositiveButton("ثبت نهایی", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(-1).setOnClickListener {
+                if (name.text.length < 2 || phone.text.length < 9 || address.text.length < 5) {
+                    Toast.makeText(this, "نام، شماره و آدرس را درست وارد کن", Toast.LENGTH_LONG).show(); return@setOnClickListener
+                }
+                val data = JSONObject().put("name", name.text.toString()).put("phone", phone.text.toString())
+                    .put("address", address.text.toString()).put("note", note.text.toString())
+                val items = JSONArray()
+                cart.values.forEach { items.put(JSONObject().put("id", it.id).put("qty", it.qty)) }
+                data.put("items", items); dialog.dismiss()
+                worker.execute {
+                    try {
+                        val result = JSONObject(api("orders", "POST", data))
+                        runOnUiThread {
+                            cart.clear()
+                            android.app.AlertDialog.Builder(this).setTitle("سفارش ثبت شد")
+                                .setMessage("کد پیگیری: ${result.optString("code")}\nمبلغ: ${result.optInt("total")}")
+                                .setPositiveButton("باشه") { _, _ -> screen = "track"; renderTrackWithCode(result.optString("code")) }.show()
+                        }
+                    } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ثبت سفارش ناموفق بود", Toast.LENGTH_LONG).show() } }
                 }
             }
         }
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                progress.progress = newProgress
-                progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
-            }
+        dialog.show()
+    }
+
+    private fun renderTrack() {
+        sectionTitle("پیگیری سفارش")
+        val code = field("کد سفارش، مانند AZ-XXXXXX")
+        content.addView(code); content.addView(actionButton("بررسی وضعیت") { track(code.text.toString()) })
+    }
+    private fun renderTrackWithCode(value: String) { renderTrack(); (content.getChildAt(1) as? EditText)?.setText(value) }
+    private fun track(value: String) {
+        worker.execute {
+            try {
+                val result = JSONObject(api("orders/track?code=${URLEncoder.encode(value, "UTF-8")}"))
+                runOnUiThread {
+                    android.app.AlertDialog.Builder(this).setTitle("وضعیت سفارش")
+                        .setMessage("کد: ${result.optString("code")}\nوضعیت: ${statusFa(result.optString("status"))}\nمبلغ: ${result.optInt("total")}")
+                        .setPositiveButton("باشه", null).show()
+                }
+            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "سفارش پیدا نشد", Toast.LENGTH_LONG).show() } }
         }
-        layout.addView(web, FrameLayout.LayoutParams(-1, -1))
-        layout.addView(progress, FrameLayout.LayoutParams(-1, dp(3)))
-        setContentView(layout)
-
-        if (savedInstanceState == null) web.loadUrl(storeUrl) else web.restoreState(savedInstanceState)
+    }
+    private fun statusFa(s: String) = when (s) {
+        "new" -> "جدید"; "preparing" -> "در حال آماده‌سازی"; "shipped" -> "ارسال شده"
+        "delivered" -> "تحویل شده"; "cancelled" -> "لغو شده"; else -> s
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        web.saveState(outState)
-        super.onSaveInstanceState(outState)
+    private fun renderAccount() {
+        sectionTitle("حساب مشتری")
+        val name = field("نام")
+        val phone = field("شماره تلفن", InputType.TYPE_CLASS_PHONE)
+        val password = field("رمز عبور", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        content.addView(name); content.addView(phone); content.addView(password)
+        content.addView(actionButton("ورود") { auth("login", name, phone, password) })
+        addGap(content, 8)
+        content.addView(actionButton("ساخت حساب جدید") { auth("register", name, phone, password) })
+        content.addView(label("حساب مشتری با شماره تلفن و رمز عبور ساخته می‌شود.", 12f, Color.GRAY))
     }
-
-    override fun onBackPressed() {
-        if (::web.isInitialized && web.canGoBack()) web.goBack() else super.onBackPressed()
-    }
-
-    override fun onDestroy() {
-        if (::web.isInitialized) {
-            web.stopLoading()
-            web.webChromeClient = null
-            web.webViewClient = WebViewClient()
-            web.destroy()
+    private fun auth(action: String, name: EditText, phone: EditText, password: EditText) {
+        if (phone.text.length < 9 || password.text.length < 6 || (action == "register" && name.text.length < 2)) {
+            Toast.makeText(this, "اطلاعات را کامل وارد کن (رمز حداقل ۶ حرف)", Toast.LENGTH_LONG).show(); return
         }
-        super.onDestroy()
+        val data = JSONObject().put("phone", phone.text.toString()).put("password", password.text.toString())
+        if (action == "register") data.put("name", name.text.toString())
+        worker.execute {
+            try {
+                api("auth/$action", "POST", data)
+                runOnUiThread { Toast.makeText(this, if (action == "login") "ورود موفق بود" else "حساب ساخته شد", Toast.LENGTH_LONG).show() }
+            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "خطا", Toast.LENGTH_LONG).show() } }
+        }
     }
+
+    override fun onDestroy() { worker.shutdown(); super.onDestroy() }
 }
