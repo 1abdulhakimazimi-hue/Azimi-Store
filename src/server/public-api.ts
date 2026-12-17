@@ -29,7 +29,8 @@ import { ensureSeed } from "./seed";
 import { ShopError, calcOrder, genOrderCode, withRatings } from "./shop";
 
 async function currentCustomer(req: NextRequest) {
-  return customerFromToken(req.cookies.get(CUSTOMER_COOKIE)?.value);
+  const customer = await customerFromToken(req.cookies.get(CUSTOMER_COOKIE)?.value);
+  return customer?.active === false ? null : customer;
 }
 
 export async function getSettings() {
@@ -295,7 +296,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (!rateLimit(key)) return fail("TOO_MANY", 429);
       const [cu] = await db.select().from(customers).where(eq(customers.phone, phone)).limit(1);
       const pass = typeof d.password === "string" ? d.password : "";
-      if (!cu || !verifyPassword(pass, cu.passwordHash)) return fail("LOGIN_INVALID", 401);
+      if (!cu || !cu.active || !verifyPassword(pass, cu.passwordHash)) return fail("LOGIN_INVALID", 401);
       clearRate(key);
       const token = await createCustomerSession(cu.id);
       const res = json({ ok: true });
