@@ -58,12 +58,18 @@ class MainActivity : Activity() {
     private fun buildShell() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(248,250,252)) }
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(12))
-            setBackgroundColor(Color.rgb(15,23,42))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setBackgroundColor(Color.rgb(27,35,67))
         }
-        header.addView(text("فروشگاه عظیمی", 22f, Color.WHITE, true))
-        header.addView(text("خرید آسان، سفارش سریع", 12f, Color.rgb(203,213,225)))
+        val logo = ImageView(this).apply { setImageResource(com.azimi.store.R.drawable.store_logo); scaleType = ImageView.ScaleType.CENTER_CROP; background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(14).toFloat() }; clipToOutline = true }
+        header.addView(logo, LinearLayout.LayoutParams(dp(58), dp(58)))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        brand.addView(text("فروشگاه عظیمی", 21f, Color.WHITE, true))
+        brand.addView(text("خرید آسان برای تمام خانواده‌ها", 11f, Color.rgb(255,204,229)))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(text("🛍", 25f, Color.WHITE))
         root.addView(header)
         status = text("در حال اتصال...", 12f, Color.rgb(100,116,139))
         status.setPadding(dp(16), dp(5), dp(16), dp(5))
@@ -134,8 +140,8 @@ class MainActivity : Activity() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(14), dp(12), dp(14), dp(12))
-        setBackgroundColor(Color.WHITE)
-        elevation = dp(2).toFloat()
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.rgb(244,224,236)) }
+        elevation = dp(3).toFloat()
     }
     private fun renderError() {
         clear(); heading("فروشگاه عظیمی")
@@ -154,6 +160,11 @@ class MainActivity : Activity() {
     }
 
     private fun renderShop() {
+        val welcome = card().apply { setPadding(dp(16), dp(14), dp(16), dp(14)); background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.rgb(255,241,248)); cornerRadius = dp(18).toFloat() } }
+        welcome.addView(text("به فروشگاه عظیمی خوش آمدید", 18f, Color.rgb(27,35,67), true))
+        welcome.addView(text("لوازم دخترانه و پسرانه، اسباب‌بازی و زیبایی", 12f, Color.rgb(112,119,139)))
+        welcome.addView(text("ارسال به سراسر افغانستان 🇦🇫", 13f, Color.rgb(225,28,126), true))
+        content.addView(welcome)
         heading("محصولات فروشگاه")
         val search = field("نام محصول را جست‌وجو کن")
         search.setSingleLine(true)
@@ -179,6 +190,10 @@ class MainActivity : Activity() {
             val sale = p.optInt("salePrice", 0)
             val finalPrice = if (sale > 0 && sale < price) sale else price
             val box = card()
+            val photo = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.rgb(255,241,248)); cornerRadius = dp(14).toFloat() }; clipToOutline = true }
+            box.addView(photo, LinearLayout.LayoutParams(-1, dp(155)))
+            val imagePath = p.optJSONArray("images")?.optString(0)
+            if (!imagePath.isNullOrBlank() && imagePath != "null") loadProductImage(imagePath, photo)
             box.addView(text(name, 17f, Color.rgb(15,23,42), true))
             val desc = p.optString("description")
             if (desc.isNotBlank()) box.addView(text(desc.take(120), 12f, Color.rgb(100,116,139)))
@@ -199,6 +214,20 @@ class MainActivity : Activity() {
         }
         if (shown == 0) content.addView(text("محصولی پیدا نشد."))
         content.addView(button("رفتن به سبد خرید (${cart.values.sumOf { it.qty }})") { screen = "cart"; render() })
+    }
+
+    private fun loadProductImage(path: String, target: ImageView) {
+        val full = if (path.startsWith("http")) path else base + if (path.startsWith("/")) path else "/$path"
+        Thread {
+            try {
+                val conn = URL(full).openConnection() as HttpURLConnection
+                conn.connectTimeout = 10000
+                conn.readTimeout = 12000
+                val bitmap = conn.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+                conn.disconnect()
+                if (bitmap != null) runOnUiThread { target.setImageBitmap(bitmap) }
+            } catch (_: Exception) { }
+        }.start()
     }
 
     private fun renderCart() {
