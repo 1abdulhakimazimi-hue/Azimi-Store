@@ -166,17 +166,18 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(137, 8, 77), Color.rgb(205, 10, 112)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
-        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد خرید","cart"), Triple("❤️","علاقه‌مندی","favorites"), Triple("👤","حساب من","account"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
+        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد","cart"), Triple("❤️","علاقه","favorites"), Triple("🏆","رتبه","ranking"), Triple("🔔","اعلان","notifications"), Triple("👤","حساب","account"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(0, dp(4), 0, dp(4))
-                setOnClickListener { screen = item.third; render() }
+                setPadding(dp(2), dp(4), dp(2), dp(4))
+                setOnClickListener { screen = item.third; if (screen == "notifications") loadNotifications() else render() }
             }
-            cell.addView(label(item.first, 20f, if (screen == item.third) gold else Color.WHITE).apply { gravity = Gravity.CENTER })
-            cell.addView(label(item.second, 10f, if (screen == item.third) gold else Color.LTGRAY).apply { gravity = Gravity.CENTER })
-            nav.addView(cell, LinearLayout.LayoutParams(0, dp(54), 1f))
+            cell.addView(label(item.first, 19f, if (screen == item.third) gold else Color.WHITE).apply { gravity = Gravity.CENTER })
+            cell.addView(label(item.second, 9f, if (screen == item.third) gold else Color.LTGRAY).apply { gravity = Gravity.CENTER })
+            nav.addView(cell, LinearLayout.LayoutParams(dp(66), dp(54)))
         }
-        root.addView(nav)
+        val navScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; background = nav.background; addView(nav) }
+        root.addView(navScroll, LinearLayout.LayoutParams(-1, dp(64)))
         setContentView(root)
     }
 
