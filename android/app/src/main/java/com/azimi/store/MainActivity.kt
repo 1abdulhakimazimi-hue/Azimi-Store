@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private var accountOrders = JSONArray()
     private var storeSettings = JSONObject()
     private var language = "fa"
+    private lateinit var headerLogo: ImageView
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
@@ -97,13 +98,11 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(14), dp(10), dp(14), dp(10)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy2, navy))
         }
-        val logo = ImageView(this).apply {
+        headerLogo = ImageView(this).apply {
             setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.FIT_CENTER
             background = shape(Color.WHITE, 15, gold, 2); clipToOutline = true
         }
-        header.addView(logo, LinearLayout.LayoutParams(dp(58), dp(58)))
-        val logoUrl = storeSettings.optString("bannerImage")
-        if (logoUrl.isNotBlank() && logoUrl != "null") loadProductImage(logoUrl, logo)
+        header.addView(headerLogo, LinearLayout.LayoutParams(dp(58), dp(58)))
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(10), 0)
@@ -204,6 +203,8 @@ class MainActivity : Activity() {
                     .putString("cached_categories", c.toString()).apply()
                 runOnUiThread {
                     products = p; categories = c
+                    val logoUrl = storeSettings.optString("bannerImage")
+                    if (logoUrl.isNotBlank() && logoUrl != "null") loadProductImage(logoUrl, headerLogo)
                     status.text = "محصولات فروشگاه به‌روز است"
                     render()
                     loadCustomer(false)
@@ -414,13 +415,27 @@ class MainActivity : Activity() {
     }
 
     private fun loadProductImage(path: String, target: ImageView) {
-        val full = if (path.startsWith("http")) path else base + if (path.startsWith("/")) path else "/$path"
+        val normalized = path.trim()
+        val full = when {
+            normalized.startsWith("http://") || normalized.startsWith("https://") -> normalized
+            normalized.startsWith("data:image/") -> normalized
+            normalized.startsWith("/") -> base + normalized
+            else -> "$base/$normalized"
+        }
         worker.execute {
             try {
-                val conn = URL(full).openConnection() as HttpURLConnection
-                conn.connectTimeout = 10000; conn.readTimeout = 12000
-                val bitmap = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                conn.disconnect()
+                val bitmap = if (full.startsWith("data:image/")) {
+                    val raw = full.substringAfter(",")
+                    val bytes = android.util.Base64.decode(raw, android.util.Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                } else {
+                    val conn = URL(full).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 12000; conn.readTimeout = 15000
+                    conn.setRequestProperty("Accept", "image/*")
+                    val image = conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                    conn.disconnect()
+                    image
+                }
                 if (bitmap != null) runOnUiThread { target.setImageBitmap(bitmap) }
             } catch (_: Exception) { }
         }
