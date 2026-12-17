@@ -25,12 +25,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: ساخت APK
-        run: gradle -p android :app:assembleDebug
-      - name: بارگذاری APK
+      - name: آماده‌سازی کلید امضا
+        env:
+          AZIMI_KEYSTORE_BASE64: ${{ secrets.AZIMI_KEYSTORE_BASE64 }}
+        run: |
+          echo "$AZIMI_KEYSTORE_BASE64" | base64 --decode > android/app/azimi-store.jks
+          test -s android/app/azimi-store.jks
+      - name: ساخت APK رسمی امضاشده
+        env:
+          AZIMI_KEYSTORE_PASSWORD: ${{ secrets.AZIMI_KEYSTORE_PASSWORD }}
+        run: gradle -p android :app:assembleRelease
+      - name: بارگذاری APK رسمی
         uses: actions/upload-artifact@v4
         with:
-          name: azimi-store-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: azimi-store-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
