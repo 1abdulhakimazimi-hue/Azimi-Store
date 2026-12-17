@@ -582,10 +582,9 @@ class MainActivity : Activity() {
             val r = leaderboard.optJSONObject(i) ?: continue
             if (r.optInt("id") == cu.optInt("id")) myRank = i + 1
             val row = card()
-                val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "${i + 1." }
-                row.addView(label("$medal ${r.optString("name")}  |  خرید: ${r.optInt("totalSpent")} افغانی", 13f, navy, true))
-                content.addView(row); addGap(content, 4)
-            }
+            val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "${i + 1}." }
+            row.addView(label("$medal ${r.optString("name")}  |  خرید: ${r.optInt("totalSpent")} افغانی", 13f, navy, true))
+            content.addView(row); addGap(content, 4)
         }
         content.addView(label(if (myRank > 0) "رتبهٔ شما: $myRank از ${leaderboard.length()} مشتری" else "برای ورود به رتبه‌بندی، خرید ثبت‌شده داشته باش.", 14f, Color.rgb(170, 95, 0), true))
         sectionTitle(tr("سفارش‌های من", "Buyurtmalarim"))
