@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CrownMark } from "@/components/ui";
 import { CategoriesAdmin, ProductsAdmin } from "./AdminCatalog";
-import { CouponsAdmin, CustomersAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin } from "./AdminOps";
+import { CouponsAdmin, CustomersAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
 import { ERR_FA, Field, ImageUploader, adm, faNum, money } from "./common";
 
 type Row = { label: string; orders: number; revenue: number };
@@ -199,6 +199,7 @@ const TABS = [
   ["coupons", "🎁", "کد تخفیف"],
   ["reviews", "⭐", "نظرات"],
   ["customers", "👥", "مشتریان"],
+  ["sales", "💰", "حسابداری و فروش"],
   ["notifications", "🔔", "اعلان‌ها"],
   ["settings", "⚙️", "تنظیمات و بنر"],
 ] as const;
@@ -253,6 +254,7 @@ export default function AdminApp() {
         {tab === "coupons" && <CouponsAdmin notify={notify} />}
         {tab === "reviews" && <ReviewsAdmin notify={notify} />}
         {tab === "customers" && <CustomersAdmin />}
+        {tab === "sales" && <SalesAdmin notify={notify} />}
         {tab === "notifications" && <NotificationsAdmin notify={notify} />}
         {tab === "settings" && <SettingsTab notify={notify} />}
       </main>
