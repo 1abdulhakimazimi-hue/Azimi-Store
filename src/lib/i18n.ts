@@ -1,11 +1,12 @@
-export type Lang = "fa" | "ps" | "en";
+export type Lang = "fa" | "ps" | "en" | "uz";
 export const LANGS: { code: Lang; label: string }[] = [
   { code: "fa", label: "دری" },
   { code: "ps", label: "پښتو" },
   { code: "en", label: "English" },
+  { code: "uz", label: "O‘zbekcha (Afg‘oniston)" },
 ];
 export const LANG_COOKIE = "azimi_lang";
-export const isRtl = (l: Lang) => l !== "en";
+export const isRtl = (l: Lang) => l === "fa" || l === "ps";
 
 type Dict = Record<string, string>;
 
@@ -435,10 +436,148 @@ const en: Dict = {
   e_SERVER_ERROR: "Server error, please try again",
 };
 
-export const dictionaries: Record<Lang, Dict> = { fa, ps, en };
+const uz: Dict = {
+  ...fa,
+  brand: "Azimi do‘koni",
+  tagline: "Barcha oilalar uchun",
+  afn: "afg‘oniy",
+  home: "Bosh sahifa",
+  shop: "Do‘kon",
+  offers: "Chegirmalar",
+  track: "Buyurtmani kuzatish",
+  account: "Mening hisobim",
+  wishlist: "Sevimlilar",
+  cart: "Savatcha",
+  notifications: "Bildirishnomalar",
+  login: "Kirish",
+  register: "Ro‘yxatdan o‘tish",
+  logout: "Chiqish",
+  search: "Mahsulot qidirish...",
+  all: "Barchasi",
+  categories: "Bo‘limlar",
+  products: "Mahsulotlar",
+  newest: "Eng yangi",
+  cheapest: "Eng arzon",
+  priciest: "Eng qimmat",
+  biggest_discount: "Eng katta chegirma",
+  sort: "Saralash",
+  add_to_cart: "Savatchaga qo‘shish",
+  added: "Savatchaga qo‘shildi",
+  out_of_stock: "Mavjud emas",
+  in_stock: "Mavjud",
+  left: "dona qoldi",
+  off: "chegirma",
+  old_price: "Eski narx",
+  new_price: "Yangi narx",
+  view_all: "Barchasini ko‘rish",
+  featured: "Tanlangan mahsulotlar",
+  special_offers: "Maxsus chegirmalar",
+  newest_products: "Yangi mahsulotlar",
+  no_products: "Mahsulot topilmadi",
+  reviews: "Mijozlar fikri",
+  write_review: "Fikringizni yozing",
+  your_rating: "Bahoyingiz",
+  comment: "Izohingiz",
+  submit: "Yuborish",
+  no_reviews: "Hozircha fikr yo‘q",
+  related: "O‘xshash mahsulotlar",
+  description: "Tavsif",
+  qty: "Soni",
+  remove: "O‘chirish",
+  cart_empty: "Savatchangiz bo‘sh",
+  continue_shopping: "Xaridni davom ettirish",
+  coupon: "Chegirma kodi",
+  coupon_ph: "Chegirma kodini kiriting",
+  apply: "Qo‘llash",
+  coupon_applied: "Chegirma kodi qo‘llandi",
+  use_points: "Bonus ballardan foydalanish",
+  points: "ball",
+  subtotal: "Mahsulotlar jami",
+  discount: "Chegirma",
+  points_discount: "Ball chegirmasi",
+  total: "Jami to‘lov",
+  shipping: "Yetkazib berish",
+  free: "Bepul",
+  customer_info: "Mijoz ma’lumotlari",
+  full_name: "Ism va familiya",
+  phone: "Telefon raqami",
+  address: "To‘liq manzil",
+  note: "Buyurtma izohi (ixtiyoriy)",
+  place_order: "Buyurtma berish",
+  placing: "Yuborilmoqda...",
+  cod: "Yetkazilganda naqd to‘lov",
+  online_soon: "Onlayn to‘lov tez orada",
+  order_success: "Buyurtmangiz muvaffaqiyatli yuborildi 🎉",
+  order_code: "Buyurtma kuzatuv kodi",
+  copy: "Kodni nusxalash",
+  copied: "Nusxalandi",
+  keep_code: "Buyurtma holatini tekshirish uchun kodni saqlang.",
+  send_whatsapp: "Buyurtmani WhatsApp orqali yuborish",
+  track_title: "Buyurtmani kuzatish",
+  track_ph: "Kuzatuv kodi, masalan AZ-XXXXXX",
+  track_btn: "Tekshirish",
+  placed_at: "Buyurtma sanasi",
+  status: "Holati",
+  st_new: "Do‘kon tasdig‘ini kutmoqda",
+  st_preparing: "Azimi do‘koni tomonidan tasdiqlandi",
+  st_shipped: "Jo‘natildi",
+  st_delivered: "Yetkazildi",
+  st_cancelled: "Bekor qilindi",
+  password: "Parol",
+  email: "Elektron pochta (ixtiyoriy)",
+  have_account: "Hisobingiz bormi?",
+  no_account: "Hisobingiz yo‘qmi?",
+  welcome: "Xush kelibsiz",
+  order_history: "Buyurtmalar tarixi",
+  no_orders: "Hali buyurtma bermagansiz",
+  profile: "Profil",
+  save: "Saqlash",
+  saved: "Saqlandi",
+  wishlist_empty: "Sevimlilar ro‘yxati bo‘sh",
+  login_required: "Avval hisobingizga kiring",
+  notif_empty: "Bildirishnoma yo‘q",
+  call: "Qo‘ng‘iroq",
+  whatsapp: "WhatsApp",
+  call_us: "Biz bilan bog‘laning",
+  contact: "Do‘kon bilan aloqa",
+  our_address: "Do‘kon manzili",
+  footer_about: "Azimi do‘koni — bolalar buyumlari, kiyim-kechak va go‘zallik mahsulotlari. Afg‘oniston bo‘ylab yetkazib berish.",
+  quick_links: "Tezkor havolalar",
+  f_quality: "Yuqori sifat",
+  f_price: "Qulay narx",
+  f_easy: "Oson onlayn xarid",
+  f_ship: "Afg‘oniston bo‘ylab yetkazib berish",
+  hero_cta: "Xaridni boshlash",
+  hero_cta2: "Maxsus chegirmalar",
+  language: "Til",
+  rating: "Reyting",
+  order_items: "Buyurtma mahsulotlari",
+  order_again: "Ko‘rish",
+  loading: "Yuklanmoqda...",
+  admin_panel: "Boshqaruv paneli",
+  e_EMPTY_CART: "Savatcha bo‘sh",
+  e_STOCK: "Ayrim mahsulotlar omborda yetarli emas",
+  e_COUPON_INVALID: "Chegirma kodi noto‘g‘ri",
+  e_COUPON_EXPIRED: "Chegirma kodi muddati tugagan",
+  e_COUPON_USED_UP: "Chegirma kodi limiti tugagan",
+  e_COUPON_MIN: "Buyurtma summasi bu kod uchun yetarli emas",
+  e_NAME_REQUIRED: "Ismingizni kiriting",
+  e_PHONE_INVALID: "Telefon raqami noto‘g‘ri",
+  e_ADDRESS_REQUIRED: "To‘liq manzilni kiriting",
+  e_PASSWORD_SHORT: "Parol kamida 6 belgidan iborat bo‘lishi kerak",
+  e_PHONE_EXISTS: "Bu raqam oldin ro‘yxatdan o‘tgan",
+  e_LOGIN_INVALID: "Telefon yoki parol noto‘g‘ri",
+  e_TOO_MANY: "Urinishlar ko‘p; keyinroq urinib ko‘ring",
+  e_NOT_FOUND: "Topilmadi",
+  e_RATING_INVALID: "Bahoni tanlang",
+  e_LOGIN_REQUIRED: "Avval tizimga kiring",
+  e_SERVER_ERROR: "Server xatosi; qayta urinib ko‘ring",
+};
+
+export const dictionaries: Record<Lang, Dict> = { fa, ps, en, uz };
 
 export function localeOf(l: Lang) {
-  return l === "en" ? "en-US" : "fa-IR";
+  return l === "en" ? "en-US" : l === "uz" ? "uz-UZ" : "fa-IR";
 }
 
 export function fmtNum(n: number, l: Lang) {
@@ -446,7 +585,7 @@ export function fmtNum(n: number, l: Lang) {
 }
 
 export function fmtDate(d: string | Date, l: Lang) {
-  const loc = l === "en" ? "en-GB" : "fa-IR-u-ca-persian";
+  const loc = l === "en" ? "en-GB" : l === "uz" ? "uz-UZ" : "fa-IR-u-ca-persian";
   return new Date(d).toLocaleString(loc, { dateStyle: "medium", timeStyle: "short" });
 }
 
@@ -455,6 +594,6 @@ type Loc = Record<string, unknown>;
 export function loc(o: Loc, field: string, l: Lang): string {
   const base = (o[field] as string) ?? "";
   if (l === "fa") return base;
-  const key = field + (l === "ps" ? "Ps" : "En");
+  const key = field + (l === "ps" ? "Ps" : l === "uz" ? "Uz" : "En");
   return ((o[key] as string) || base) ?? "";
 }
