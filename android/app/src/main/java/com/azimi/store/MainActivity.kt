@@ -502,41 +502,145 @@ class MainActivity : Activity() {
         }
     }
     private fun statusFa(s: String) = when (s) {
-        "new" -> "جدید"; "preparing" -> "در حال آماده‌سازی"; "shipped" -> "ارسال شده"
-        "delivered" -> "تحویل شده"; "cancelled" -> "لغو شده"; else -> s
+        "new" -> "در انتظار تأیید فروشگاه"
+        "preparing" -> "سفارش شما ثبت شد توسط فروشگاه عظیمی"
+        "shipped" -> "سفارش تأیید و ارسال شده"
+        "delivered" -> "سفارش تحویل داده شد"
+        "cancelled" -> "سفارش لغو شده"
+        else -> s
     }
 
     private fun renderAccount() {
-        sectionTitle("حساب مشتری")
-        val name = field("نام")
-        val phone = field("شماره تلفن", InputType.TYPE_CLASS_PHONE)
-        val password = field("رمز عبور", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        content.addView(name); content.addView(phone); content.addView(password)
-        content.addView(actionButton("ورود") { auth("login", name, phone, password) })
-        addGap(content, 8)
-        content.addView(actionButton("ساخت حساب جدید") { auth("register", name, phone, password) })
-        content.addView(label("حساب مشتری با شماره تلفن و رمز عبور ساخته می‌شود.", 12f, Color.GRAY))
-        addGap(content, 12)
-        val info = card()
-        info.addView(label("فروشگاه عظیمی", 16f, navy, true))
-        info.addView(label("نشانی: مزارشریف، نوآباد، کوچه یکه‌باغ", 12f, Color.DKGRAY))
-        info.addView(label("پشتیبانی و اطلاع از نسخه‌های جدید: کانال تلگرام azimi800", 12f, Color.GRAY))
-        addGap(info, 8)
-        info.addView(actionButton("بررسی به‌روزرسانی برنامه") { checkForUpdates(true) })
-        content.addView(info)
+        if (customer == null) {
+            sectionTitle(tr("حساب مشتری", "Mijoz hisobi"))
+            val name = field(tr("نام کامل", "To‘liq ism"))
+            val phone = field(tr("شماره تلفن", "Telefon raqami"), InputType.TYPE_CLASS_PHONE)
+            val email = field("ایمیل (اختیاری)", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+            val password = field(tr("رمز عبور (حداقل ۶ حرف)", "Parol (kamida 6 belgi)"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+            content.addView(name); content.addView(phone); content.addView(email); content.addView(password)
+            content.addView(actionButton(tr("ورود به حساب", "Hisobga kirish")) { auth("login", name, phone, email, password) })
+            addGap(content, 8)
+            content.addView(actionButton(tr("ساخت حساب جدید", "Yangi hisob yaratish")) { auth("register", name, phone, email, password) })
+            content.addView(label(tr("پس از ورود، حساب شما در گوشی حفظ می‌شود و هر بار نیاز به ورود دوباره نیست.", "Hisobingiz telefonda saqlanadi; har safar qayta kirish shart emas."), 12f, Color.GRAY))
+            return
+        }
+        val cu = customer!!
+        sectionTitle(tr("حساب من", "Mening hisobim"))
+        val summary = card()
+        summary.addView(label(tr("خوش آمدی، ", "Xush kelibsiz, ") + cu.optString("name"), 20f, navy, true))
+        summary.addView(label("شماره: \${cu.optString("phone")}", 13f, Color.DKGRAY))
+        summary.addView(label("ایمیل: \${cu.optString("email", "ثبت نشده")}", 13f, Color.DKGRAY))
+        summary.addView(label("امتیاز خرید: \${cu.optInt("points")}", 15f, Color.rgb(170, 95, 0), true))
+        val spent = (0 until accountOrders.length()).sumOf { accountOrders.optJSONObject(it)?.optInt("total") ?: 0 }
+        summary.addView(label("تعداد سفارش‌ها: \${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
+        content.addView(summary)
+        sectionTitle(tr("سفارش‌های من", "Buyurtmalarim"))
+        if (accountOrders.length() == 0) content.addView(label(tr("هنوز سفارشی ثبت نکرده‌ای.", "Hali buyurtma bermagansiz.")))
+        for (i in 0 until accountOrders.length()) {
+            val o = accountOrders.optJSONObject(i) ?: continue
+            val orderCard = card()
+            orderCard.addView(label("کد سفارش: \${o.optString("code")}", 14f, navy, true))
+            orderCard.addView(label("مبلغ: \${o.optInt("total")} افغانی", 14f, Color.rgb(25,112,70), true))
+            orderCard.addView(label("وضعیت: \${statusFa(o.optString("status"))}", 13f, Color.DKGRAY, true))
+            orderCard.addView(label("تاریخ: \${o.optString("createdAt").take(10)}", 11f, Color.GRAY))
+            val items = o.optJSONArray("items") ?: JSONArray()
+            for (j in 0 until items.length()) {
+                val it = items.optJSONObject(j) ?: continue
+                orderCard.addView(label("\${it.optString("name")} × \${it.optInt("qty")}", 12f, Color.GRAY))
+            }
+            content.addView(orderCard); addGap(content, 8)
+        }
+        content.addView(actionButton("تازه‌سازی سفارش‌ها") { loadCustomer(true) })
+        content.addView(actionButton("خروج از حساب") { logout() })
     }
-    private fun auth(action: String, name: EditText, phone: EditText, password: EditText) {
+
+    private fun loadCustomer(showMessage: Boolean) {
+        worker.execute {
+            try {
+                val me = JSONObject(api("auth/me")).optJSONObject("customer")
+                val orders = if (me != null) JSONArray(api("account/orders")) else JSONArray()
+                runOnUiThread {
+                    customer = me
+                    accountOrders = orders
+                    if (screen == "account") render()
+                    if (showMessage) Toast.makeText(this, "اطلاعات حساب به‌روز شد", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                if (showMessage) runOnUiThread { Toast.makeText(this, e.message ?: "دریافت حساب ناموفق بود", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    private fun auth(action: String, name: EditText, phone: EditText, email: EditText, password: EditText) {
         if (phone.text.length < 9 || password.text.length < 6 || (action == "register" && name.text.length < 2)) {
             Toast.makeText(this, "اطلاعات را کامل وارد کن (رمز حداقل ۶ حرف)", Toast.LENGTH_LONG).show(); return
         }
         val data = JSONObject().put("phone", phone.text.toString()).put("password", password.text.toString())
-        if (action == "register") data.put("name", name.text.toString())
+        if (action == "register") data.put("name", name.text.toString()).put("email", email.text.toString())
         worker.execute {
             try {
                 api("auth/$action", "POST", data)
-                runOnUiThread { Toast.makeText(this, if (action == "login") "ورود موفق بود" else "حساب ساخته شد", Toast.LENGTH_LONG).show() }
+                val me = JSONObject(api("auth/me")).optJSONObject("customer")
+                val orders = if (me != null) JSONArray(api("account/orders")) else JSONArray()
+                runOnUiThread {
+                    customer = me; accountOrders = orders; render()
+                    Toast.makeText(this, if (action == "login") "ورود موفق بود" else "حساب ساخته شد", Toast.LENGTH_LONG).show()
+                }
             } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "خطا", Toast.LENGTH_LONG).show() } }
         }
+    }
+
+    private fun logout() {
+        worker.execute {
+            try { api("auth/logout", "POST", JSONObject()) } catch (_: Exception) {}
+            prefs.edit().remove("cookie").apply()
+            runOnUiThread { customer = null; accountOrders = JSONArray(); render() }
+        }
+    }
+
+    private fun renderSettings() {
+        sectionTitle(tr("تنظیمات برنامه", "Ilova sozlamalari"))
+        content.addView(label(tr("زبان برنامه", "Ilova tili"), 15f, navy, true))
+        val languages = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        languages.addView(actionButton("دری") { setLanguage("fa") })
+        languages.addView(actionButton("اوزبیکی افغانستان") { setLanguage("uz") })
+        content.addView(languages)
+        val info = card()
+        info.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ، فروشگاه عظیمی", 13f, navy, true))
+        info.addView(label("✉ 1AbdulHakimAzimi@gmail.com", 13f, Color.DKGRAY))
+        info.addView(label("💬 واتساپ: \${storeSettings.optString("whatsapp", "09908561971")}", 13f, Color.DKGRAY))
+        content.addView(info)
+        content.addView(actionButton("تماس در واتساپ") { openWhatsApp() })
+        content.addView(actionButton("دربارهٔ برنامه") { screen = "about"; render() })
+        content.addView(actionButton("بررسی به‌روزرسانی") { checkForUpdates(true) })
+        content.addView(actionButton("کانال تلگرام فروشگاه") { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/azimi800"))) })
+    }
+
+    private fun renderAbout() {
+        sectionTitle("دربارهٔ فروشگاه عظیمی")
+        val about = card()
+        about.addView(label("فروشگاه عظیمی", 22f, navy, true))
+        about.addView(label("ساخته شده توسط تیم عظیمی", 17f, Color.rgb(180, 20, 120), true))
+        about.addView(label("فروشگاه آنلاین برای خرید آسان لوازم کودکانه، پوشاک و لوازم آرایشی و زیبایی.", 14f, Color.DKGRAY))
+        about.addView(label("هدف ما فراهم‌کردن خرید مطمئن، قیمت مناسب، تخفیف‌های روشن و ارسال سفارش به سراسر افغانستان است.", 13f, Color.GRAY))
+        about.addView(label("پشتیبانی: 1AbdulHakimAzimi@gmail.com", 13f, Color.DKGRAY))
+        content.addView(about)
+        content.addView(actionButton("بازگشت به تنظیمات") { screen = "settings"; render() })
+    }
+
+    private fun tr(fa: String, uz: String) = if (language == "uz") uz else fa
+
+    private fun setLanguage(value: String) {
+        language = value
+        prefs.edit().putString("language", value).apply()
+        Toast.makeText(this, if (value == "uz") "O‘zbek tili tanlandi" else "زبان دری انتخاب شد", Toast.LENGTH_SHORT).show()
+        render()
+    }
+
+    private fun openWhatsApp() {
+        val raw = storeSettings.optString("whatsapp", "09908561971").filter { it.isDigit() }
+        val international = if (raw.startsWith("0")) "93" + raw.drop(1) else raw
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international")))
     }
 
     override fun onDestroy() { worker.shutdown(); super.onDestroy() }
