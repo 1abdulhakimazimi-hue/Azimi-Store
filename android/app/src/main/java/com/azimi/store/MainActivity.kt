@@ -64,7 +64,7 @@ class MainActivity : Activity() {
 
     private fun label(value: String, size: Float = 14f, color: Int = ink, bold: Boolean = false): TextView =
         TextView(this).apply {
-            text = value; textSize = size; setTextColor(color)
+            text = translate(value); textSize = size; setTextColor(color)
             if (bold) setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER_VERTICAL
             textDirection = View.TEXT_DIRECTION_RTL
@@ -72,7 +72,7 @@ class MainActivity : Activity() {
 
     private fun actionButton(value: String, action: () -> Unit): TextView =
         TextView(this).apply {
-            text = value; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            text = translate(value); textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             minHeight = dp(48)
             setPadding(dp(18), dp(12), dp(18), dp(12))
@@ -741,6 +741,12 @@ class MainActivity : Activity() {
         content.addView(actionButton("بازگشت به تنظیمات") { screen = "settings"; render() })
     }
 
+    private fun translate(value: String): String {
+        if (language == "fa" || language == "uz") return value
+        val en = mapOf("خانه" to "Home", "فروشگاه" to "Store", "سبد خرید" to "Cart", "سبد" to "Cart", "علاقه‌مندی" to "Favorites", "علاقه" to "Favorites", "حساب من" to "My account", "حساب" to "Account", "تنظیمات" to "Settings", "تنظیمات برنامه" to "App settings", "رتبه" to "Ranking", "اعلان" to "Notices", "دسته‌بندی محصولات" to "Categories", "محصولات فروشگاه" to "Products", "جست‌وجوی محصول..." to "Search products...", "همه" to "All", "افزودن به سبد خرید  🛒" to "Add to cart 🛒", "دربارهٔ برنامه" to "About app", "بررسی به‌روزرسانی" to "Check for updates", "خرید بیشتر، رتبه بالاتر ⭐" to "More purchases, higher rank ⭐", "دری" to "Dari", "پشتو" to "Pashto", "اوزبیکی افغانستان" to "Afghan Uzbek")
+        val ps = mapOf("خانه" to "کور", "فروشگاه" to "پلورنځی", "سبد خرید" to "د پېرود ټوکرۍ", "سبد" to "ټوکرۍ", "علاقه‌مندی" to "خوښې", "علاقه" to "خوښې", "حساب من" to "زما حساب", "حساب" to "حساب", "تنظیمات" to "امستنې", "تنظیمات برنامه" to "د اپلېکېشن امستنې", "رتبه" to "درجه بندي", "اعلان" to "خبرتیاوې", "دسته‌بندی محصولات" to "د توکو کټګورۍ", "محصولات فروشگاه" to "د پلورنځي توکي", "جست‌وجوی محصول..." to "د توکي لټون...", "همه" to "ټول", "افزودن به سبد خرید  🛒" to "ټوکرۍ ته واچوئ 🛒", "دربارهٔ برنامه" to "د اپلېکېشن په اړه", "بررسی به‌روزرسانی" to "د نوې بڼې کتنه", "خرید بیشتر، رتبه بالاتر ⭐" to "ډېر پېرود، لوړه درجه ⭐", "دری" to "دري", "پشتو" to "پښتو", "English" to "انګلیسي", "اوزبیکی افغانستان" to "ازبکي")
+        return if (language == "en") en[value] ?: value else ps[value] ?: value
+    }
     private fun favoriteIds(): MutableSet<String> = prefs.getStringSet("favorites", emptySet())?.toMutableSet() ?: mutableSetOf()
 
     private fun tr(fa: String, uz: String) = if (language == "uz") uz else fa
