@@ -110,6 +110,10 @@ class MainActivity : Activity() {
         brand.addView(label("فروشگاه", 19f, Color.WHITE, true))
         brand.addView(label("عظیمی", 21f, gold, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("⟳", 25f, gold, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(8),0,dp(8),0)
+            setOnClickListener { Toast.makeText(this@MainActivity, "در حال تازه‌سازی فروشگاه...", Toast.LENGTH_SHORT).show(); loadStore(); if (customer != null) loadCustomer(false) }
+        })
         header.addView(label("🔔", 23f, Color.WHITE).apply {
             gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0)
             setOnClickListener { checkForUpdates(true) }
@@ -290,7 +294,7 @@ class MainActivity : Activity() {
             "account" -> renderAccount()
             "settings" -> renderSettings()
             "about" -> renderAbout()
-            "favorites" -> { sectionTitle("علاقه‌مندی‌ها"); content.addView(label("هنوز محصولی به علاقه‌مندی‌ها اضافه نشده است.")) }
+            "favorites" -> renderShop()
         }
     }
 
@@ -353,6 +357,7 @@ class MainActivity : Activity() {
         var gridColumn = 0
         for (i in 0 until products.length()) {
             val p = products.optJSONObject(i) ?: continue
+            if (screen == "favorites" && !favoriteIds().contains(p.optInt("id").toString())) continue
             if (selectedCategory != 0 && p.optInt("categoryId") != selectedCategory) continue
             val name = p.optString("name")
             if (searchText.isNotBlank() && !name.contains(searchText, true)) continue
@@ -372,6 +377,13 @@ class MainActivity : Activity() {
             if (!imagePath.isNullOrBlank() && imagePath != "null") loadProductImage(imagePath, photo)
             addGap(box, 8)
             box.addView(label(name, 17f, navy, true))
+            val fav = TextView(this).apply {
+                text = if (favoriteIds().contains(p.optInt("id").toString())) "❤️ حذف از علاقه‌مندی‌ها" else "♡ افزودن به علاقه‌مندی‌ها"
+                textSize = 13f; setTextColor(Color.rgb(210, 20, 100)); gravity = Gravity.CENTER
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                setOnClickListener { val set = favoriteIds(); val key = p.optInt("id").toString(); if (!set.add(key)) set.remove(key); prefs.edit().putStringSet("favorites", set).apply(); render() }
+            }
+            box.addView(fav)
             val desc = p.optString("description")
             if (desc.isNotBlank()) box.addView(label(desc.take(120), 12f, Color.GRAY))
             if (finalPrice < price) {
@@ -411,7 +423,7 @@ class MainActivity : Activity() {
             if (gridColumn == 2) gridRow = null
         }
         if (gridColumn == 1) gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        if (shown == 0) content.addView(label(if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
+        if (shown == 0) content.addView(label(if (screen == "favorites") "هنوز محصولی را قلب نکرده‌ای." else if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
     }
 
     private fun loadProductImage(path: String, target: ImageView) {
@@ -622,8 +634,10 @@ class MainActivity : Activity() {
         content.addView(label(tr("زبان برنامه", "Ilova tili"), 15f, navy, true))
         val languages = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
         languages.addView(actionButton("دری") { setLanguage("fa") })
+        languages.addView(actionButton("پشتو") { setLanguage("ps") })
+        languages.addView(actionButton("English") { setLanguage("en") })
         languages.addView(actionButton("اوزبیکی افغانستان") { setLanguage("uz") })
-        content.addView(languages)
+        content.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(languages) })
         val info = card()
         info.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ، فروشگاه عظیمی", 13f, navy, true))
         info.addView(label("✉ 1AbdulHakimAzimi@gmail.com", 13f, Color.DKGRAY))
@@ -647,12 +661,15 @@ class MainActivity : Activity() {
         content.addView(actionButton("بازگشت به تنظیمات") { screen = "settings"; render() })
     }
 
+    private fun favoriteIds(): MutableSet<String> = prefs.getStringSet("favorites", emptySet())?.toMutableSet() ?: mutableSetOf()
+
     private fun tr(fa: String, uz: String) = if (language == "uz") uz else fa
 
     private fun setLanguage(value: String) {
         language = value
         prefs.edit().putString("language", value).apply()
-        Toast.makeText(this, if (value == "uz") "O‘zbek tili tanlandi" else "زبان دری انتخاب شد", Toast.LENGTH_SHORT).show()
+        val notice = when (value) { "uz" -> "O‘zbek tili tanlandi"; "ps" -> "پښتو ژبه وټاکل شوه"; "en" -> "English selected"; else -> "زبان دری انتخاب شد" }
+        Toast.makeText(this, notice, Toast.LENGTH_SHORT).show()
         render()
     }
 
