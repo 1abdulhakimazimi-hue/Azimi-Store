@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private var selectedCategory = 0
     private var customer: JSONObject? = null
     private var accountOrders = JSONArray()
+    private var leaderboard = JSONArray()
     private var storeSettings = JSONObject()
     private var language = "fa"
     private lateinit var headerLogo: ImageView
@@ -565,6 +566,20 @@ class MainActivity : Activity() {
         val spent = (0 until accountOrders.length()).sumOf { i -> val o = accountOrders.optJSONObject(i); if (o?.optString("status") == "cancelled") 0 else o?.optInt("total") ?: 0 }
         summary.addView(label("تعداد سفارش‌ها: ${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
         content.addView(summary)
+        sectionTitle("🏆 رتبه‌بندی مشتریان")
+        content.addView(label("خرید بیشتر، رتبه بالاتر ⭐", 14f, Color.rgb(170, 95, 0), true))
+        var myRank = 0
+        for (i in 0 until leaderboard.length()) {
+            val r = leaderboard.optJSONObject(i) ?: continue
+            if (r.optInt("id") == cu.optInt("id")) myRank = i + 1
+            if (i < 10) {
+                val row = card()
+                val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "${i + 1}." }
+                row.addView(label("$medal ${r.optString("name")}  |  خرید: ${r.optInt("totalSpent")} افغانی", 13f, navy, true))
+                content.addView(row); addGap(content, 4)
+            }
+        }
+        content.addView(label(if (myRank > 0) "رتبهٔ شما: $myRank از ${leaderboard.length()} مشتری" else "برای ورود به رتبه‌بندی، خرید ثبت‌شده داشته باش.", 14f, Color.rgb(170, 95, 0), true))
         sectionTitle(tr("سفارش‌های من", "Buyurtmalarim"))
         if (accountOrders.length() == 0) content.addView(label(tr("هنوز سفارشی ثبت نکرده‌ای.", "Hali buyurtma bermagansiz.")))
         for (i in 0 until accountOrders.length()) {
@@ -590,9 +605,11 @@ class MainActivity : Activity() {
             try {
                 val me = JSONObject(api("auth/me")).optJSONObject("customer")
                 val orders = if (me != null) JSONArray(api("account/orders")) else JSONArray()
+                val ranks = JSONArray(api("ranking"))
                 runOnUiThread {
                     customer = me
                     accountOrders = orders
+                    leaderboard = ranks
                     if (screen == "account") render()
                     if (showMessage) Toast.makeText(this, "اطلاعات حساب به‌روز شد", Toast.LENGTH_SHORT).show()
                 }
@@ -613,8 +630,9 @@ class MainActivity : Activity() {
                 api("auth/$action", "POST", data)
                 val me = JSONObject(api("auth/me")).optJSONObject("customer")
                 val orders = if (me != null) JSONArray(api("account/orders")) else JSONArray()
+                val ranks = JSONArray(api("ranking"))
                 runOnUiThread {
-                    customer = me; accountOrders = orders; render()
+                    customer = me; accountOrders = orders; leaderboard = ranks; render()
                     Toast.makeText(this, if (action == "login") "ورود موفق بود" else "حساب ساخته شد", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "خطا", Toast.LENGTH_LONG).show() } }
