@@ -5,6 +5,7 @@ import {
   categories,
   coupons,
   customers,
+  customerMessages,
   images,
   manualSales,
   notifications,
@@ -338,6 +339,20 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       }
       if (m === "DELETE" && b) {
         await db.delete(coupons).where(eq(coupons.id, Number(b)));
+        return json({ ok: true });
+      }
+    }
+
+    /* ---------- پیام‌های مشتریان ---------- */
+    if (a === "messages") {
+      if (m === "GET") return json(await db.select().from(customerMessages).orderBy(desc(customerMessages.createdAt)).limit(500));
+      if (m === "PATCH" && b) {
+        const d = await body(req);
+        await db.update(customerMessages).set({ reply: str(d.reply, 2000), status: "answered" }).where(eq(customerMessages.id, Number(b)));
+        return json({ ok: true });
+      }
+      if (m === "DELETE" && b) {
+        await db.delete(customerMessages).where(eq(customerMessages.id, Number(b)));
         return json({ ok: true });
       }
     }
