@@ -50,6 +50,10 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
   try {
     /* ---------- تنظیمات و دسته‌ها ---------- */
     if (a === "settings" && m === "GET") return json(await getSettings());
+    if (a === "app-version" && m === "GET") {
+      const all = await getSettings();
+      return json({ versionCode: Number(all.appVersionCode || 10), versionName: all.appVersionName || "1.0.9", downloadUrl: all.appDownloadUrl || "https://t.me/azimi800", notes: all.appUpdateNotes || "" });
+    }
     if (a === "categories" && m === "GET") {
       return json(await db.select().from(categories).orderBy(asc(categories.sortOrder), asc(categories.id)));
     }
