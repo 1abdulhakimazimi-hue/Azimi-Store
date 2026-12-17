@@ -134,6 +134,21 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       return json({ url: `/api/images/${img.id}` });
     }
 
+    if (a === "app-version") {
+      if (m === "GET") {
+        const all = await db.select().from(settings);
+        const v = Object.fromEntries(all.map((r) => [r.key, r.value]));
+        return json({ versionCode: Number(v.appVersionCode || 10), versionName: v.appVersionName || "1.0.9", downloadUrl: v.appDownloadUrl || "https://t.me/azimi800", notes: v.appUpdateNotes || "" });
+      }
+      if (m === "PUT") {
+        const d = await body(req);
+        const versionCode = Math.max(1, num(d.versionCode));
+        const values = { appVersionCode: String(versionCode), appVersionName: str(d.versionName, 30) || "1.0.9", appDownloadUrl: str(d.downloadUrl, 500) || "https://t.me/azimi800", appUpdateNotes: str(d.notes, 1000) };
+        for (const [key, value] of Object.entries(values)) await db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
+        await db.insert(notifications).values({ type: "message", title: "به‌روزرسانی فروشگاه عظیمی", body: values.appUpdateNotes || "نسخهٔ جدید برنامه آماده است.", link: values.appDownloadUrl });
+        return json({ ok: true, versionCode });
+      }
+    }
     /* ---------- محصولات ---------- */
     if (a === "products") {
       if (m === "GET") return json(await db.select().from(products).orderBy(desc(products.createdAt)));
