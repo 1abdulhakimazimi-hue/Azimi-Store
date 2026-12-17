@@ -23,11 +23,11 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val base = "https://azimi-store-5mu8.vercel.app"
-    private val navy = Color.rgb(13, 29, 68)
-    private val navy2 = Color.rgb(22, 43, 91)
-    private val gold = Color.rgb(226, 190, 75)
-    private val pale = Color.rgb(250, 248, 242)
-    private val ink = Color.rgb(25, 35, 57)
+    private val navy = Color.rgb(130, 12, 75)
+    private val navy2 = Color.rgb(231, 20, 125)
+    private val gold = Color.rgb(255, 213, 0)
+    private val pale = Color.rgb(255, 246, 251)
+    private val ink = Color.rgb(58, 25, 49)
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("azimi_store", MODE_PRIVATE) }
     private val cart = linkedMapOf<Int, CartLine>()
@@ -67,9 +67,9 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             minHeight = dp(48)
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy2, navy)).apply {
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), gold)
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(244, 20, 139), Color.rgb(142, 20, 145))).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(2), gold)
             }
             elevation = dp(3).toFloat()
             isClickable = true
@@ -89,7 +89,7 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(14), dp(10), dp(14), dp(10)); setBackgroundColor(navy)
+            setPadding(dp(14), dp(10), dp(14), dp(10)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy2, navy))
         }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.store_logo); scaleType = ImageView.ScaleType.FIT_CENTER
@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         val searchBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(navy)
+            setPadding(dp(12), dp(10), dp(12), dp(10)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy, navy2))
         }
         val search = EditText(this).apply {
             hint = "جست‌وجوی محصول..."
@@ -144,7 +144,8 @@ class MainActivity : Activity() {
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
-            gravity = Gravity.CENTER; setBackgroundColor(navy)
+            gravity = Gravity.CENTER
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(137, 8, 77), Color.rgb(205, 10, 112)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
         listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد خرید","cart"), Triple("❤️","علاقه‌مندی","favorites"), Triple("👤","حساب من","account")).forEach { item ->
@@ -255,7 +256,7 @@ class MainActivity : Activity() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(dp(13), dp(12), dp(13), dp(12))
-        background = shape(Color.WHITE, 18, Color.rgb(239, 222, 169), 1)
+        background = shape(Color.WHITE, 20, Color.rgb(255, 190, 222), 1)
         elevation = dp(3).toFloat()
     }
     private fun renderError(message: String) {
@@ -279,7 +280,7 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(18), dp(20), dp(18), dp(20))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(navy2, navy, Color.rgb(8,20,50))).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(255, 91, 174), Color.rgb(191, 24, 132), Color.rgb(82, 20, 108))).apply {
                 cornerRadius = dp(28).toFloat(); setStroke(dp(3), gold)
             }
         }
@@ -301,9 +302,9 @@ class MainActivity : Activity() {
         address.addView(label("خرید آسان، سفارش سریع و ارسال در افغانستان", 12f, Color.GRAY))
         content.addView(address)
         val promo = card()
-        promo.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(255,247,220), Color.WHITE)).apply {
+        promo.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(255, 225, 75), Color.rgb(255, 246, 190))).apply {
             cornerRadius = dp(18).toFloat()
-            setStroke(dp(1), gold)
+            setStroke(dp(2), Color.rgb(238, 37, 132))
         }
         promo.addView(label("✨ پیشنهادهای ویژه فروشگاه عظیمی", 15f, navy, true))
         promo.addView(label("محصولات منتخب با قیمت مناسب و تخفیف‌های تازه", 12f, Color.DKGRAY))
@@ -357,8 +358,10 @@ class MainActivity : Activity() {
             addGap(box, 8)
             val add = TextView(this).apply {
                 text = "افزودن به سبد خرید  🛒"; gravity = Gravity.CENTER
-                setTextColor(navy); textSize = 14f; setTypeface(typeface, Typeface.BOLD)
-                setPadding(dp(12), dp(12), dp(12), dp(12)); background = shape(gold, 14)
+                setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(245, 20, 133), Color.rgb(166, 12, 115))).apply { cornerRadius = dp(14).toFloat(); setStroke(dp(2), gold) }
+                elevation = dp(3).toFloat()
                 setOnClickListener {
                     val id = p.optInt("id")
                     val line = cart[id]
