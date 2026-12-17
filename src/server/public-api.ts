@@ -6,6 +6,7 @@ import {
   coupons,
   customers,
   images,
+  manualSales,
   notifications,
   orders,
   products,
@@ -237,6 +238,12 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
                 total: q.total,
               })
               .returning();
+            const costRows = await tx.select({ id: products.id, purchaseCost: products.purchaseCost }).from(products).where(inArray(products.id, q.lines.map((line) => line.productId)));
+            const costs = new Map(costRows.map((row) => [row.id, row.purchaseCost]));
+            await tx.insert(manualSales).values(q.lines.map((line) => ({
+              productId: line.productId, orderId: o.id, productName: line.name, qty: line.qty,
+              salePrice: line.price, purchaseCost: costs.get(line.productId) ?? 0, channel: "online",
+            })));
             return o;
           } catch (e) {
             if (i === 4) throw e;
