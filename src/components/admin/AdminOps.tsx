@@ -315,3 +315,31 @@ export function SalesAdmin({ notify }: { notify: (m: string) => void }) {
     <div className="card overflow-x-auto p-4"><h3 className="mb-3 font-bold">فروش‌های ثبت‌شده</h3><table className="w-full min-w-[700px] text-sm"><thead><tr>{["محصول","تعداد","قیمت فروش","قیمت خرید","سود","تاریخ"].map(x=><th className="p-2 text-start" key={x}>{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t"><td className="p-2">{r.productName}</td><td className="p-2">{faNum(r.qty)}</td><td className="p-2">{money(r.salePrice*r.qty)}</td><td className="p-2">{money(r.purchaseCost*r.qty)}</td><td className="p-2 font-bold text-emerald-700">{money((r.salePrice-r.purchaseCost)*r.qty)}</td><td className="p-2">{faDate(r.createdAt)}</td></tr>)}</tbody></table></div>
   </div>;
 }
+
+type CustomerMessage = { id: number; customerName: string; phone: string; message: string; reply: string; status: string; createdAt: string };
+export function MessagesAdmin({ notify }: { notify: (m: string) => void }) {
+  const [rows, setRows] = useState<CustomerMessage[]>([]);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const load = useCallback(async () => {
+    const r = await adm<CustomerMessage[]>("/messages");
+    if (Array.isArray(r.data)) setRows(r.data);
+  }, []);
+  useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load]);
+  const reply = async (id: number) => {
+    const r = await adm(`/messages/${id}`, { method: "PATCH", body: { reply: answers[id] ?? "" } });
+    if (r.ok) { notify("پاسخ برای مشتری ثبت شد ✔"); setAnswers(x => ({ ...x, [id]: "" })); load(); }
+    else notify("ثبت پاسخ ناموفق بود");
+  };
+  return <div className="space-y-3">
+    <div className="flex items-center justify-between"><h3 className="font-extrabold">💬 پیام‌های مشتریان</h3><button onClick={load} className="rounded-lg bg-white px-4 py-2 text-sm">↻ تازه‌سازی</button></div>
+    {rows.map(m => <div key={m.id} className="card space-y-3 p-4">
+      <div className="flex flex-wrap justify-between gap-2"><b>{m.customerName}</b><a href={waLink(m.phone)} target="_blank" rel="noreferrer" className="text-sm font-bold text-emerald-700">واتساپ {m.phone}</a></div>
+      <p className="whitespace-pre-wrap text-sm leading-7">{m.message}</p>
+      <div className="text-xs text-navy-400">{faDate(m.createdAt)} · {m.status === "answered" ? "پاسخ داده شده" : "جدید"}</div>
+      {m.reply && <div className="rounded-xl bg-emerald-50 p-3 text-sm">پاسخ قبلی: {m.reply}</div>}
+      <textarea className="field min-h-20" placeholder="پاسخ فروشگاه را بنویس..." value={answers[m.id] ?? ""} onChange={e => setAnswers(x => ({ ...x, [m.id]: e.target.value }))}/>
+      <button onClick={() => reply(m.id)} disabled={!(answers[m.id] ?? "").trim()} className="btn-gold rounded-xl px-5 py-2.5 disabled:opacity-40">ارسال پاسخ به مشتری</button>
+    </div>)}
+    {!rows.length && <div className="card p-10 text-center text-navy-400">هنوز پیامی دریافت نشده است.</div>}
+  </div>;
+}
