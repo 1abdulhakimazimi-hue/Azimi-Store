@@ -348,7 +348,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         .leftJoin(orders, eq(orders.customerId, customers.id))
         .groupBy(customers.id)
         .orderBy(desc(sql.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)")), desc(customers.points))
-        .limit(50);
+        .limit(500);
       return json(rows.map((r, i) => ({ ...r, rank: i + 1, points: Math.max(r.points, Number(r.totalSpent)) })));
     }
 
