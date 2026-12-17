@@ -631,8 +631,11 @@ class MainActivity : Activity() {
             val r = leaderboard.optJSONObject(i) ?: continue
             val row = card()
             val medal = when (i) { 0 -> "🥇"; 1 -> "🥈"; 2 -> "🥉"; else -> "${i + 1}." }
-            row.addView(label("$medal ${r.optString("name")}", 15f, navy, true))
-            row.addView(label("مجموع خرید: ${r.optInt("totalSpent")} افغانی  |  سفارش: ${r.optInt("orderCount")}", 12f, Color.DKGRAY))
+            val rankName = r.optString("name")
+            val totalSpent = r.optInt("totalSpent")
+            val orderCount = r.optInt("orderCount")
+            row.addView(label("$medal $rankName", 15f, navy, true))
+            row.addView(label("مجموع خرید: $totalSpent افغانی  |  سفارش: $orderCount", 12f, Color.DKGRAY))
             content.addView(row); addGap(content, 7)
         }
         content.addView(actionButton("تازه‌سازی رتبه‌بندی") { loadCustomer(true) })
