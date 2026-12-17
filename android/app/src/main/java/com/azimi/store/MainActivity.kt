@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         }
         val search = EditText(this).apply {
             hint = "جست‌وجوی محصول..."
-            textSize = 14f; singleLine = true; setTextColor(ink); setHintTextColor(Color.GRAY)
+            textSize = 14f; setSingleLine(true); setTextColor(ink); setHintTextColor(Color.GRAY)
             setPadding(dp(16), 0, dp(16), 0); background = shape(Color.WHITE, 28)
             setText(searchText)
         }
@@ -121,7 +121,7 @@ class MainActivity : Activity() {
         status.setBackgroundColor(navy)
         root.addView(status)
 
-        val scroll = ScrollView(this).apply { fillViewport = true }
+        val scroll = ScrollView(this).apply { setFillViewport(true) }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(14), dp(14), dp(14), dp(20))
