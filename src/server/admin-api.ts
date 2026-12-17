@@ -261,7 +261,13 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const [p] = await db.select().from(products).where(eq(products.id, productId)).limit(1);
         if (!p || salePrice <= 0) return fail("INVALID");
         const purchaseCost = Math.max(0, p.purchaseCost);
-        const [entry] = await db.insert(manualSales).values({ productId: p.id, productName: p.name, qty, salePrice, purchaseCost, channel: "offline" }).returning();
+        const entry = await db.transaction(async (tx) => {
+          const changed = await tx.update(products).set({ stock: sql`${products.stock} - ${qty}` }).where(and(eq(products.id, p.id), sql`${products.stock} >= ${qty}`)).returning({ id: products.id });
+          if (!changed.length) return null;
+          const [row] = await tx.insert(manualSales).values({ productId: p.id, productName: p.name, qty, salePrice, purchaseCost, channel: "offline" }).returning();
+          return row;
+        });
+        if (!entry) return fail("STOCK", 409);
         return json(entry);
       }
       if (m === "DELETE" && b) { await db.delete(manualSales).where(eq(manualSales.id, Number(b))); return json({ ok: true }); }
