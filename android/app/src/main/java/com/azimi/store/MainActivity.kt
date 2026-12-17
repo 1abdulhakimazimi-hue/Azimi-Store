@@ -167,7 +167,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(137, 8, 77), Color.rgb(205, 10, 112)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
-        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد","cart"), Triple("❤️","علاقه","favorites"), Triple("🏆","رتبه","ranking"), Triple("🔔","اعلان","notifications"), Triple("👤","حساب","account"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
+        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد","cart"), Triple("❤️","علاقه","favorites"), Triple("🏆","رتبه","ranking"), Triple("🔔","اعلان","notifications"), Triple("👤","حساب","account"), Triple("⚙️","تنظیمات","settings"), Triple("💬","پیام","messages")).forEach { item ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(2), dp(4), dp(2), dp(4))
@@ -298,6 +298,7 @@ class MainActivity : Activity() {
             "about" -> renderAbout()
             "ranking" -> renderRanking()
             "notifications" -> renderNotifications()
+            "messages" -> renderMessages()
             "favorites" -> renderShop()
         }
     }
@@ -658,6 +659,48 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "پروفایل دریافت نشد", Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }
+
+    private fun renderMessages() {
+        sectionTitle("💬 پیام به فروشگاه عظیمی")
+        content.addView(label("پیام خود را مستقیم از داخل برنامه برای فروشگاه بفرستید. پاسخ ما در همین بخش نمایش داده می‌شود.", 13f, Color.GRAY))
+        val name = EditText(this).apply { hint = "نام شما"; textSize = 14f; setSingleLine(true); setText(customer?.optString("name") ?: "") }
+        val phone = EditText(this).apply { hint = "شماره تماس"; textSize = 14f; inputType = InputType.TYPE_CLASS_PHONE; setSingleLine(true); setText(customer?.optString("phone") ?: "") }
+        val message = EditText(this).apply { hint = "پیام خود را بنویسید..."; textSize = 14f; minLines = 4; gravity = Gravity.TOP; setPadding(dp(12), dp(10), dp(12), dp(10)); background = shape(Color.WHITE, 14, Color.LTGRAY, 1) }
+        content.addView(name); content.addView(phone); content.addView(message)
+        content.addView(actionButton("ارسال پیام به فروشگاه") {
+            val payload = JSONObject().put("name", name.text.toString()).put("phone", phone.text.toString()).put("message", message.text.toString())
+            worker.execute {
+                try {
+                    api("messages", "POST", payload)
+                    runOnUiThread { message.setText(""); Toast.makeText(this, "پیام شما به فروشگاه رسید", Toast.LENGTH_LONG).show(); loadMyMessages() }
+                } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ارسال پیام ناموفق بود", Toast.LENGTH_LONG).show() } }
+            }
+        })
+        addGap(content, 12)
+        sectionTitle("پیام‌ها و پاسخ‌های فروشگاه")
+        content.addView(actionButton("تازه‌سازی پیام‌ها") { loadMyMessages() })
+        loadMyMessages()
+    }
+
+    private fun loadMyMessages() {
+        worker.execute {
+            try {
+                val rows = JSONArray(api("messages"))
+                runOnUiThread {
+                    if (screen != "messages") return@runOnUiThread
+                    for (i in 0 until rows.length()) {
+                        val item = rows.optJSONObject(i) ?: continue
+                        val box = card()
+                        box.addView(label("پیام شما: " + item.optString("message"), 13f, navy, true))
+                        box.addView(label(if (item.optString("reply").isBlank()) "در انتظار پاسخ فروشگاه" else "پاسخ فروشگاه: " + item.optString("reply"), 13f, Color.DKGRAY))
+                        content.addView(box); addGap(content, 7)
+                    }
+                }
+            } catch (_: Exception) {
+                if (customer != null) runOnUiThread { if (screen == "messages") Toast.makeText(this, "برای دیدن پاسخ‌ها وارد حساب شوید", Toast.LENGTH_SHORT).show() }
             }
         }
     }
