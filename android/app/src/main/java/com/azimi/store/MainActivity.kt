@@ -3,6 +3,7 @@ package com.azimi.store
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
@@ -36,6 +37,10 @@ class MainActivity : Activity() {
     private var screen = "shop"
     private var searchText = ""
     private var selectedCategory = 0
+    private var customer: JSONObject? = null
+    private var accountOrders = JSONArray()
+    private var storeSettings = JSONObject()
+    private var language = "fa"
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
@@ -45,6 +50,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = navy
         window.navigationBarColor = navy
+        language = prefs.getString("language", "fa") ?: "fa"
         buildShell()
         loadStore()
     }
@@ -96,6 +102,8 @@ class MainActivity : Activity() {
             background = shape(Color.WHITE, 15, gold, 2); clipToOutline = true
         }
         header.addView(logo, LinearLayout.LayoutParams(dp(58), dp(58)))
+        val logoUrl = storeSettings.optString("bannerImage")
+        if (logoUrl.isNotBlank() && logoUrl != "null") loadProductImage(logoUrl, logo)
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(10), 0)
@@ -120,6 +128,11 @@ class MainActivity : Activity() {
             textSize = 14f; setSingleLine(true); setTextColor(ink); setHintTextColor(Color.GRAY)
             setPadding(dp(16), 0, dp(16), 0); background = shape(Color.WHITE, 28)
             setText(searchText)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { searchText = s?.toString() ?: ""; render() }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
         }
         searchBar.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
         val go = TextView(this).apply {
@@ -148,7 +161,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(137, 8, 77), Color.rgb(205, 10, 112)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
-        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد خرید","cart"), Triple("❤️","علاقه‌مندی","favorites"), Triple("👤","حساب من","account")).forEach { item ->
+        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد خرید","cart"), Triple("❤️","علاقه‌مندی","favorites"), Triple("👤","حساب من","account"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(0, dp(4), 0, dp(4))
@@ -186,12 +199,14 @@ class MainActivity : Activity() {
             try {
                 val p = JSONArray(api("products?limit=100"))
                 val c = JSONArray(api("categories"))
+                storeSettings = JSONObject(api("settings"))
                 prefs.edit().putString("cached_products", p.toString())
                     .putString("cached_categories", c.toString()).apply()
                 runOnUiThread {
                     products = p; categories = c
                     status.text = "محصولات فروشگاه به‌روز است"
                     render()
+                    loadCustomer(false)
                 }
                 checkForUpdates(false)
             } catch (e: Exception) {
@@ -272,6 +287,8 @@ class MainActivity : Activity() {
             "cart" -> renderCart()
             "track" -> renderTrack()
             "account" -> renderAccount()
+            "settings" -> renderSettings()
+            "about" -> renderAbout()
             "favorites" -> { sectionTitle("علاقه‌مندی‌ها"); content.addView(label("هنوز محصولی به علاقه‌مندی‌ها اضافه نشده است.")) }
         }
     }
@@ -290,6 +307,12 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         hero.addView(heroLogo, LinearLayout.LayoutParams(dp(112), dp(112)))
+        val bannerUrl = storeSettings.optString("bannerImage")
+        if (bannerUrl.isNotBlank() && bannerUrl != "null") {
+            val bannerView = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; background = shape(Color.WHITE, 16, gold, 1) }
+            hero.addView(bannerView, LinearLayout.LayoutParams(-1, dp(210)).apply { topMargin = dp(12) })
+            loadProductImage(bannerUrl, bannerView)
+        }
         hero.addView(label("فروشگاه", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
         hero.addView(label("عظیمی", 32f, gold, true).apply { gravity = Gravity.CENTER })
         hero.addView(label("برای تمام خانواده‌ها", 14f, Color.LTGRAY).apply { gravity = Gravity.CENTER })
@@ -325,6 +348,8 @@ class MainActivity : Activity() {
         content.addView(catScroll)
         sectionTitle("محصولات فروشگاه")
         var shown = 0
+        var gridRow: LinearLayout? = null
+        var gridColumn = 0
         for (i in 0 until products.length()) {
             val p = products.optJSONObject(i) ?: continue
             if (selectedCategory != 0 && p.optInt("categoryId") != selectedCategory) continue
@@ -351,7 +376,9 @@ class MainActivity : Activity() {
             if (finalPrice < price) {
                 val discount = if (price > 0) ((price - finalPrice) * 100 / price) else 0
                 box.addView(label("$discount٪ تخفیف ویژه", 14f, Color.RED, true))
-                box.addView(label("قیمت قبلی: $price", 12f, Color.GRAY))
+                val oldPrice = label("قیمت قبلی: $price افغانی", 12f, Color.GRAY)
+                oldPrice.paintFlags = oldPrice.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                box.addView(oldPrice)
             }
             box.addView(label("قیمت: $finalPrice", 17f, Color.rgb(25, 112, 70), true))
             box.addView(label("موجودی: ${p.optInt("stock")}", 12f, Color.GRAY))
@@ -370,8 +397,19 @@ class MainActivity : Activity() {
                 }
             }
             box.addView(add)
-            content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+            if (gridRow == null) {
+                gridRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.TOP }
+                content.addView(gridRow)
+                gridColumn = 0
+            }
+            gridRow!!.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                if (gridColumn == 0) marginStart = dp(5) else marginEnd = dp(5)
+                bottomMargin = dp(12)
+            })
+            gridColumn++
+            if (gridColumn == 2) gridRow = null
         }
+        if (gridColumn == 1) gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (shown == 0) content.addView(label(if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
     }
 
