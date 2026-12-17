@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CrownMark } from "@/components/ui";
 import { CategoriesAdmin, ProductsAdmin } from "./AdminCatalog";
-import { CouponsAdmin, CustomersAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
+import { CouponsAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
 import { ERR_FA, Field, ImageUploader, adm, faNum, money } from "./common";
 
 type Row = { label: string; orders: number; revenue: number };
@@ -220,6 +220,7 @@ const TABS = [
   ["customers", "👥", "مشتریان"],
   ["sales", "💰", "حسابداری و فروش"],
   ["notifications", "🔔", "اعلان‌ها"],
+  ["messages", "💬", "پیام مشتریان"],
   ["settings", "⚙️", "تنظیمات و بنر"],
 ] as const;
 
@@ -275,6 +276,7 @@ export default function AdminApp() {
         {tab === "customers" && <CustomersAdmin />}
         {tab === "sales" && <SalesAdmin notify={notify} />}
         {tab === "notifications" && <NotificationsAdmin notify={notify} />}
+        {tab === "messages" && <MessagesAdmin notify={notify} />}
         {tab === "settings" && <SettingsTab notify={notify} />}
       </main>
       {msg && <div className="fixed bottom-6 left-1/2 z-[100] -translate-x-1/2 rounded-full bg-navy-900 px-6 py-3 text-sm font-medium text-white shadow-2xl ring-1 ring-gold-400">{msg}</div>}
