@@ -14,6 +14,7 @@ type Form = {
   descriptionEn: string;
   categoryId: string;
   price: string;
+  purchaseCost: string;
   salePrice: string;
   stock: string;
   images: string[];
@@ -23,7 +24,7 @@ type Form = {
 
 const empty: Form = {
   name: "", namePs: "", nameEn: "", description: "", descriptionPs: "", descriptionEn: "",
-  categoryId: "", price: "", salePrice: "", stock: "50", images: [], featured: false, active: true,
+  categoryId: "", price: "", purchaseCost: "0", salePrice: "", stock: "50", images: [], featured: false, active: true,
 };
 
 export function ProductsAdmin({ notify }: { notify: (m: string) => void }) {
@@ -47,7 +48,7 @@ export function ProductsAdmin({ notify }: { notify: (m: string) => void }) {
       id: p.id, name: p.name, namePs: p.namePs ?? "", nameEn: p.nameEn ?? "", description: p.description,
       descriptionPs: p.descriptionPs ?? "", descriptionEn: p.descriptionEn ?? "",
       categoryId: p.categoryId ? String(p.categoryId) : "", price: String(p.price),
-      salePrice: p.salePrice ? String(p.salePrice) : "", stock: String(p.stock), images: p.images,
+      purchaseCost: String(p.purchaseCost ?? 0), salePrice: p.salePrice ? String(p.salePrice) : "", stock: String(p.stock), images: p.images,
       featured: p.featured, active: p.active,
     });
 
@@ -58,7 +59,7 @@ export function ProductsAdmin({ notify }: { notify: (m: string) => void }) {
     const sale = form.salePrice ? Number(form.salePrice) : null;
     if (sale !== null && sale >= price) return notify("قیمت تخفیفی باید کمتر از قیمت اصلی باشد");
     setBusy(true);
-    const body = { ...form, price, salePrice: sale, stock: Number(form.stock), categoryId: form.categoryId || null };
+    const body = { ...form, price, purchaseCost: Number(form.purchaseCost), salePrice: sale, stock: Number(form.stock), categoryId: form.categoryId || null };
     const r = await adm(form.id ? `/products/${form.id}` : "/products", { method: form.id ? "PUT" : "POST", body });
     setBusy(false);
     if (!r.ok) return notify(ERR_FA[r.error ?? ""] ?? "خطا");
@@ -130,6 +131,7 @@ export function ProductsAdmin({ notify }: { notify: (m: string) => void }) {
             <Field label="نام به پښتو"><input className="field" value={form.namePs} onChange={(e) => set("namePs", e.target.value)} /></Field>
             <Field label="نام به انگلیسی"><input className="field" dir="ltr" value={form.nameEn} onChange={(e) => set("nameEn", e.target.value)} /></Field>
             <Field label="قیمت اصلی (افغانی) *"><input required type="number" min={1} className="field" dir="ltr" value={form.price} onChange={(e) => set("price", e.target.value)} /></Field>
+            <Field label="قیمت خرید جنس (فقط مدیر می‌بیند)"><input type="number" min={0} className="field" dir="ltr" value={form.purchaseCost} onChange={(e) => set("purchaseCost", e.target.value)} /></Field>
             <Field label="قیمت تخفیفی / ویژه (افغانی)" hint={pct > 0 ? `🔥 ${faNum(pct)}٪ تخفیف نمایش داده می‌شود` : "خالی = بدون تخفیف"}>
               <input type="number" min={0} className="field" dir="ltr" value={form.salePrice} onChange={(e) => set("salePrice", e.target.value)} />
             </Field>
