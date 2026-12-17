@@ -329,6 +329,10 @@ class MainActivity : Activity() {
         address.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ، فروشگاه عظیمی", 12f, navy, true))
         address.addView(label("خرید آسان، سفارش سریع و ارسال در افغانستان", 12f, Color.GRAY))
         content.addView(address)
+        content.addView(actionButton("✉ پیام به پشتیبانی فروشگاه") { openSupportEmail() })
+        content.addView(actionButton("💬 ارتباط در کانال واتساپ") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://whatsapp.com/channel/0029Vb7C3699mrGbMQs06F2p")))
+        })
         val promo = card()
         promo.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(255, 225, 75), Color.rgb(255, 246, 190))).apply {
             cornerRadius = dp(18).toFloat()
@@ -794,6 +798,16 @@ class MainActivity : Activity() {
         val notice = when (value) { "uz" -> "O‘zbek tili tanlandi"; "ps" -> "پښتو ژبه وټاکل شوه"; "en" -> "English selected"; else -> "زبان دری انتخاب شد" }
         Toast.makeText(this, notice, Toast.LENGTH_SHORT).show()
         render()
+    }
+
+    private fun openSupportEmail() {
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:1AbdulHakimAzimi@gmail.com")
+            putExtra(Intent.EXTRA_SUBJECT, "پیام مشتری فروشگاه عظیمی")
+            putExtra(Intent.EXTRA_TEXT, "سلام، از برنامه فروشگاه عظیمی پیام می‌فرستم.\\n\\nنام:\\nشماره تماس:\\nمتن پیام:")
+        }
+        try { startActivity(intent) }
+        catch (_: Exception) { Toast.makeText(this, "برنامه ایمیل در گوشی نصب یا تنظیم نشده است.", Toast.LENGTH_LONG).show() }
     }
 
     private fun openWhatsApp() {
