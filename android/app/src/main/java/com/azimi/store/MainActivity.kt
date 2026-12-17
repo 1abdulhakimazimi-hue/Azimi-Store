@@ -20,6 +20,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.io.OutputStreamWriter
+import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -312,11 +313,11 @@ class MainActivity : Activity() {
             background = shape(Color.WHITE, 22, gold, 2); clipToOutline = true
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        hero.addView(heroLogo, LinearLayout.LayoutParams(dp(112), dp(112)))
+        hero.addView(heroLogo, LinearLayout.LayoutParams(dp(190), dp(190)))
         val bannerUrl = storeSettings.optString("bannerImage")
         if (bannerUrl.isNotBlank() && bannerUrl != "null") {
             val bannerView = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; background = shape(Color.WHITE, 16, gold, 1) }
-            hero.addView(bannerView, LinearLayout.LayoutParams(-1, dp(210)).apply { topMargin = dp(12) })
+            hero.addView(bannerView, LinearLayout.LayoutParams(-1, dp(300)).apply { topMargin = dp(12) })
             loadProductImage(bannerUrl, bannerView)
         }
         hero.addView(label("فروشگاه", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
@@ -437,20 +438,28 @@ class MainActivity : Activity() {
         }
         worker.execute {
             try {
-                val bitmap = if (full.startsWith("data:image/")) {
-                    val raw = full.substringAfter(",")
-                    val bytes = android.util.Base64.decode(raw, android.util.Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                } else {
-                    val conn = URL(full).openConnection() as HttpURLConnection
-                    conn.connectTimeout = 12000; conn.readTimeout = 15000
-                    conn.setRequestProperty("Accept", "image/*")
-                    val image = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                    conn.disconnect()
-                    image
+                val folder = File(filesDir, "product-images").apply { mkdirs() }
+                val cached = File(folder, "${normalized.hashCode()}.img")
+                var bitmap = if (cached.exists()) BitmapFactory.decodeFile(cached.absolutePath) else null
+                if (bitmap == null) {
+                    val bytes = if (full.startsWith("data:image/")) {
+                        android.util.Base64.decode(full.substringAfter(","), android.util.Base64.DEFAULT)
+                    } else {
+                        val conn = URL(full).openConnection() as HttpURLConnection
+                        conn.connectTimeout = 12000; conn.readTimeout = 15000
+                        conn.setRequestProperty("Accept", "image/*")
+                        try { conn.inputStream.use { it.readBytes() } } finally { conn.disconnect() }
+                    }
+                    cached.writeBytes(bytes)
+                    bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 }
                 if (bitmap != null) runOnUiThread { target.setImageBitmap(bitmap) }
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+                try {
+                    val cached = File(File(filesDir, "product-images"), "${normalized.hashCode()}.img")
+                    if (cached.exists()) { val bitmap = BitmapFactory.decodeFile(cached.absolutePath); if (bitmap != null) runOnUiThread { target.setImageBitmap(bitmap) } }
+                } catch (_: Exception) { }
+            }
         }
     }
 
