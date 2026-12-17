@@ -206,7 +206,7 @@ export function ReviewsAdmin({ notify }: { notify: (m: string) => void }) {
   );
 }
 
-type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number; totalSpent: number };
+type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number; totalSpent: number; active: boolean };
 
 export function CustomersAdmin() {
   const [list, setList] = useState<Cust[]>([]);
@@ -217,7 +217,7 @@ export function CustomersAdmin() {
     <div className="card overflow-x-auto">
       <table className="w-full min-w-[640px] text-sm">
         <thead className="bg-navy-50 text-navy-600">
-          <tr>{["نام", "شماره تماس", "ایمیل", "سفارش‌ها", "مجموع خرید (افغانی)", "امتیاز", "تاریخ عضویت"].map((h) => <th key={h} className="p-3 text-start font-bold">{h}</th>)}</tr>
+          <tr>{["نام", "شماره تماس", "ایمیل", "سفارش‌ها", "مجموع خرید (افغانی)", "امتیاز", "تاریخ عضویت", "وضعیت حساب"].map((h) => <th key={h} className="p-3 text-start font-bold">{h}</th>)}</tr>
         </thead>
         <tbody>
           {list.map((c) => (
@@ -229,6 +229,7 @@ export function CustomersAdmin() {
               <td className="p-3 font-bold text-emerald-700">{faNum(c.totalSpent)}</td>
               <td className="p-3">{faNum(c.points)}</td>
               <td className="p-3 text-xs">{faDate(c.createdAt)}</td>
+              <td className="p-3"><button onClick={async () => { const r = await adm(`/customers/${c.id}`, { method: "PATCH", body: { active: !c.active } }); if (r.ok) setList((old) => old.map((x) => x.id === c.id ? { ...x, active: !x.active } : x)); }} className={`rounded-lg px-3 py-1 text-xs font-bold ${c.active ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{c.active ? "فعال" : "مسدود"} · تغییر</button></td>
             </tr>
           ))}
         </tbody>
@@ -284,4 +285,33 @@ export function NotificationsAdmin({ notify }: { notify: (m: string) => void }) 
       </div>
     </div>
   );
+}
+
+export function SalesAdmin({ notify }: { notify: (m: string) => void }) {
+  const [products, setProducts] = useState<{id:number;name:string;price:number;purchaseCost:number}[]>([]);
+  const [rows, setRows] = useState<{id:number;productName:string;qty:number;salePrice:number;purchaseCost:number;createdAt:string}[]>([]);
+  const [today, setToday] = useState({revenue:0,cost:0,profit:0,entries:0});
+  const [form, setForm] = useState({productId:"",qty:"1",salePrice:""});
+  const load = useCallback(async () => {
+    const [p,s] = await Promise.all([adm<typeof products>("/products"), adm<{rows:typeof rows;today:typeof today}>("/sales")]);
+    if (Array.isArray(p.data)) setProducts(p.data);
+    if (s.data) { setRows(s.data.rows ?? []); setToday(s.data.today ?? {revenue:0,cost:0,profit:0,entries:0}); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const selected = products.find(p => String(p.id) === form.productId);
+  const save = async (e: React.FormEvent) => { e.preventDefault(); const r = await adm("/sales", { body: {productId:Number(form.productId),qty:Number(form.qty),salePrice:Number(form.salePrice)} }); if (!r.ok) return notify("ثبت فروش ناموفق بود"); notify("فروش حضوری ثبت شد"); setForm({productId:"",qty:"1",salePrice:""}); load(); };
+  return <div className="space-y-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {[[ "فروش امروز", today.revenue ],[ "بهای جنس", today.cost ],[ "سود امروز", today.profit ],[ "ثبت فروش", today.entries ]].map(([k,v]) => <div key={String(k)} className="card p-4"><div className="text-sm text-navy-400">{k}</div><b className="text-xl">{money(Number(v))}</b></div>)}
+    </div>
+    <form onSubmit={save} className="card grid gap-3 p-5 md:grid-cols-4">
+      <h3 className="font-bold md:col-span-4">ثبت فروش حضوری / خارج از برنامه</h3>
+      <select required className="field" value={form.productId} onChange={e=>setForm({...form,productId:e.target.value,salePrice:products.find(p=>String(p.id)===e.target.value)?.price.toString() ?? ""})}><option value="">انتخاب محصول</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <input required type="number" min="1" className="field" placeholder="تعداد فروخته‌شده" value={form.qty} onChange={e=>setForm({...form,qty:e.target.value})}/>
+      <input required type="number" min="1" className="field" placeholder="قیمت فروش هر عدد" value={form.salePrice} onChange={e=>setForm({...form,salePrice:e.target.value})}/>
+      <button className="btn-gold rounded-xl">ثبت فروش و محاسبه سود</button>
+      {selected && <p className="text-xs text-navy-500 md:col-span-4">قیمت خرید و سود این جنس فقط در این پنل مدیر نمایش داده می‌شود. بهای خرید هر عدد: {money(selected.purchaseCost)} · سود تقریبی هر عدد: {money(Number(form.salePrice || 0)-selected.purchaseCost)}</p>}
+    </form>
+    <div className="card overflow-x-auto p-4"><h3 className="mb-3 font-bold">فروش‌های ثبت‌شده</h3><table className="w-full min-w-[700px] text-sm"><thead><tr>{["محصول","تعداد","قیمت فروش","قیمت خرید","سود","تاریخ"].map(x=><th className="p-2 text-start" key={x}>{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t"><td className="p-2">{r.productName}</td><td className="p-2">{faNum(r.qty)}</td><td className="p-2">{money(r.salePrice*r.qty)}</td><td className="p-2">{money(r.purchaseCost*r.qty)}</td><td className="p-2 font-bold text-emerald-700">{money((r.salePrice-r.purchaseCost)*r.qty)}</td><td className="p-2">{faDate(r.createdAt)}</td></tr>)}</tbody></table></div>
+  </div>;
 }
