@@ -279,9 +279,9 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             android.app.AlertDialog.Builder(this)
                                 .setTitle("نسخهٔ جدید فروشگاه عظیمی")
-                                .setMessage("نسخه ${remote.optString("versionName")} آماده است. برای دریافت نسخهٔ جدید وارد کانال تلگرام شوید.\n\n${remote.optString("notes")}")
+                                .setMessage("نسخه ${remote.optString("versionName")} آماده است. برای دانلود مستقیم فایل برنامه روی دکمه زیر بزنید.\n\n${remote.optString("notes")}")
                                 .setNegativeButton("بعداً", null)
-                                .setPositiveButton("رفتن به تلگرام") { _, _ ->
+                                .setPositiveButton("دانلود نسخه جدید") { _, _ ->
                                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(remote.optString("downloadUrl", "https://t.me/azimi800"))))
                                 }.show()
                         }
@@ -973,7 +973,16 @@ class MainActivity : Activity() {
                     customer = me; accountOrders = orders; leaderboard = ranks; render()
                     Toast.makeText(this, if (action == "login") "ورود موفق بود" else "حساب ساخته شد", Toast.LENGTH_LONG).show()
                 }
-            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "خطا", Toast.LENGTH_LONG).show() } }
+            } catch (e: Exception) {
+                val raw = e.message ?: "خطا"
+                val friendly = when {
+                    raw.contains("PHONE_EXISTS") -> "با این شماره قبلاً حساب ساخته شده است؛ وارد حساب شوید."
+                    raw.contains("EMAIL_EXISTS") -> "این ایمیل قبلاً در فروشگاه ثبت شده است."
+                    raw.contains("LOGIN_INVALID") -> "شماره یا رمز عبور درست نیست."
+                    else -> raw
+                }
+                runOnUiThread { Toast.makeText(this, friendly, Toast.LENGTH_LONG).show() }
+            }
         }
     }
 
