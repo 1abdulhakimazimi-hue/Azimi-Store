@@ -72,6 +72,7 @@ export const customers = pgTable("customers", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   phone: text("phone").notNull().unique(),
+  birthDate: text("birth_date"),
   email: text("email"),
   passwordHash: text("password_hash").notNull(),
   points: integer("points").default(0).notNull(),
