@@ -289,7 +289,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (name.length < 2) return fail("NAME_REQUIRED");
       if (!/^\+937\d{8}$/.test(phone)) return fail("PHONE_INVALID");
       const birthDate = str(d.birthDate, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || Number.isNaN(Date.parse(`${birthDate}T00:00:00Z`)) || new Date(`${birthDate}T00:00:00Z`) >= new Date() || new Date().getUTCFullYear() - new Date(`${birthDate}T00:00:00Z`).getUTCFullYear() > 120) return fail("BIRTH_DATE_INVALID");
+      const birthDateValue = new Date(`${birthDate}T00:00:00.000Z`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || Number.isNaN(birthDateValue.getTime()) || birthDateValue.toISOString().slice(0, 10) !== birthDate || birthDateValue >= new Date() || new Date().getUTCFullYear() - birthDateValue.getUTCFullYear() > 120) return fail("BIRTH_DATE_INVALID");
       if (password.length < 6 || password.length > 100) return fail("PASSWORD_SHORT");
       if (!rateLimit(`reg:${clientIp(req)}`, 10, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
       const [exists] = await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, phone));
