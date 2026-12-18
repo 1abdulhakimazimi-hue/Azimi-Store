@@ -121,7 +121,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0)
             setOnClickListener { checkForUpdates(true) }
         })
-        header.addView(label("🌐", 22f, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0) })
+        header.addView(label("⚙️", 22f, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0); setOnClickListener { screen = "settings"; render() } })
         root.addView(header)
 
         val searchBar = LinearLayout(this).apply {
@@ -167,7 +167,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(137, 8, 77), Color.rgb(205, 10, 112)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
-        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد","cart"), Triple("❤️","علاقه","favorites"), Triple("🏆","رتبه","ranking"), Triple("🔔","اعلان","notifications"), Triple("👤","حساب","account"), Triple("⚙️","تنظیمات","settings"), Triple("💬","پیام","messages")).forEach { item ->
+        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد","cart"), Triple("🏆","رتبه","ranking"), Triple("👤","حساب","account"), Triple("⚙️","تنظیمات","settings"), Triple("💬","پیام","messages")).forEach { item ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(2), dp(4), dp(2), dp(4))
@@ -601,11 +601,6 @@ class MainActivity : Activity() {
         summary.addView(label("تعداد سفارش‌ها: ${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
         content.addView(summary)
         addGap(content, 10)
-        sectionTitle("🏪 حساب تجاری و فروش محصولات")
-        content.addView(label("برای فروش محصولات خود، درخواست حساب تجاری بدهید. پرداخت را مستقیم به مدیر فروشگاه انجام دهید؛ مدیر پس از تأیید، حساب را فعال می‌کند.", 12f, Color.GRAY))
-        content.addView(actionButton("درخواست حساب تجاری یک هفته · ۱۵۰ افغانی") { requestBusiness("week") })
-        content.addView(actionButton("درخواست حساب تجاری یک ماه · ۵۰۰ افغانی") { requestBusiness("month") })
-        content.addView(actionButton("مشاهده وضعیت حساب و محصولات من") { loadBusinessAccount() })
         sectionTitle(tr("سفارش‌های من", "Buyurtmalarim"))
         if (accountOrders.length() == 0) content.addView(label(tr("هنوز سفارشی ثبت نکرده‌ای.", "Hali buyurtma bermagansiz.")))
         for (i in 0 until accountOrders.length()) {
@@ -797,6 +792,11 @@ class MainActivity : Activity() {
             try {
                 api("business/me", "POST", JSONObject().put("plan", plan))
                 runOnUiThread {
+                    if (plan == "trial") {
+                        Toast.makeText(this, "حساب تجاری رایگان برای ۷ روز فعال شد 🎉", Toast.LENGTH_LONG).show()
+                        screen = "settings"; render()
+                        return@runOnUiThread
+                    }
                     Toast.makeText(this, "درخواست ثبت شد؛ حالا پیام پرداخت برای مدیر فروشگاه باز می‌شود.", Toast.LENGTH_LONG).show()
                     val amount = if (plan == "week") "۱۵۰ افغانی برای یک هفته" else "۵۰۰ افغانی برای یک ماه"
                     val raw = storeSettings.optString("whatsapp", "09908561971").filter { it.isDigit() }
@@ -838,9 +838,31 @@ class MainActivity : Activity() {
             worker.execute { try { api("business/products", "POST", payload); runOnUiThread { Toast.makeText(this, "محصول ثبت شد و در فروشگاه نمایش داده می‌شود.", Toast.LENGTH_LONG).show() } } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ثبت محصول ناموفق بود", Toast.LENGTH_LONG).show() } } }
         }.show()
     }
+    private fun showBusinessSettings() {
+        if (customer == null) {
+            Toast.makeText(this, "برای حساب تجاری ابتدا وارد حساب مشتری شوید.", Toast.LENGTH_LONG).show()
+            screen = "account"; render(); return
+        }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
+        panel.addView(label("برای فروش محصولات خود حساب تجاری فعال کنید.", 13f, Color.GRAY))
+        panel.addView(actionButton("🎁 شروع رایگان · ۷ روز") { requestBusiness("trial") })
+        panel.addView(actionButton("یک هفته · ۱۵۰ افغانی") { requestBusiness("week") })
+        panel.addView(actionButton("یک ماه · ۵۰۰ افغانی") { requestBusiness("month") })
+        panel.addView(actionButton("مشاهده وضعیت و محصولات من") { loadBusinessAccount() })
+        android.app.AlertDialog.Builder(this).setTitle("🏪 حساب تجاری").setView(panel).setNegativeButton("بستن", null).show()
+    }
+
     private fun renderSettings() {
         sectionTitle(tr("تنظیمات برنامه", "Ilova sozlamalari"))
-        content.addView(label(tr("زبان برنامه", "Ilova tili"), 15f, navy, true))
+        val shortcuts = card()
+        shortcuts.addView(label("همه امکانات حساب در یک‌جا", 17f, navy, true))
+        shortcuts.addView(actionButton("❤️ علاقه‌مندی‌ها") { screen = "favorites"; render() })
+        shortcuts.addView(actionButton("🔔 اعلان‌ها") { screen = "notifications"; render() })
+        shortcuts.addView(actionButton("💬 پیام‌ها و گفت‌وگو") { screen = "messages"; render() })
+        shortcuts.addView(actionButton("🏪 حساب تجاری") { showBusinessSettings() })
+        content.addView(shortcuts)
+        addGap(content, 10)
+        content.addView(label(tr("تغییر زبان", "Ilova tili"), 15f, navy, true))
         val languages = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
         languages.addView(actionButton("دری") { setLanguage("fa") })
         languages.addView(actionButton("پشتو") { setLanguage("ps") })
