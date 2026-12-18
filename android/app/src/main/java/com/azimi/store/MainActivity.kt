@@ -432,20 +432,22 @@ class MainActivity : Activity() {
                 contentDescription = "تصویر $name"
             }
             photo.setOnClickListener { showFullScreenImage(photo.drawable) }
-            box.addView(photo, LinearLayout.LayoutParams(-1, dp(280)))
+            box.addView(photo, LinearLayout.LayoutParams(-1, dp(155)))
             val imagePath = p.optJSONArray("images")?.optString(0)
             if (!imagePath.isNullOrBlank() && imagePath != "null") loadProductImage(imagePath, photo)
             addGap(box, 8)
-            box.addView(label(name, 17f, navy, true))
+            val titleView = label(name, 14f, navy, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; minHeight = dp(38) }
+            box.addView(titleView)
             val fav = TextView(this).apply {
                 text = if (favoriteIds().contains(p.optInt("id").toString())) "❤️ حذف از علاقه‌مندی‌ها" else "♡ افزودن به علاقه‌مندی‌ها"
-                textSize = 13f; setTextColor(Color.rgb(210, 20, 100)); gravity = Gravity.CENTER
-                setPadding(dp(8), dp(7), dp(8), dp(7))
+                textSize = 11f; setTextColor(Color.rgb(210, 20, 100)); gravity = Gravity.CENTER
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(dp(4), dp(4), dp(4), dp(4))
                 setOnClickListener { val set = favoriteIds(); val key = p.optInt("id").toString(); if (!set.add(key)) set.remove(key); prefs.edit().putStringSet("favorites", set).apply(); render() }
             }
             box.addView(fav)
             val desc = p.optString("description")
-            if (desc.isNotBlank()) box.addView(label(desc.take(120), 12f, Color.GRAY))
+            if (desc.isNotBlank()) box.addView(label(desc, 10f, Color.GRAY).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; minHeight = dp(28) })
             if (finalPrice < price) {
                 val discount = if (price > 0) ((price - finalPrice) * 100 / price) else 0
                 box.addView(label("$discount٪ تخفیف ویژه", 14f, Color.RED, true))
@@ -459,7 +461,7 @@ class MainActivity : Activity() {
             val add = TextView(this).apply {
                 text = "افزودن به سبد خرید  🛒"; gravity = Gravity.CENTER
                 setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, Typeface.BOLD)
-                setPadding(dp(12), dp(12), dp(12), dp(12))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
                 background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(245, 20, 133), Color.rgb(166, 12, 115))).apply { cornerRadius = dp(14).toFloat(); setStroke(dp(2), gold) }
                 elevation = dp(3).toFloat()
                 setOnClickListener {
@@ -480,9 +482,9 @@ class MainActivity : Activity() {
                 bottomMargin = dp(12)
             })
             gridColumn++
-            if (gridColumn == 4) gridRow = null
+            if (gridColumn == 2) gridRow = null
         }
-        while (gridColumn in 1..3) { gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); gridColumn++ }
+        if (gridColumn == 1) gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (shown == 0) content.addView(label(if (screen == "favorites") "هنوز محصولی را قلب نکرده‌ای." else if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
         if (shown > 250) {
             val pager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
