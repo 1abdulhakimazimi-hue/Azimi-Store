@@ -235,3 +235,10 @@ button:disabled,
     animation-duration: .01ms !important;
   }
 }
+
+
+/* Hide unavailable actions instead of showing inactive buttons */
+button:disabled,
+[role="button"][aria-disabled="true"] {
+  display: none !important;
+}
