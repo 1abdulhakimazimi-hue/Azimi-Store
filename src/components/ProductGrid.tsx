@@ -4,7 +4,7 @@ import type { Product } from "@/lib/api";
 import ProductCard from "./ProductCard";
 import { useStore } from "./Providers";
 
-const rowClass = "flex w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory [scrollbar-width:thin]";
+const rowClass = "flex w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-proximity [scrollbar-width:thin]";
 const itemClass = "w-[150px] min-w-[150px] shrink-0 snap-start sm:w-[calc((100%-32px)/5)] sm:min-w-[140px] lg:w-[calc((100%-72px)/10)] lg:min-w-[105px]";
 
 export function ProductGrid({ products, loading }: { products: Product[] | null; loading?: boolean }) {
