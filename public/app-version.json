@@ -1,6 +1,6 @@
 {
-  "versionCode": 21,
-  "versionName": "1.2.0",
-  "downloadUrl": "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.0/app-release.apk",
-  "notes": "بازطراحی پیام‌رسان، وضعیت دیده‌شدن پیام‌ها، مرتب‌سازی منو و جلوگیری از ثبت ایمیل تکراری."
+  "versionCode": 22,
+  "versionName": "1.2.1",
+  "downloadUrl": "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.1/app-release.apk",
+  "notes": "پنل فروشنده، سفارش مستقیم هر فروشنده، نمایش بزرگ‌تر و درست عکس محصولات."
 }
