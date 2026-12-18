@@ -1,6 +1,6 @@
 {
-  "versionCode": 24,
-  "versionName": "1.2.3",
-  "downloadUrl": "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.3/app-release.apk",
-  "notes": "نمایش ۱۰ محصول در هر صفحه، دو ستون و پنج ردیف، عکس‌های بزرگ‌تر."
+  "versionCode": 25,
+  "versionName": "1.2.4",
+  "downloadUrl": "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.4/app-release.apk",
+  "notes": "نمایش ۵ ستون و ۵۰ ردیف؛ حداکثر ۲۵۰ محصول در هر صفحه."
 }
