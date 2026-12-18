@@ -1,6 +1,6 @@
 {
-  "versionCode": 26,
-  "versionName": "1.2.5",
-  "downloadUrl": "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.5/app-release.apk",
-  "notes": "پیام‌رسان با ذخیره پیام‌های ناموفق و تلاش دوباره، نمایش تمام‌صفحه تصاویر، اصلاح پنل حساب تجاری و تنظیمات مرتب‌شده؛ نمایش شماره نسخه."
+  "versionCode": 27,
+  "versionName": "1.2.6",
+  "downloadUrl": "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.6/app-release.apk",
+  "notes": "ثبت‌نام فقط با شماره تلفن، بهبود نمایش و وضعیت پیام‌ها، ثبت و نمایش وضعیت درخواست حساب تجاری."
 }

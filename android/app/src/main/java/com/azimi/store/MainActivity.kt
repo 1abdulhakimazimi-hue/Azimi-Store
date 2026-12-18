@@ -612,12 +612,12 @@ class MainActivity : Activity() {
             sectionTitle(tr("حساب مشتری", "Mijoz hisobi"))
             val name = field(tr("نام کامل", "To‘liq ism"))
             val phone = field(tr("شماره تلفن", "Telefon raqami"), InputType.TYPE_CLASS_PHONE)
-            val email = field("ایمیل (اختیاری)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
             val password = field(tr("رمز عبور (حداقل ۶ حرف)", "Parol (kamida 6 belgi)"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-            content.addView(name); content.addView(phone); content.addView(email); content.addView(password)
-            content.addView(actionButton(tr("ورود به حساب", "Hisobga kirish")) { auth("login", name, phone, email, password) })
+            content.addView(name); content.addView(phone); content.addView(password)
+            content.addView(actionButton(tr("ورود با شماره تلفن", "Telefon raqami bilan kirish")) { auth("login", name, phone, password) })
             addGap(content, 8)
-            content.addView(actionButton(tr("ساخت حساب جدید", "Yangi hisob yaratish")) { auth("register", name, phone, email, password) })
+            content.addView(actionButton(tr("ثبت‌نام فقط با شماره تلفن", "Faqat telefon raqami bilan ro‘yxatdan o‘tish")) { auth("register", name, phone, password) })
+            content.addView(label("برای ساخت حساب فقط نام، شماره تلفن و رمز عبور لازم است؛ ایمیل نیاز نیست.", 12f, Color.GRAY))
             content.addView(label(tr("پس از ورود، حساب شما در گوشی حفظ می‌شود و هر بار نیاز به ورود دوباره نیست.", "Hisobingiz telefonda saqlanadi; har safar qayta kirish shart emas."), 12f, Color.GRAY))
             return
         }
@@ -638,7 +638,6 @@ class MainActivity : Activity() {
         })
         summary.addView(label(tr("خوش آمدی، ", "Xush kelibsiz, ") + cu.optString("name"), 20f, navy, true))
         summary.addView(label("شماره: ${cu.optString("phone")}", 13f, Color.DKGRAY))
-        summary.addView(label("ایمیل: ${cu.optString("email", "ثبت نشده")}", 13f, Color.DKGRAY))
         summary.addView(label("امتیاز خرید: ${cu.optInt("points")}", 15f, Color.rgb(170, 95, 0), true))
         val spent = (0 until accountOrders.length()).sumOf { i -> val o = accountOrders.optJSONObject(i); if (o?.optString("status") == "cancelled") 0 else o?.optInt("total") ?: 0 }
         summary.addView(label("تعداد سفارش‌ها: ${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
@@ -762,11 +761,13 @@ class MainActivity : Activity() {
             else "پیام صوتی آماده ارسال است.",
             11f, Color.rgb(25,112,70), true
         ))
-        content.addView(actionButton("ارسال پیام  ➤") {
+        content.addView(actionButton(if (isSendingMessage) "در حال ارسال…" else "ارسال پیام  ➤") {
+            if (isSendingMessage) return@actionButton
             val text = message.text.toString().trim()
             if (text.length < 2 && pendingMediaData == null) {
                 Toast.makeText(this, "متن یا پیوست انتخاب کن.", Toast.LENGTH_SHORT).show()
             } else {
+                isSendingMessage = true
                 val payload = JSONObject()
                     .put("name", customer?.optString("name") ?: "")
                     .put("phone", customer?.optString("phone") ?: "")
@@ -1020,12 +1021,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun auth(action: String, name: EditText, phone: EditText, email: EditText, password: EditText) {
+    private fun auth(action: String, name: EditText, phone: EditText, password: EditText) {
         if (phone.text.length < 9 || password.text.length < 6 || (action == "register" && name.text.length < 2)) {
             Toast.makeText(this, "اطلاعات را کامل وارد کن (رمز حداقل ۶ حرف)", Toast.LENGTH_LONG).show(); return
         }
         val data = JSONObject().put("phone", phone.text.toString()).put("password", password.text.toString())
-        if (action == "register") data.put("name", name.text.toString()).put("email", email.text.toString())
+        if (action == "register") data.put("name", name.text.toString())
         worker.execute {
             try {
                 api("auth/$action", "POST", data)
@@ -1040,7 +1041,6 @@ class MainActivity : Activity() {
                 val raw = e.message ?: "خطا"
                 val friendly = when {
                     raw.contains("PHONE_EXISTS") -> "با این شماره قبلاً حساب ساخته شده است؛ وارد حساب شوید."
-                    raw.contains("EMAIL_EXISTS") -> "این ایمیل قبلاً در فروشگاه ثبت شده است."
                     raw.contains("LOGIN_INVALID") -> "شماره یا رمز عبور درست نیست."
                     else -> raw
                 }
@@ -1161,17 +1161,39 @@ class MainActivity : Activity() {
     }
     private fun showBusinessSettings() {
         if (customer == null) {
-            Toast.makeText(this, "برای حساب تجاری ابتدا وارد حساب مشتری شوید.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "برای حساب تجاری ابتدا با شماره تلفن وارد شوید.", Toast.LENGTH_LONG).show()
             screen = "account"; render(); return
         }
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
-        panel.addView(label("برای فروش محصولات خود حساب تجاری فعال کنید.", 13f, Color.GRAY))
-        panel.addView(actionButton("🎁 شروع رایگان · ۷ روز") { requestBusiness("trial") })
-        panel.addView(actionButton("یک هفته · ۱۵۰ افغانی") { requestBusiness("week") })
-        panel.addView(actionButton("یک ماه · ۵۰۰ افغانی") { requestBusiness("month") })
-        panel.addView(actionButton("🏪 پنل مدیریت فروشنده و سفارش‌ها") { loadBusinessAccount() })
-        panel.addView(label("سفارش‌های محصولات شما مستقیم در پنل خودتان می‌آید.", 11f, Color.GRAY))
-        android.app.AlertDialog.Builder(this).setTitle("🏪 حساب تجاری").setView(panel).setNegativeButton("بستن", null).show()
+        Toast.makeText(this, "در حال بررسی وضعیت حساب تجاری…", Toast.LENGTH_SHORT).show()
+        worker.execute {
+            try {
+                val data = JSONObject(api("business/me"))
+                runOnUiThread {
+                    val active = data.optBoolean("active")
+                    val currentStatus = when {
+                        active -> "حساب تجاری شما فعال است تا ${data.optString("businessExpiresAt").take(10)}."
+                        data.optString("businessStatus") == "pending" -> "درخواست قبلی شما ثبت شده و در انتظار بررسی مدیر است."
+                        data.optString("businessStatus") == "rejected" -> "درخواست قبلی تأیید نشده است؛ می‌توانید دوباره درخواست بدهید."
+                        else -> "هنوز درخواست حساب تجاری ثبت نکرده‌اید."
+                    }
+                    val panel = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(18), dp(8), dp(18), dp(8))
+                    }
+                    panel.addView(label(currentStatus, 13f, if (active) Color.rgb(20,130,70) else navy, true))
+                    addGap(panel, 8)
+                    panel.addView(label("برای فروش محصولات خود یکی از طرح‌ها را انتخاب کنید. با زدن هر گزینه، درخواست در سیستم ثبت می‌شود.", 13f, Color.GRAY))
+                    panel.addView(actionButton("🎁 شروع رایگان · ۷ روز") { requestBusiness("trial") })
+                    panel.addView(actionButton("ثبت درخواست یک هفته · ۱۵۰ افغانی") { requestBusiness("week") })
+                    panel.addView(actionButton("ثبت درخواست یک ماه · ۵۰۰ افغانی") { requestBusiness("month") })
+                    panel.addView(actionButton("🏪 پنل مدیریت فروشنده و سفارش‌ها") { loadBusinessAccount() })
+                    panel.addView(label("پس از ثبت درخواست پولی، پیام پرداخت برای مدیر فروشگاه باز می‌شود. حساب پس از تأیید مدیر فعال خواهد شد.", 11f, Color.GRAY))
+                    android.app.AlertDialog.Builder(this).setTitle("🏪 حساب تجاری").setView(panel).setNegativeButton("بستن", null).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, e.message ?: "وضعیت حساب تجاری دریافت نشد؛ وارد حساب شوید و دوباره تلاش کنید.", Toast.LENGTH_LONG).show() }
+            }
+        }
     }
 
     private fun renderSettings() {
