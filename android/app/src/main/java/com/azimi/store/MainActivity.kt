@@ -1,6 +1,9 @@
 package com.azimi.store
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.MediaRecorder
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Paint
@@ -49,11 +52,28 @@ class MainActivity : Activity() {
     private var language = "fa"
     private var pendingMediaData: String? = null
     private var pendingMediaType: String? = null
+    private var voiceRecorder: MediaRecorder? = null
+    private var voiceFile: File? = null
+    private var isRecordingVoice = false
     private lateinit var headerLogo: ImageView
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
     data class CartLine(val id: Int, val name: String, val price: Int, var qty: Int, val image: String?)
+
+    override fun onBackPressed() {
+        if (isRecordingVoice) {
+            android.app.AlertDialog.Builder(this).setMessage("ضبط پیام صوتی متوقف شود؟")
+                .setPositiveButton("توقف") { _, _ -> stopVoiceRecording(); screen = "shop"; render() }
+                .setNegativeButton("لغو", null).show()
+            return
+        }
+        if (screen != "shop") { screen = "shop"; render(); return }
+        android.app.AlertDialog.Builder(this).setTitle("بستن فروشگاه عظیمی")
+            .setMessage("آیا می‌خواهید از برنامه خارج شوید؟")
+            .setPositiveButton("بستن برنامه") { _, _ -> finish() }
+            .setNegativeButton("لغو", null).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -683,7 +703,7 @@ class MainActivity : Activity() {
         val message = EditText(this).apply { hint = "پیام خود را بنویسید..."; textSize = 14f; minLines = 2; maxLines = 5; gravity = Gravity.TOP; setPadding(dp(14), dp(12), dp(14), dp(12)); background = shape(Color.WHITE, 22, Color.LTGRAY, 1) }
         content.addView(message)
         content.addView(actionButton("🖼 انتخاب عکس") { chooseChatAttachment("image") })
-        content.addView(actionButton("🎙 ضبط / انتخاب پیام صوتی") { chooseChatAttachment("audio") })
+        content.addView(actionButton(if (isRecordingVoice) "⏹ پایان ضبط پیام صوتی" else "🎙 ضبط پیام صوتی") { if (isRecordingVoice) stopVoiceRecording() else startVoiceRecording() })
         content.addView(label(if (pendingMediaData == null) "پیوستی انتخاب نشده است." else if (pendingMediaType == "image") "عکس آماده ارسال است." else "پیام صوتی آماده ارسال است.", 12f, Color.rgb(25,112,70), true))
         content.addView(actionButton("ارسال پیام  ➤") {
             val text = message.text.toString().trim()
@@ -709,12 +729,61 @@ class MainActivity : Activity() {
     }
 
     private fun chooseChatAttachment(type: String) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); this.type = if (type == "audio") "audio/*" else "image/*" }
+        startActivityForResult(intent, if (type == "audio") 412 else 411)
+    }
+
+    private fun startVoiceRecording() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 413); return
+        }
         try {
-            val intent = if (type == "audio") Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION) else Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); this.type = "image/*" }
-            startActivityForResult(intent, if (type == "audio") 412 else 411)
+            val file = File.createTempFile("azimi-voice-", ".m4a", cacheDir)
+            val recorder = if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioEncodingBitRate(64000)
+            recorder.setAudioSamplingRate(22050)
+            recorder.setOutputFile(file.absolutePath)
+            recorder.prepare(); recorder.start()
+            voiceRecorder = recorder; voiceFile = file; isRecordingVoice = true
+            Toast.makeText(this, "ضبط پیام صوتی شروع شد؛ برای پایان دوباره دکمه را بزن.", Toast.LENGTH_LONG).show()
+            render()
+        } catch (e: Exception) {
+            voiceRecorder?.release(); voiceRecorder = null; isRecordingVoice = false
+            Toast.makeText(this, "شروع ضبط ممکن نشد", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun stopVoiceRecording() {
+        try {
+            val recorder = voiceRecorder ?: return
+            recorder.stop(); recorder.release(); voiceRecorder = null; isRecordingVoice = false
+            val file = voiceFile
+            if (file != null && file.exists()) {
+                val bytes = file.readBytes()
+                if (bytes.size > 2500000) Toast.makeText(this, "حجم پیام صوتی زیاد است؛ کوتاه‌تر ضبط کن.", Toast.LENGTH_LONG).show()
+                else {
+                    pendingMediaType = "audio"
+                    pendingMediaData = "data:audio/mp4;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    Toast.makeText(this, "پیام صوتی آماده ارسال است.", Toast.LENGTH_SHORT).show()
+                }
+                file.delete(); voiceFile = null
+            }
+            render()
         } catch (_: Exception) {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); this.type = if (type == "audio") "audio/*" else "image/*" }
-            startActivityForResult(intent, if (type == "audio") 412 else 411)
+            voiceRecorder?.release(); voiceRecorder = null; isRecordingVoice = false
+            voiceFile?.delete(); voiceFile = null
+            Toast.makeText(this, "ضبط پیام صوتی کامل نشد.", Toast.LENGTH_SHORT).show(); render()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 413) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) startVoiceRecording()
+            else Toast.makeText(this, "برای ضبط پیام صوتی اجازه میکروفون لازم است.", Toast.LENGTH_LONG).show()
         }
     }
 
