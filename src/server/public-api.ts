@@ -300,11 +300,17 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (phone.length < 9 || phone.length > 16) return fail("PHONE_INVALID");
       if (password.length < 6 || password.length > 100) return fail("PASSWORD_SHORT");
       if (!rateLimit(`reg:${clientIp(req)}`, 10, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
+      const email = str(d.email, 120).trim().toLowerCase();
       const [exists] = await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, phone));
       if (exists) return fail("PHONE_EXISTS", 409);
+      if (email) {
+        const [emailExists] = await db.select({ id: customers.id }).from(customers)
+          .where(sql`lower(${customers.email}) = ${email}`).limit(1);
+        if (emailExists) return fail("EMAIL_EXISTS", 409);
+      }
       const [cu] = await db
         .insert(customers)
-        .values({ name, phone, email: str(d.email, 120) || null, passwordHash: hashPassword(password), points: 20 })
+        .values({ name, phone, email: email || null, passwordHash: hashPassword(password), points: 20 })
         .returning({ id: customers.id });
       const token = await createCustomerSession(cu.id);
       const res = json({ ok: true });
