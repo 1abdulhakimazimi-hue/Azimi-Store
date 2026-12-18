@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private var products = JSONArray()
     private var categories = JSONArray()
     private var screen = "shop"
+    private var authError = ""
     private var searchText = ""
     private var selectedCategory = 0
     private var productPage = 0
@@ -163,7 +164,7 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(14), dp(10), dp(14), dp(10)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy2, navy))
+            setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.WHITE, 0)
         }
         headerLogo = ImageView(this).apply {
             setImageResource(R.drawable.azimi_banner); scaleType = ImageView.ScaleType.CENTER_CROP
@@ -174,14 +175,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(10), 0)
         }
-        brand.addView(label("فروشگاه", 19f, Color.WHITE, true))
-        brand.addView(label("عظیمی", 21f, gold, true))
+        brand.addView(label("فروشگاه", 19f, ink, true))
+        brand.addView(label("عظیمی", 21f, navy2, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(label("🔔", 23f, Color.WHITE).apply {
+        header.addView(label("🔔", 23f, navy2).apply {
             gravity = Gravity.CENTER; setPadding(dp(9),0,dp(9),0)
             setOnClickListener { screen = "notifications"; render() }
         })
-        header.addView(label("⚙️", 22f, Color.WHITE, true).apply {
+        header.addView(label("⚙️", 22f, navy2, true).apply {
             gravity = Gravity.CENTER; setPadding(dp(9),0,dp(9),0)
             setOnClickListener { screen = "settings"; render() }
         })
@@ -190,12 +191,12 @@ class MainActivity : Activity() {
         searchBarView = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(12), dp(10), dp(12), dp(10)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy, navy2))
+            setPadding(dp(12), dp(10), dp(12), dp(10)); background = shape(Color.WHITE, 0)
         }
         val search = EditText(this).apply {
             hint = "جست‌وجوی محصول..."
             textSize = 14f; setSingleLine(true); setTextColor(ink); setHintTextColor(Color.GRAY)
-            setPadding(dp(16), 0, dp(16), 0); background = shape(Color.WHITE, 28)
+            setPadding(dp(16), 0, dp(16), 0); background = shape(pale, 28, navy2, 1)
             setText(searchText)
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -227,7 +228,7 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(34, 34, 34), Color.rgb(230, 91, 0)))
+            background = shape(Color.WHITE, 0)
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
         listOf(Triple("💬","پیام","messages"), Triple("🏪","تجاری","business"), Triple("👤","حساب","account"), Triple("🛒","سبد","cart"), Triple("📦","پیگیری","track"), Triple("❤️","علاقه","favorites"), Triple("🛍","فروشگاه","shop"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
@@ -236,8 +237,8 @@ class MainActivity : Activity() {
                 setPadding(dp(2), dp(4), dp(2), dp(4))
                 setOnClickListener { if (item.third == "business") loadBusinessAccount() else { screen = item.third; render() } }
             }
-            cell.addView(label(item.first, 19f, if (screen == item.third) gold else Color.WHITE).apply { gravity = Gravity.CENTER })
-            cell.addView(label(item.second, 9f, if (screen == item.third) gold else Color.LTGRAY).apply { gravity = Gravity.CENTER })
+            cell.addView(label(item.first, 19f, if (screen == item.third) navy2 else Color.GRAY).apply { gravity = Gravity.CENTER })
+            cell.addView(label(item.second, 9f, if (screen == item.third) navy2 else Color.DKGRAY).apply { gravity = Gravity.CENTER })
             nav.addView(cell, LinearLayout.LayoutParams(dp(66), dp(54)))
         }
         val navScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; background = nav.background; addView(nav) }
@@ -370,6 +371,8 @@ class MainActivity : Activity() {
         clear()
         when (screen) {
             "shop" -> renderShop()
+            "login" -> renderAuth("login")
+            "register" -> renderAuth("register")
             "cart" -> renderCart()
             "track" -> renderTrack()
             "account" -> renderAccount()
@@ -642,20 +645,63 @@ class MainActivity : Activity() {
         else -> s
     }
 
+    private fun renderAuth(mode: String) {
+        val registering = mode == "register"
+        sectionTitle(if (registering) "ایجاد حساب مشتری" else "ورود مشتریان")
+        val panel = card()
+        panel.addView(label("فروشگاه عظیمی", 22f, ink, true))
+        panel.addView(label(if (registering) "برای ساخت حساب معلومات زیر را تکمیل کنید." else "شماره تلفن و رمز عبور خود را وارد کنید.", 13f, Color.GRAY))
+        val name = field("نام کامل")
+        val phone = field("شماره تلفن افغانستان، نمونه +93701234567", InputType.TYPE_CLASS_PHONE)
+        val birthDate = field("تاریخ تولد به شکل YYYY-MM-DD")
+        val password = field("رمز عبور (حداقل ۶ حرف)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        if (registering) { panel.addView(name); panel.addView(birthDate) }
+        panel.addView(phone); panel.addView(password)
+        if (authError.isNotBlank()) panel.addView(label(authError, 12f, Color.RED, true))
+        panel.addView(actionButton(if (registering) "ساخت حساب کاربری" else "ورود به حساب") {
+            authError = ""
+            auth(if (registering) "register" else "login", name, phone, password, if (registering) birthDate else null)
+        })
+        if (!registering) {
+            panel.addView(actionButton("رمز عبور را فراموش کرده‌اید؟") {
+                val forgotName = field("نام کامل")
+                val forgotPhone = field("شماره تلفن", InputType.TYPE_CLASS_PHONE)
+                val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(forgotName); addView(forgotPhone) }
+                android.app.AlertDialog.Builder(this).setTitle("درخواست بازیابی رمز").setView(form)
+                    .setNegativeButton("لغو", null).setPositiveButton("ارسال درخواست", null).create().also { dialog ->
+                        dialog.setOnShowListener {
+                            dialog.getButton(-1).setOnClickListener {
+                                if (forgotName.text.length < 2 || forgotPhone.text.length < 9) {
+                                    Toast.makeText(this, "نام و شماره تلفن را وارد کنید.", Toast.LENGTH_SHORT).show(); return@setOnClickListener
+                                }
+                                worker.execute {
+                                    try {
+                                        api("messages", "POST", JSONObject().put("name", forgotName.text.toString()).put("phone", forgotPhone.text.toString()).put("message", "درخواست بازیابی رمز عبور حساب فروشگاه عظیمی؛ لطفاً پس از بررسی هویت برای تنظیم رمز تازه راهنمایی کنید."))
+                                        runOnUiThread { dialog.dismiss(); Toast.makeText(this, "درخواست به مدیر فرستاده شد.", Toast.LENGTH_LONG).show() }
+                                    } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ارسال ناموفق بود", Toast.LENGTH_LONG).show() } }
+                                }
+                            }
+                        }
+                        dialog.show()
+                    }
+            })
+            panel.addView(actionButton("حساب ندارید؟ ثبت‌نام کنید") { screen = "register"; authError = ""; render() })
+        } else {
+            panel.addView(actionButton("قبلاً حساب ساخته‌اید؟ ورود") { screen = "login"; authError = ""; render() })
+        }
+        content.addView(panel)
+        content.addView(actionButton("بازگشت به فروشگاه") { screen = "shop"; render() })
+    }
+
     private fun renderAccount() {
         if (customer == null) {
             sectionTitle(tr("حساب مشتری", "Mijoz hisobi"))
-            val name = field(tr("نام کامل", "To‘liq ism"))
-            val phone = field(tr("شماره تلفن افغانستان (+937...)", "Telefon raqami"), InputType.TYPE_CLASS_PHONE)
-            val birthDate = field("تاریخ تولد (YYYY-MM-DD)")
-            val password = field(tr("رمز عبور (حداقل ۶ حرف)", "Parol (kamida 6 belgi)"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-            content.addView(phone); content.addView(password)
-            content.addView(actionButton(tr("ورود با شماره تلفن", "Telefon raqami bilan kirish")) { auth("login", name, phone, password) })
-            addGap(content, 8)
-            content.addView(name); content.addView(birthDate)
-            content.addView(actionButton(tr("ثبت‌نام", "Ro‘yxatdan o‘tish")) { auth("register", name, phone, password, birthDate) })
-            content.addView(label("برای ورود شماره تلفن و رمز عبور کافی است. برای ثبت‌نام نام، تاریخ تولد، شماره و رمز لازم است.", 12f, Color.GRAY))
-            content.addView(label(tr("پس از ورود، حساب شما در گوشی حفظ می‌شود و هر بار نیاز به ورود دوباره نیست.", "Hisobingiz telefonda saqlanadi; har safar qayta kirish shart emas."), 12f, Color.GRAY))
+            val panel = card()
+            panel.addView(label("برای دیدن سفارش‌ها و معلومات شخصی، وارد حساب شوید.", 14f, ink, true))
+            panel.addView(actionButton("ورود به حساب") { screen = "login"; render() })
+            addGap(panel, 8)
+            panel.addView(actionButton("ساخت حساب جدید") { screen = "register"; render() })
+            content.addView(panel)
             return
         }
         val cu = customer!!
@@ -663,7 +709,7 @@ class MainActivity : Activity() {
         val summary = card()
         val avatar = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = shape(Color.rgb(255, 240, 247), 48, gold, 2)
+            background = shape(Color.rgb(255, 242, 232), 48, gold, 2)
             clipToOutline = true
             val saved = prefs.getString("customer_avatar_uri", null)
             if (!saved.isNullOrBlank()) try { setImageURI(Uri.parse(saved)) } catch (_: Exception) {}
@@ -1437,7 +1483,7 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(105,12,76), Color.rgb(205,20,126), Color.rgb(116,28,133))).apply { cornerRadius = dp(24).toFloat() }
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(255,138,40), Color.rgb(230,91,0), Color.rgb(169,50,0))).apply { cornerRadius = dp(24).toFloat() }
         }
         hero.addView(label("پنل اختصاصی فروشنده", 20f, Color.WHITE, true))
         hero.addView(label(if (active) "● حساب شما فعال است" else "● وضعیت حساب: " + info.optString("businessStatus"), 13f, if (active) Color.rgb(190,255,214) else gold, true))
@@ -1666,7 +1712,7 @@ class MainActivity : Activity() {
         sectionTitle("دربارهٔ فروشگاه عظیمی")
         val about = card()
         about.addView(label("فروشگاه عظیمی", 22f, navy, true))
-        about.addView(label("ساخته شده توسط تیم عظیمی", 17f, Color.rgb(180, 20, 120), true))
+        about.addView(label("ساخته شده توسط تیم عظیمی", 17f, navy2, true))
         about.addView(label("اولین اپلیکیشن خرید آنلاین افغانستان با تمام امکانات؛ ساخته شده توسط تیم عظیمی.", 15f, Color.DKGRAY, true))
         about.addView(label("فروشگاه آنلاین برای خرید آسان لوازم کودکانه، پوشاک و لوازم آرایشی و زیبایی.", 14f, Color.DKGRAY))
         about.addView(label("هدف ما فراهم‌کردن خرید مطمئن، قیمت مناسب، تخفیف‌های روشن و ارسال سفارش به سراسر افغانستان است.", 13f, Color.GRAY))
