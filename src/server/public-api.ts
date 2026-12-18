@@ -398,7 +398,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (m === "GET") {
         const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt, businessRequestedAt: customers.businessRequestedAt, businessTrialUsed: customers.businessTrialUsed }).from(customers).where(eq(customers.id, cu.id)).limit(1);
         const active = account?.businessStatus === "active" && !!account.businessExpiresAt && account.businessExpiresAt > new Date();
-        const ownProducts = await db.select({ id: products.id, name: products.name, price: products.price, active: products.active, createdAt: products.createdAt }).from(products).where(eq(products.sellerCustomerId, cu.id)).orderBy(desc(products.createdAt)).limit(100);
+        const ownProducts = await db.select({ id: products.id, name: products.name, price: products.price, images: products.images, stock: products.stock, active: products.active, createdAt: products.createdAt }).from(products).where(eq(products.sellerCustomerId, cu.id)).orderBy(desc(products.createdAt)).limit(100);
         // After expiry, expose only the aggregate count; never send product details to the seller dashboard.
         return json({ ...account, active, productCount: ownProducts.length, products: active ? ownProducts : [] });
       }
