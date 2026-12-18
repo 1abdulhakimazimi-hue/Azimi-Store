@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/components/Providers";
 import { Img, PageTitle, StatusBadge } from "@/components/ui";
 import { api, type Order } from "@/lib/api";
@@ -52,6 +53,7 @@ function AuthForm() {
 
 export default function AccountPage() {
   const { t, lang, n, price, customer, authLoaded, logout, refreshCustomer, toast } = useStore();
+  const router = useRouter();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -59,10 +61,14 @@ export default function AccountPage() {
 
   useEffect(() => {
     if (!customer) return;
+    if (customer.businessStatus === "active" && customer.businessExpiresAt && new Date(customer.businessExpiresAt).getTime() > Date.now()) {
+      router.replace("/business/dashboard");
+      return;
+    }
     setName(customer.name);
     setEmail(customer.email ?? "");
     api<Order[]>("/account/orders").then((r) => setOrders(Array.isArray(r.data) ? r.data : []));
-  }, [customer]);
+  }, [customer, router]);
 
   if (!authLoaded) return <div className="p-16 text-center text-navy-400">{t("loading")}</div>;
   if (!customer) return <AuthForm />;
