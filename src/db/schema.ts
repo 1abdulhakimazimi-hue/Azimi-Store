@@ -170,6 +170,8 @@ export const customerMessages = pgTable("customer_messages", {
   customerName: text("customer_name").notNull(),
   phone: text("phone").notNull(),
   message: text("message").notNull(),
+  mediaDataUrl: text("media_data_url"),
+  mediaType: text("media_type"),
   reply: text("reply").default("").notNull(),
   status: text("status").default("new").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
