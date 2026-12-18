@@ -33,7 +33,7 @@ function Shop() {
     if (category) p.set("category", category);
     if (sale) p.set("sale", "1");
     p.set("sort", sort);
-    p.set("limit", "100");
+    p.set("limit", "500");
     api<Product[]>("/products?" + p).then((r) => setList(Array.isArray(r.data) ? r.data : []));
   }, [q, category, sale, sort]);
 
