@@ -5,6 +5,7 @@ import {
   categories,
   coupons,
   customers,
+  customerMessages,
   images,
   notifications,
   orders,
@@ -239,6 +240,57 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         .orderBy(desc(customers.createdAt))
         .limit(500);
       return json(rows);
+    }
+
+    /* ---------- درخواست‌ها و اشتراک حساب تجاری ---------- */
+    if (a === "business") {
+      if (m === "GET") {
+        const rows = await db.select({
+          id: customers.id,
+          name: customers.name,
+          phone: customers.phone,
+          businessStatus: customers.businessStatus,
+          businessRequestedAt: customers.businessRequestedAt,
+          businessExpiresAt: customers.businessExpiresAt,
+          businessTrialUsed: customers.businessTrialUsed,
+          createdAt: customers.createdAt,
+        }).from(customers)
+          .where(sql`${customers.businessStatus} <> 'none'`)
+          .orderBy(desc(customers.businessRequestedAt), desc(customers.createdAt))
+          .limit(500);
+        return json(rows);
+      }
+      if (m === "PATCH" && b) {
+        const id = Number(b);
+        if (!Number.isInteger(id) || id < 1) return fail("INVALID");
+        const d = await body(req);
+        if (d.action === "reject") {
+          const [updated] = await db.update(customers).set({
+            businessStatus: "rejected",
+            businessExpiresAt: null,
+          }).where(eq(customers.id, id)).returning({ id: customers.id });
+          return updated ? json({ ok: true }) : fail("NOT_FOUND", 404);
+        }
+        if (d.action === "approve") {
+          const days = Number(d.days);
+          if (![7, 30].includes(days)) return fail("INVALID");
+          const [customer] = await db.select({
+            businessExpiresAt: customers.businessExpiresAt,
+            businessTrialUsed: customers.businessTrialUsed,
+          }).from(customers).where(eq(customers.id, id)).limit(1);
+          if (!customer) return fail("NOT_FOUND", 404);
+          const now = new Date();
+          const base = customer.businessExpiresAt && customer.businessExpiresAt > now ? customer.businessExpiresAt : now;
+          const expires = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
+          await db.update(customers).set({
+            businessStatus: "active",
+            businessExpiresAt: expires,
+            businessTrialUsed: customer.businessTrialUsed || days === 7,
+          }).where(eq(customers.id, id));
+          return json({ ok: true, expiresAt: expires });
+        }
+        return fail("INVALID");
+      }
     }
 
     /* ---------- کد تخفیف ---------- */
