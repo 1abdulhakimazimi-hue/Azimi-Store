@@ -94,17 +94,6 @@ export default function BusinessDashboardPage() {
     </main>
   );
 
-  if (info && !active) return (
-    <main className="min-h-[70vh] bg-slate-50 px-4 py-12" dir="rtl">
-      <section className="mx-auto max-w-lg rounded-3xl border border-amber-200 bg-white p-7 text-center shadow-sm">
-        <div className="text-4xl">🔒</div><h1 className="mt-3 text-xl font-black text-slate-900">حساب تجاری فعال نیست</h1>
-        <p className="mt-3 text-sm leading-7 text-slate-600">وضعیت حساب: {info.businessStatus || "ثبت‌نشده"}{expiresAt ? ` — اعتبار تا ${expiresAt.toLocaleDateString("fa-AF")}` : ""}</p>
-        <p className="mt-2 text-sm text-slate-500">اگر مدیر فروشگاه حساب شما را فعال کرده است، یک بار تازه‌سازی کنید یا دوباره وارد حساب شوید.</p>
-        <button onClick={() => void load()} className="mt-5 rounded-xl bg-slate-950 px-6 py-3 font-bold text-white">بررسی دوباره</button>
-      </section>
-    </main>
-  );
-
   return (
     <main className="min-h-screen bg-slate-100 pb-12" dir="rtl">
       <header className="bg-gradient-to-l from-slate-950 via-slate-900 to-indigo-950 text-white">
@@ -121,7 +110,7 @@ export default function BusinessDashboardPage() {
             </div>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-emerald-400/15 px-3 py-2 font-bold text-emerald-200">● حساب تجاری فعال</span>
+            <span className={`rounded-full px-3 py-2 font-bold ${active ? "bg-emerald-400/15 text-emerald-200" : "bg-amber-400/15 text-amber-200"}`}>● {active ? "حساب تجاری فعال" : "مدت حساب تجاری پایان یافته"}</span>
             <span className="rounded-full bg-white/10 px-3 py-2 text-white/80">شماره: {customer.phone}</span>
             {expiresAt && <span className="rounded-full bg-white/10 px-3 py-2 text-white/80">اعتبار تا: {expiresAt.toLocaleDateString("fa-AF")}</span>}
           </div>
@@ -129,6 +118,7 @@ export default function BusinessDashboardPage() {
       </header>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
+      {!active && <section className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5"><div className="flex items-start gap-3"><span className="text-2xl">🔒</span><div><h2 className="font-black text-amber-950">مدت حساب تجاری شما پایان یافته است</h2><p className="mt-1 text-sm leading-7 text-amber-900">داشبورد و آمار در دسترس می‌ماند؛ اما نمایش فهرست محصولات و ثبت محصول تازه تا تمدید حساب متوقف است.</p>{expiresAt && <p className="mt-1 text-xs text-amber-800">تاریخ پایان اعتبار: {expiresAt.toLocaleDateString("fa-AF")}</p>}</div></div></section>}
         {loadError && <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{loadError} <button onClick={() => void load(true)} className="ms-2 font-black underline">تلاش دوباره</button></div>}
         <section className="my-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-sm text-slate-500">محصولات من</p><p className="mt-2 text-3xl font-black text-slate-950">{n(products.length)}</p><p className="mt-1 text-xs text-slate-400">{n(products.filter(p => p.active).length)} محصول فعال</p></div>
@@ -144,9 +134,9 @@ export default function BusinessDashboardPage() {
         {tab === "overview" && <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex items-center justify-between"><div><p className="text-xs font-bold text-amber-600">مدیریت سریع</p><h2 className="mt-1 text-xl font-black">امروز فروشگاهت را مدیریت کن</h2></div><span className="text-3xl">🏪</span></div>
-            <p className="mt-3 text-sm leading-7 text-slate-500">محصول تازه اضافه کن، سفارش مشتریان را بررسی کن و وضعیت آماده‌سازی و ارسال را به‌روز بساز.</p>
-            <div className="mt-5 grid grid-cols-2 gap-3"><button onClick={() => setTab("products")} className="rounded-xl bg-amber-400 px-3 py-3 text-sm font-black text-slate-950">＋ افزودن محصول</button><button onClick={() => setTab("orders")} className="rounded-xl bg-slate-100 px-3 py-3 text-sm font-black text-slate-800">دیدن سفارش‌ها ←</button></div>
-            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4"><div><p className="text-xs text-slate-400">وضعیت حساب</p><p className="mt-1 font-black text-emerald-700">فعال</p></div><div><p className="text-xs text-slate-400">محصولات غیرفعال</p><p className="mt-1 font-black text-slate-800">{n(products.filter(p => !p.active).length)}</p></div></div>
+            <p className="mt-3 text-sm leading-7 text-slate-500">{active ? "محصولات و سفارش‌های فروشگاه خود را مدیریت کنید." : "مدت حساب پایان یافته است؛ آمار و سفارش‌ها در داشبورد نگهداری می‌شوند."}</p>
+            <div className="mt-5 grid grid-cols-2 gap-3">{active ? <button onClick={() => setTab("products")} className="rounded-xl bg-amber-400 px-3 py-3 text-sm font-black text-slate-950">＋ مدیریت محصولات</button> : <div className="rounded-xl bg-amber-50 px-3 py-3 text-center text-sm font-bold text-amber-900">🔒 مدیریت محصولات متوقف است</div>}<button onClick={() => setTab("orders")} className="rounded-xl bg-slate-100 px-3 py-3 text-sm font-black text-slate-800">دیدن سفارش‌ها ←</button></div>
+            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4"><div><p className="text-xs text-slate-400">وضعیت حساب</p><p className={`mt-1 font-black ${active ? "text-emerald-700" : "text-amber-700"}`}>{active ? "فعال" : "پایان‌یافته"}</p></div><div><p className="text-xs text-slate-400">محصولات غیرفعال</p><p className="mt-1 font-black text-slate-800">{n(products.filter(p => !p.active).length)}</p></div></div>
           </section>
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">آخرین سفارش‌ها</h2><button onClick={() => setTab("orders")} className="text-xs font-bold text-amber-700">همه سفارش‌ها</button></div>
             {orders.slice(0,5).map(o => <div key={o.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 last:border-0"><div className="min-w-0"><p className="truncate font-bold">{o.name}</p><p className="mt-1 text-xs text-slate-400" dir="ltr">{o.code}</p></div><div className="shrink-0 text-left"><p className="text-sm font-black">{price(money(o.total))}</p><p className="mt-1 text-xs text-slate-500">{statusLabel[o.status] || o.status}</p></div></div>)}
@@ -154,7 +144,8 @@ export default function BusinessDashboardPage() {
           </section>
         </div>}
 
-        {tab === "products" && <div className="grid items-start gap-5 xl:grid-cols-[minmax(280px,.8fr)_1.2fr]">
+        {tab === "products" && !active && <section className="rounded-3xl border border-amber-200 bg-white p-8 text-center shadow-sm"><div className="text-4xl">🔒</div><h2 className="mt-3 text-xl font-black text-slate-900">نمایش محصولات متوقف شده است</h2><p className="mx-auto mt-2 max-w-xl text-sm leading-7 text-slate-600">با پایان مدت حساب تجاری، فهرست محصولات نمایش داده نمی‌شود و امکان ثبت محصول تازه نیز بسته است. اطلاعات قبلی حذف نشده‌اند.</p><p className="mt-3 text-xs font-bold text-amber-700">برای بازشدن دوباره این بخش، حساب تجاری باید تمدید شود.</p></section>}
+        {tab === "products" && active && <div className="grid items-start gap-5 xl:grid-cols-[minmax(280px,.8fr)_1.2fr]">
           <form onSubmit={addProduct} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-5"><p className="text-xs font-bold text-amber-600">فهرست کالاها</p><h2 className="mt-1 text-xl font-black">افزودن محصول تازه</h2><p className="mt-1 text-xs text-slate-500">محصول پس از ثبت در فروشگاه نمایش داده می‌شود.</p></div>
             <label className="mb-1 block text-sm font-bold">نام محصول</label><input required minLength={2} maxLength={200} className="field mb-4" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="مثلاً پیراهن افغانی"/>
