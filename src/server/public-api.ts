@@ -62,7 +62,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const notes = configuredCode > 17
         ? (all.appUpdateNotes || "")
         : "اصلاح بررسی نسخه و هماهنگی شماره نسخه برنامه با سرور؛ بهبود پایداری به‌روزرسانی.";
-      return json({ versionCode, versionName, downloadUrl, notes }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+      return NextResponse.json({ versionCode, versionName, downloadUrl, notes }, { headers: { "Cache-Control": "no-store, max-age=0" } });
     }
     if (a === "categories" && m === "GET") {
       return json(await db.select().from(categories).orderBy(asc(categories.sortOrder), asc(categories.id)));
