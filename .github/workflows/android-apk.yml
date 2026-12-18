@@ -42,3 +42,11 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: انتشار نسخه ۱.۴
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.4-build33
+          name: AZIMI STORE نسخه ۱.۴
+          generate_release_notes: false
+          files: android/app/build/outputs/apk/release/app-release.apk
