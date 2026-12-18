@@ -87,6 +87,7 @@ function Header() {
                 </div>
               )}
             </div>
+            <Link href="/settings" className={iconBtn} aria-label="تنظیمات">⚙️</Link>
             <Link href="/notifications" className={iconBtn} aria-label={t("notifications")}>
               🔔
               <Badge n={unread} />
@@ -208,6 +209,7 @@ function Footer() {
             <li><Link href="/shop?sale=1" className="hover:text-gold-300">{t("offers")}</Link></li>
             <li><Link href="/track" className="hover:text-gold-300">{t("track")}</Link></li>
             <li><Link href="/account" className="hover:text-gold-300">{t("account")}</Link></li>
+            <li><Link href="/settings" className="hover:text-gold-300">⚙️ تنظیمات فروشگاه</Link></li>
             <li><Link href="/admin" className="hover:text-gold-300">{t("admin_panel")}</Link></li>
           </ul>
         </div>
