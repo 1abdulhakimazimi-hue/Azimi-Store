@@ -34,6 +34,7 @@ function Header() {
     { href: "/shop", label: t("shop") },
     { href: "/shop?sale=1", label: "🔥 " + t("offers") },
     { href: "/track", label: t("track") },
+    { href: "/messages", label: "💬 پیام‌رسان" },
   ];
 
   const iconBtn = "relative flex h-11 w-11 items-center justify-center rounded-full text-xl text-white transition hover:bg-white/10";
@@ -136,12 +137,13 @@ function BottomNav() {
     { href: "/", icon: "🏠", label: t("home") },
     { href: "/shop", icon: "🛍️", label: t("shop") },
     { href: "/cart", icon: "🛒", label: t("cart"), badge: cartCount },
+    { href: "/messages", icon: "💬", label: "پیام‌ها" },
     { href: "/wishlist", icon: "❤️", label: t("wishlist") },
     { href: "/account", icon: "👤", label: t("account") },
   ];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gold-400/40 bg-navy-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
-      <div className="grid grid-cols-5">
+      <div className="grid grid-cols-6">
         {items.map((i) => {
           const active = i.href === "/" ? path === "/" : path.startsWith(i.href);
           return (
