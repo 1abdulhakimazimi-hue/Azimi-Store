@@ -7,6 +7,7 @@ import {
   customers,
   customerSessions,
   customerMessages,
+  chatMessages,
   images,
   manualSales,
   notifications,
@@ -372,6 +373,39 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       if (m === "DELETE" && b) {
         await db.delete(coupons).where(eq(coupons.id, Number(b)));
         return json({ ok: true });
+      }
+    }
+
+    /* ---------- گفتگوی مشتریان ---------- */
+    if (a === "chat") {
+      if (m === "GET" && !b) {
+        const rows = await db.select({
+          id: chatMessages.id, customerId: chatMessages.customerId, senderRole: chatMessages.senderRole,
+          message: chatMessages.message, mediaType: chatMessages.mediaType, status: chatMessages.status,
+          createdAt: chatMessages.createdAt, customerName: customers.name, phone: customers.phone,
+        }).from(chatMessages).innerJoin(customers, eq(customers.id, chatMessages.customerId))
+          .orderBy(desc(chatMessages.createdAt)).limit(500);
+        return json(rows);
+      }
+      if (b && m === "GET") {
+        const customerId = Number(b);
+        if (!Number.isInteger(customerId) || customerId < 1) return fail("NOT_FOUND", 404);
+        await db.update(chatMessages).set({ status: "read" }).where(and(eq(chatMessages.customerId, customerId), eq(chatMessages.senderRole, "customer")));
+        return json(await db.select().from(chatMessages).where(eq(chatMessages.customerId, customerId)).orderBy(asc(chatMessages.createdAt)).limit(200));
+      }
+      if (b && m === "POST") {
+        const customerId = Number(b);
+        if (!Number.isInteger(customerId) || customerId < 1) return fail("NOT_FOUND", 404);
+        const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
+        if (!customer) return fail("NOT_FOUND", 404);
+        const d = await body(req);
+        const message = str(d.message, 2000);
+        const mediaDataUrl = typeof d.mediaDataUrl === "string" ? d.mediaDataUrl : null;
+        const mediaType = d.mediaType === "image" || d.mediaType === "audio" ? d.mediaType : null;
+        if (!message && !mediaDataUrl) return fail("MESSAGE_FIELDS_REQUIRED");
+        if (mediaDataUrl && (mediaDataUrl.length > 2_500_000 || !/^data:(image\\/(jpeg|png|webp)|audio\\/(webm|ogg|mp4|mpeg|wav));base64,/.test(mediaDataUrl))) return fail("INVALID_ATTACHMENT", 413);
+        const [row] = await db.insert(chatMessages).values({ customerId, senderRole: "admin", message, mediaDataUrl, mediaType }).returning();
+        return json(row);
       }
     }
 
