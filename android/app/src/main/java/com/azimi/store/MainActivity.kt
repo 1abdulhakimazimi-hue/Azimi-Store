@@ -105,10 +105,10 @@ class MainActivity : Activity() {
 
     private fun showStartupAnnouncement() {
         val poster = ImageView(this).apply {
-            setImageResource(R.drawable.azimi_banner)
+            setImageResource(R.drawable.azimi_store_splash)
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.rgb(130, 12, 75))
-            contentDescription = "اعلان فروشگاه عظیمی"
+            contentDescription = "پوستر آغازین فروشگاه عظیمی"
         }
         val splash = android.widget.FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(130, 12, 75))
