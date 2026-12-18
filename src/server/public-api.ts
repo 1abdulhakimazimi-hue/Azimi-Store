@@ -89,7 +89,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         .map(Number)
         .filter((n) => Number.isInteger(n) && n > 0)
         .slice(0, 100);
-      const conds = [eq(products.active, true)];
+      const conds = [eq(products.active, true), sql.raw("(seller_customer_id is null OR EXISTS (SELECT 1 FROM customers c WHERE c.id = seller_customer_id AND c.business_status = 'active' AND c.business_expires_at > now()))")];
       if (q) {
         const like = `%${q.replace(/[%_]/g, "")}%`;
         conds.push(
@@ -126,7 +126,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
 
     if (a === "products" && b && !c && m === "GET") {
       const id = Number(b);
-      const [p] = await db.select().from(products).where(and(eq(products.id, id), eq(products.active, true))).limit(1);
+      const [p] = await db.select().from(products).where(and(eq(products.id, id), eq(products.active, true), sql.raw("(seller_customer_id is null OR EXISTS (SELECT 1 FROM customers c WHERE c.id = seller_customer_id AND c.business_status = 'active' AND c.business_expires_at > now()))"))).limit(1);
       if (!p) return fail("NOT_FOUND", 404);
       const [full] = await withRatings([p]);
       const list = await db
@@ -386,6 +386,35 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         .orderBy(desc(sql.raw("coalesce(sum(case when orders.status <> 'cancelled' then orders.total else 0 end),0)")), desc(customers.points))
         .limit(500);
       return json(rows.map((r, i) => ({ ...r, rank: i + 1, points: Math.max(r.points, Number(r.totalSpent)) })));
+    }
+
+    /* ---------- حساب تجاری مشتری ---------- */
+    if (a === "business" && b === "me") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      if (m === "GET") {
+        const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt, businessRequestedAt: customers.businessRequestedAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+        const ownProducts = await db.select({ id: products.id, name: products.name, price: products.price, active: products.active, createdAt: products.createdAt }).from(products).where(eq(products.sellerCustomerId, cu.id)).orderBy(desc(products.createdAt)).limit(100);
+        const active = account?.businessStatus === "active" && !!account.businessExpiresAt && account.businessExpiresAt > new Date();
+        return json({ ...account, active, products: ownProducts });
+      }
+      if (m === "POST") {
+        await db.update(customers).set({ businessStatus: "pending", businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
+        return json({ ok: true, status: "pending" });
+      }
+    }
+
+    if (a === "business" && b === "products" && m === "POST") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+      if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+      const d = await body(req); const name = str(d.name, 200); const price = num(d.price);
+      if (name.length < 2 || price <= 0) return fail("INVALID");
+      const imgs = Array.isArray(d.images) ? d.images.filter((x): x is string => typeof x === "string").slice(0, 8) : [];
+      const [p] = await db.insert(products).values({ name, description: str(d.description, 3000), price, salePrice: d.salePrice ? num(d.salePrice) : null, stock: Math.max(0, num(d.stock, 1)), images: imgs, categoryId: d.categoryId ? num(d.categoryId) : null, active: true, featured: false, purchaseCost: 0, sellerCustomerId: cu.id }).returning({ id: products.id, name: products.name });
+      await db.insert(notifications).values({ type: "product", title: "محصول تجاری تازه: " + p.name, body: "محصول تازه از حساب تجاری مشتری", link: "/product/" + p.id });
+      return json({ ok: true, product: p });
     }
 
     if (a === "account" && b === "orders" && m === "GET") {
