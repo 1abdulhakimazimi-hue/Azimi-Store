@@ -206,7 +206,7 @@ export function ReviewsAdmin({ notify }: { notify: (m: string) => void }) {
   );
 }
 
-type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number; totalSpent: number; active: boolean; businessStatus: string; businessExpiresAt: string | null; businessRequestedAt: string | null };
+type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number; totalSpent: number; active: boolean; businessStatus: string; businessExpiresAt: string | null; businessRequestedAt: string | null; businessTrialUsed?: boolean };
 
 export function CustomersAdmin() {
   const [list, setList] = useState<Cust[]>([]);
@@ -233,6 +233,7 @@ export function CustomersAdmin() {
               <td className="p-3 min-w-56">
                 <div className="mb-2 text-xs font-bold">{c.businessStatus === "active" ? (c.businessExpiresAt ? "فعال تا " + faDate(c.businessExpiresAt) : "فعال") : c.businessStatus === "pending" ? "درخواست در انتظار تأیید" : c.businessStatus === "rejected" ? "رد شده" : "ندارد"}</div>
                 <div className="flex flex-wrap gap-1">
+                  {!c.businessTrialUsed && <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessPlan: "trial" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-sky-100 px-2 py-1 text-xs font-bold text-sky-800">فعال‌سازی ۷ روز رایگان</button>}
                   <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessPlan: "week" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">فعال‌سازی ۷ روز · ۱۵۰؋</button>
                   <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessPlan: "month" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">فعال‌سازی ۳۰ روز · ۵۰۰؋</button>
                   {c.businessStatus === "pending" && <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessAction: "reject" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-red-100 px-2 py-1 text-xs font-bold text-red-700">رد درخواست</button>}
