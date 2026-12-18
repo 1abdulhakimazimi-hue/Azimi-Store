@@ -15,13 +15,13 @@ import android.widget.TextView
 class SplashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(130, 12, 75)
+        window.statusBarColor = Color.rgb(230, 91, 0)
         window.navigationBarColor = Color.rgb(130, 12, 75)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(24, 28, 24, 28)
-            setBackgroundColor(Color.rgb(255, 246, 251))
+            setBackgroundColor(Color.rgb(255, 255, 255))
         }
         val banner = ImageView(this).apply {
             setImageResource(R.drawable.azimi_banner)
