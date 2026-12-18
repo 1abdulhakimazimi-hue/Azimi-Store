@@ -348,7 +348,13 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         if (!cu) return fail("LOGIN_REQUIRED", 401);
         const d = await body(req);
         const name = str(d.name, 100) || cu.name;
-        await db.update(customers).set({ name, email: str(d.email, 120) || null }).where(eq(customers.id, cu.id));
+        const email = str(d.email, 120).trim().toLowerCase();
+        if (email) {
+          const [emailExists] = await db.select({ id: customers.id }).from(customers)
+            .where(sql`lower(${customers.email}) = ${email} and ${customers.id} <> ${cu.id}`).limit(1);
+          if (emailExists) return fail("EMAIL_EXISTS", 409);
+        }
+        await db.update(customers).set({ name, email: email || null }).where(eq(customers.id, cu.id));
         return json({ ok: true });
       }
     }
