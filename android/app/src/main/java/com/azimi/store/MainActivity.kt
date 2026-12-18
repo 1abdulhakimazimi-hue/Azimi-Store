@@ -399,12 +399,14 @@ class MainActivity : Activity() {
             val finalPrice = if (sale > 0 && sale < price) sale else price
             val box = card()
             val photo = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = shape(Color.rgb(239, 235, 222), 14); clipToOutline = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                adjustViewBounds = true
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                background = shape(Color.WHITE, 14); clipToOutline = true
                 setImageResource(android.R.drawable.ic_menu_gallery)
                 contentDescription = "تصویر $name"
             }
-            box.addView(photo, LinearLayout.LayoutParams(-1, dp(180)))
+            box.addView(photo, LinearLayout.LayoutParams(-1, dp(235)))
             val imagePath = p.optJSONArray("images")?.optString(0)
             if (!imagePath.isNullOrBlank() && imagePath != "null") loadProductImage(imagePath, photo)
             addGap(box, 8)
@@ -1027,18 +1029,61 @@ class MainActivity : Activity() {
         worker.execute {
             try {
                 val data = JSONObject(api("business/me"))
+                val sellerOrders = JSONArray(api("business/orders"))
                 runOnUiThread {
                     val active = data.optBoolean("active")
-                    val statusText = if (active) "حساب تجاری فعال است تا: ${data.optString("businessExpiresAt").take(10)}" else when (data.optString("businessStatus")) { "pending" -> "درخواست شما در انتظار تأیید مدیر است."; "rejected" -> "درخواست حساب تجاری تأیید نشد."; else -> "حساب تجاری فعال نیست یا مدت آن پایان یافته است." }
+                    val statusText = if (active) "حساب تجاری فعال است تا: ${data.optString("businessExpiresAt").take(10)}" else when (data.optString("businessStatus")) {
+                        "pending" -> "درخواست شما در انتظار تأیید مدیر است."
+                        "rejected" -> "درخواست حساب تجاری تأیید نشد."
+                        else -> "حساب تجاری فعال نیست یا مدت آن پایان یافته است."
+                    }
                     val list = data.optJSONArray("products") ?: JSONArray()
                     val names = (0 until list.length()).mapNotNull { list.optJSONObject(it)?.optString("name") }.joinToString("\n")
-                    val message = statusText + if (names.isBlank()) "\n\nهنوز محصولی ثبت نکرده‌اید." else "\n\nمحصولات شما:\n" + names
-                    val dialog = android.app.AlertDialog.Builder(this).setTitle("حساب تجاری من").setMessage(message).setNegativeButton("بستن", null)
-                    if (active) dialog.setPositiveButton("افزودن محصول") { _, _ -> openBusinessProductForm() }
+                    val message = statusText + "\n\nتعداد محصولات: " + list.length() + "\nتعداد سفارش‌ها: " + sellerOrders.length() +
+                        if (names.isBlank()) "\n\nهنوز محصولی ثبت نکرده‌اید." else "\n\nمحصولات شما:\n" + names
+                    val dialog = android.app.AlertDialog.Builder(this).setTitle("پنل مدیریت فروشنده").setMessage(message).setNegativeButton("بستن", null)
+                    if (active) {
+                        dialog.setNeutralButton("مدیریت سفارش‌ها") { _, _ -> showSellerOrders(sellerOrders) }
+                        dialog.setPositiveButton("افزودن محصول") { _, _ -> openBusinessProductForm() }
+                    }
                     dialog.show()
                 }
-            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "دریافت حساب ناموفق بود", Toast.LENGTH_LONG).show() } }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, e.message ?: "دریافت پنل فروشنده ناموفق بود", Toast.LENGTH_LONG).show() }
+            }
         }
+    }
+
+    private fun showSellerOrders(rows: JSONArray) {
+        if (rows.length() == 0) {
+            android.app.AlertDialog.Builder(this).setTitle("سفارش‌های شما").setMessage("هنوز سفارشی ثبت نشده است.")
+                .setPositiveButton("باشه", null).show()
+            return
+        }
+        val labels = (0 until rows.length()).map { i ->
+            val o = rows.optJSONObject(i) ?: JSONObject()
+            val items = o.optJSONArray("items") ?: JSONArray()
+            val names = (0 until items.length()).mapNotNull { j ->
+                items.optJSONObject(j)?.let { it.optString("name") + " × " + it.optInt("qty") }
+            }.joinToString("، ")
+            "${o.optString("code")} · ${statusFa(o.optString("status"))}\n${o.optString("name")} · ${o.optString("phone")}\n$names\nمبلغ: ${o.optInt("total")} افغانی"
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this).setTitle("سفارش‌های فروشگاه شما").setItems(labels) { _, index ->
+            val order = rows.optJSONObject(index) ?: return@setItems
+            val statusLabels = arrayOf("تأیید و آماده‌سازی", "ارسال شد", "تحویل داده شد", "لغو سفارش")
+            val statusValues = arrayOf("preparing", "shipped", "delivered", "cancelled")
+            android.app.AlertDialog.Builder(this).setTitle("سفارش ${order.optString("code")}")
+                .setItems(statusLabels) { _, selected ->
+                    worker.execute {
+                        try {
+                            api("business/orders/${order.optInt("id")}", "PATCH", JSONObject().put("status", statusValues[selected]))
+                            runOnUiThread { Toast.makeText(this, "وضعیت سفارش تغییر کرد.", Toast.LENGTH_SHORT).show(); loadBusinessAccount() }
+                        } catch (e: Exception) {
+                            runOnUiThread { Toast.makeText(this, e.message ?: "تغییر وضعیت ناموفق بود", Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                }.setNegativeButton("بازگشت", null).show()
+        }.setNegativeButton("بستن", null).show()
     }
 
     private fun openBusinessProductForm() {
@@ -1063,7 +1108,8 @@ class MainActivity : Activity() {
         panel.addView(actionButton("🎁 شروع رایگان · ۷ روز") { requestBusiness("trial") })
         panel.addView(actionButton("یک هفته · ۱۵۰ افغانی") { requestBusiness("week") })
         panel.addView(actionButton("یک ماه · ۵۰۰ افغانی") { requestBusiness("month") })
-        panel.addView(actionButton("مشاهده وضعیت و محصولات من") { loadBusinessAccount() })
+        panel.addView(actionButton("🏪 پنل مدیریت فروشنده و سفارش‌ها") { loadBusinessAccount() })
+        panel.addView(label("سفارش‌های محصولات شما مستقیم در پنل خودتان می‌آید.", 11f, Color.GRAY))
         android.app.AlertDialog.Builder(this).setTitle("🏪 حساب تجاری").setView(panel).setNegativeButton("بستن", null).show()
     }
 
