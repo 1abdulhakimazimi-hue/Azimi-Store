@@ -308,7 +308,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
     if (a === "customers" && b && m === "PATCH") {
       const d = await body(req);
       if (typeof d.newPassword === "string") {
-        if (!/^\\d{8}$/.test(d.newPassword)) return fail("PASSWORD_MUST_BE_8_DIGITS");
+        if (!/^\d{8}$/.test(d.newPassword)) return fail("PASSWORD_MUST_BE_8_DIGITS");
         const customerId = Number(b);
         const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
         if (!customer) return fail("NOT_FOUND", 404);
