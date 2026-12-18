@@ -10,6 +10,8 @@ import { fmtDate } from "@/lib/i18n";
 
 function AuthForm() {
   const { t, err, toast, refreshCustomer } = useStore();
+  const router = useRouter();
+  const [formError, setFormError] = useState("");
   const [mode, setMode] = useState<"login" | "register">("login");
   const [f, setF] = useState({ name: "", phone: "", password: "", email: "" });
   const [busy, setBusy] = useState(false);
@@ -17,11 +19,21 @@ function AuthForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const r = await api(`/auth/${mode}`, { body: f });
-    setBusy(false);
-    if (!r.ok) return toast(err(r.error));
-    await refreshCustomer();
-    toast(t("welcome") + " 👋");
+    setFormError("");
+    try {
+      const r = await api(`/auth/${mode}`, { body: f });
+      if (!r.ok) {
+        setFormError(err(r.error));
+        return;
+      }
+      await refreshCustomer();
+      toast(t("welcome") + " 👋");
+      router.replace("/shop");
+    } catch {
+      setFormError(err("SERVER_ERROR"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -33,11 +45,17 @@ function AuthForm() {
           <p className="mt-1 text-sm text-white/70">{t("brand")}</p>
         </div>
         <form onSubmit={submit} className="space-y-3 p-6">
+          <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-center text-xs font-semibold leading-6 text-emerald-800">
+            ورود امن به حساب مشتریان؛ پس از ورود مستقیم به فروشگاه و همه محصولات فعال هدایت می‌شوید.
+          </div>
           {mode === "register" && <input required className="field" placeholder={t("full_name")} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}
           <input required className="field" dir="ltr" inputMode="tel" placeholder={t("phone")} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
           {mode === "register" && <input className="field" dir="ltr" type="email" placeholder={t("email")} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />}
           <input required className="field" dir="ltr" type="password" minLength={6} placeholder={t("password")} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-          <button disabled={busy} className="btn-gold w-full rounded-xl py-3 text-lg">{mode === "login" ? t("login") : t("register")}</button>
+          {formError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold leading-6 text-red-700">{formError}</div>}
+          <button disabled={busy} className="btn-gold w-full rounded-xl py-3 text-lg disabled:cursor-wait disabled:opacity-60">
+            {busy ? "لطفاً صبر کنید..." : mode === "login" ? t("login") : t("register")}
+          </button>
           {mode === "register" && <p className="text-center text-xs text-emerald-600">🎁 +۲۰ {t("points")}</p>}
           <p className="text-center text-sm text-navy-500">
             {mode === "login" ? t("no_account") : t("have_account")}{" "}
