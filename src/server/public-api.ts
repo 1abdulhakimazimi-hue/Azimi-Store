@@ -287,7 +287,9 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const phone = normPhone(d.phone);
       const password = typeof d.password === "string" ? d.password : "";
       if (name.length < 2) return fail("NAME_REQUIRED");
-      if (phone.length < 9 || phone.length > 16) return fail("PHONE_INVALID");
+      if (!/^\\+937\\d{8}$/.test(phone)) return fail("PHONE_INVALID");
+      const birthDate = str(d.birthDate, 10);
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthDate) || Number.isNaN(Date.parse(`${birthDate}T00:00:00Z`)) || new Date(`${birthDate}T00:00:00Z`) >= new Date() || new Date().getUTCFullYear() - new Date(`${birthDate}T00:00:00Z`).getUTCFullYear() > 120) return fail("BIRTH_DATE_INVALID");
       if (password.length < 6 || password.length > 100) return fail("PASSWORD_SHORT");
       if (!rateLimit(`reg:${clientIp(req)}`, 10, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
       const email = str(d.email, 120).trim().toLowerCase();
@@ -300,7 +302,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       }
       const [cu] = await db
         .insert(customers)
-        .values({ name, phone, email: email || null, passwordHash: hashPassword(password), points: 20 })
+        .values({ name, phone, birthDate, email: null, passwordHash: hashPassword(password), points: 20 })
         .returning({ id: customers.id });
       const token = await createCustomerSession(cu.id);
       const res = json({ ok: true });
@@ -315,7 +317,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (!rateLimit(key)) return fail("TOO_MANY", 429);
       const [cu] = await db.select().from(customers).where(eq(customers.phone, phone)).limit(1);
       const pass = typeof d.password === "string" ? d.password : "";
-      if (!cu || !cu.active || !verifyPassword(pass, cu.passwordHash)) return fail("LOGIN_INVALID", 401);
+      if (!cu) return fail("REGISTER_REQUIRED", 404);
+      if (!cu.active || !verifyPassword(pass, cu.passwordHash)) return fail("LOGIN_INVALID", 401);
       clearRate(key);
       const token = await createCustomerSession(cu.id);
       const res = json({ ok: true });
