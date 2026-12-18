@@ -396,9 +396,10 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (!cu) return fail("LOGIN_REQUIRED", 401);
       if (m === "GET") {
         const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt, businessRequestedAt: customers.businessRequestedAt, businessTrialUsed: customers.businessTrialUsed }).from(customers).where(eq(customers.id, cu.id)).limit(1);
-        const ownProducts = await db.select({ id: products.id, name: products.name, price: products.price, active: products.active, createdAt: products.createdAt }).from(products).where(eq(products.sellerCustomerId, cu.id)).orderBy(desc(products.createdAt)).limit(100);
         const active = account?.businessStatus === "active" && !!account.businessExpiresAt && account.businessExpiresAt > new Date();
-        return json({ ...account, active, products: ownProducts });
+        const ownProducts = await db.select({ id: products.id, name: products.name, price: products.price, active: products.active, createdAt: products.createdAt }).from(products).where(eq(products.sellerCustomerId, cu.id)).orderBy(desc(products.createdAt)).limit(100);
+        // After expiry, expose only the aggregate count; never send product details to the seller dashboard.
+        return json({ ...account, active, productCount: ownProducts.length, products: active ? ownProducts : [] });
       }
       if (m === "POST") {
         const d = await body(req);
@@ -427,9 +428,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
     if (a === "business" && b === "orders") {
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
-      const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt })
-        .from(customers).where(eq(customers.id, cu.id)).limit(1);
-      if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+      // Keep the seller dashboard and order history available after subscription expiry.
+      // Product creation remains separately protected by the subscription check above.
       if (m === "GET") return json(await db.select().from(orders).where(eq(orders.sellerCustomerId, cu.id)).orderBy(desc(orders.createdAt)).limit(200));
       if (m === "PATCH" && c) {
         const d = await body(req), id = Number(c), status = str(d.status, 30);
