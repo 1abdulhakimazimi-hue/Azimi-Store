@@ -325,7 +325,7 @@ export function SalesAdmin({ notify }: { notify: (m: string) => void }) {
   </div>;
 }
 
-type CustomerMessage = { id: number; customerName: string; phone: string; message: string; reply: string; status: string; createdAt: string };
+type CustomerMessage = { id: number; customerName: string; phone: string; message: string; reply: string; mediaDataUrl?: string | null; mediaType?: string | null; status: string; createdAt: string };
 export function MessagesAdmin({ notify }: { notify: (m: string) => void }) {
   const [rows, setRows] = useState<CustomerMessage[]>([]);
   const [answers, setAnswers] = useState<Record<number, string>>({});
@@ -344,6 +344,8 @@ export function MessagesAdmin({ notify }: { notify: (m: string) => void }) {
     {rows.map(m => <div key={m.id} className="card space-y-3 p-4">
       <div className="flex flex-wrap justify-between gap-2"><b>{m.customerName}</b><a href={waLink(m.phone)} target="_blank" rel="noreferrer" className="text-sm font-bold text-emerald-700">واتساپ {m.phone}</a></div>
       <p className="whitespace-pre-wrap text-sm leading-7">{m.message}</p>
+      {m.mediaDataUrl && m.mediaType === "image" && <img src={m.mediaDataUrl} alt="پیوست مشتری" className="max-h-72 max-w-full rounded-xl object-contain" />}
+      {m.mediaDataUrl && m.mediaType === "audio" && <audio controls preload="none" src={m.mediaDataUrl} className="w-full" />}
       <div className="text-xs text-navy-400">{faDate(m.createdAt)} · {m.status === "answered" ? "پاسخ داده شده" : "جدید"}</div>
       {m.reply && <div className="rounded-xl bg-emerald-50 p-3 text-sm">پاسخ قبلی: {m.reply}</div>}
       <textarea className="field min-h-20" placeholder="پاسخ فروشگاه را بنویس..." value={answers[m.id] ?? ""} onChange={e => setAnswers(x => ({ ...x, [m.id]: e.target.value }))}/>
