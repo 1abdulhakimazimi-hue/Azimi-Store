@@ -1159,7 +1159,7 @@ class MainActivity : Activity() {
         worker.execute {
             try { api("auth/logout", "POST", JSONObject()) } catch (_: Exception) {}
             prefs.edit().remove("cookie").apply()
-            runOnUiThread { customer = null; accountOrders = JSONArray(); render() }
+            runOnUiThread { customer = null; accountOrders = JSONArray(); chatMetaLoaded = false; chatBusinessAvailable = false; chatRows = JSONArray(); chatSellers = JSONArray(); chatInbox = JSONArray(); chatThreadOpen = false; chatMode = "customer"; businessInfo = null; businessOrders = JSONArray(); render() }
         }
     }
 
@@ -1168,8 +1168,8 @@ class MainActivity : Activity() {
             try {
                 api("business/me", "POST", JSONObject().put("plan", plan))
                 runOnUiThread {
-                    Toast.makeText(this, "درخواست حساب تجاری در پنل مدیریت ثبت شد. پس از بررسی مدیر، وضعیت حساب شما به‌روز می‌شود.", Toast.LENGTH_LONG).show()
-                    showBusinessSettings()
+                    Toast.makeText(this, "درخواست حساب تجاری ثبت شد؛ وضعیت آن در داشبورد نمایش داده می‌شود.", Toast.LENGTH_LONG).show()
+                    loadBusinessAccount()
                 }
             } catch (e: Exception) {
                 val raw = e.message ?: ""
