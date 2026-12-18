@@ -364,7 +364,10 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
 
     /* ---------- پیام‌های مشتریان ---------- */
     if (a === "messages") {
-      if (m === "GET") return json(await db.select().from(customerMessages).orderBy(desc(customerMessages.createdAt)).limit(500));
+      if (m === "GET") {
+        await db.update(customerMessages).set({ status: "read" }).where(eq(customerMessages.status, "new"));
+        return json(await db.select().from(customerMessages).orderBy(desc(customerMessages.createdAt)).limit(500));
+      }
       if (m === "PATCH" && b) {
         const d = await body(req);
         await db.update(customerMessages).set({ reply: str(d.reply, 2000), status: "answered" }).where(eq(customerMessages.id, Number(b)));
