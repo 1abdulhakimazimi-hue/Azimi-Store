@@ -40,6 +40,8 @@ class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("azimi_store", MODE_PRIVATE) }
     private val cart = linkedMapOf<Int, CartLine>()
+    private var couponCode = ""
+    private var usePoints = false
     private var products = JSONArray()
     private var categories = JSONArray()
     private var screen = "shop"
@@ -474,8 +476,12 @@ class MainActivity : Activity() {
             val imagePath = p.optJSONArray("images")?.optString(0)
             if (!imagePath.isNullOrBlank() && imagePath != "null") loadProductImage(imagePath, photo)
             addGap(box, 8)
-            val titleView = label(name, 14f, navy, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; minHeight = dp(38) }
+            val titleView = label(name, 14f, navy, true).apply {
+                maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; minHeight = dp(38)
+                setOnClickListener { showProductDetails(p) }
+            }
             box.addView(titleView)
+            box.addView(label("⭐ ${"%.1f".format(p.optDouble("ratingAvg", 0.0))}  ·  ${p.optInt("ratingCount")} دیدگاه", 11f, Color.rgb(190, 110, 0)))
             val fav = TextView(this).apply {
                 text = if (favoriteIds().contains(p.optInt("id").toString())) "❤️ حذف از علاقه‌مندی‌ها" else "♡ افزودن به علاقه‌مندی‌ها"
                 textSize = 11f; setTextColor(Color.rgb(230, 91, 0)); gravity = Gravity.CENTER
@@ -521,6 +527,28 @@ class MainActivity : Activity() {
         }
         if (shown == 0) content.addView(label(if (screen == "favorites") "هنوز محصولی را قلب نکرده‌ای." else if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
 
+    }
+
+    private fun showProductDetails(product: JSONObject) {
+        val name = product.optString("name")
+        val original = product.optInt("price")
+        val sale = product.optInt("salePrice")
+        val price = if (sale > 0 && sale < original) sale else original
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        details.addView(label(product.optString("description", "توضیحی برای این محصول ثبت نشده است."), 14f, ink))
+        details.addView(label("قیمت: $price افغانی", 18f, Color.rgb(25,112,70), true))
+        if (price < original) details.addView(label("قیمت قبلی: $original افغانی", 12f, Color.GRAY))
+        details.addView(label("موجودی: ${product.optInt("stock")}", 13f, Color.GRAY))
+        details.addView(label("امتیاز: ${"%.1f".format(product.optDouble("ratingAvg", 0.0))} از ۵ · ${product.optInt("ratingCount")} دیدگاه", 12f, Color.rgb(190,110,0)))
+        val builder = android.app.AlertDialog.Builder(this).setTitle(name).setView(details).setNegativeButton("بستن", null)
+        if (product.optInt("stock") > 0) builder.setPositiveButton("افزودن به سبد خرید") { _, _ ->
+            val id = product.optInt("id")
+            val line = cart[id]
+            if (line == null) cart[id] = CartLine(id, name, price, 1, product.optJSONArray("images")?.optString(0))
+            else line.qty++
+            Toast.makeText(this, "به سبد خرید اضافه شد", Toast.LENGTH_SHORT).show()
+        }
+        builder.show()
     }
 
     private fun loadProductImage(path: String, target: ImageView) {
@@ -576,8 +604,22 @@ class MainActivity : Activity() {
             box.addView(row); content.addView(box); addGap(content, 8)
         }
         val total = cart.values.sumOf { it.price * it.qty }
-        sectionTitle("مجموع خرید: $total")
-        content.addView(actionButton("ثبت سفارش نهایی") { checkout() })
+        sectionTitle("مجموع خرید: $total افغانی")
+        val couponField = field("کد تخفیف (اختیاری)")
+        couponField.setText(couponCode)
+        content.addView(couponField)
+        content.addView(actionButton("اعمال کد تخفیف") {
+            couponCode = couponField.text.toString().trim().uppercase()
+            Toast.makeText(this, if (couponCode.isBlank()) "کد تخفیف پاک شد." else "کد تخفیف هنگام ثبت سفارش بررسی می‌شود.", Toast.LENGTH_SHORT).show()
+        })
+        val pointsToggle = CheckBox(this).apply {
+            text = "استفاده از امتیازهای خرید"
+            isChecked = usePoints
+            setTextColor(ink)
+            setOnCheckedChangeListener { _, checked -> usePoints = checked }
+        }
+        content.addView(pointsToggle)
+        content.addView(actionButton("ثبت سفارش نهایی") { couponCode = couponField.text.toString().trim().uppercase(); checkout() })
     }
 
     private fun checkout() {
@@ -597,6 +639,7 @@ class MainActivity : Activity() {
                 }
                 val data = JSONObject().put("name", name.text.toString()).put("phone", phone.text.toString())
                     .put("address", address.text.toString()).put("note", note.text.toString())
+                    .put("couponCode", couponCode).put("usePoints", usePoints)
                 val items = JSONArray()
                 cart.values.forEach { items.put(JSONObject().put("id", it.id).put("qty", it.qty)) }
                 data.put("items", items); dialog.dismiss()
@@ -604,7 +647,7 @@ class MainActivity : Activity() {
                     try {
                         val result = JSONObject(api("orders", "POST", data))
                         runOnUiThread {
-                            cart.clear()
+                            cart.clear(); couponCode = ""; usePoints = false
                             android.app.AlertDialog.Builder(this).setTitle("سفارش دریافت شد")
                                 .setMessage("سفارش شما در انتظار تأیید فروشگاه عظیمی است.\nکد پیگیری: ${result.optString("code")}\nمبلغ: ${result.optInt("total")} افغانی")
                                 .setPositiveButton("مشاهده حساب") { _, _ ->
