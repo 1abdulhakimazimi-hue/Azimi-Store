@@ -32,11 +32,11 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val base = "https://azimi-store-5mu8.vercel.app"
-    private val navy = Color.rgb(130, 12, 75)
-    private val navy2 = Color.rgb(231, 20, 125)
-    private val gold = Color.rgb(255, 213, 0)
-    private val pale = Color.rgb(255, 246, 251)
-    private val ink = Color.rgb(58, 25, 49)
+    private val navy = Color.rgb(34, 34, 34)
+    private val navy2 = Color.rgb(230, 91, 0)
+    private val gold = Color.rgb(255, 154, 69)
+    private val pale = Color.rgb(245, 245, 245)
+    private val ink = Color.rgb(45, 45, 45)
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("azimi_store", MODE_PRIVATE) }
     private val cart = linkedMapOf<Int, CartLine>()
@@ -141,7 +141,7 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             minHeight = dp(48)
             setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(244, 20, 139), Color.rgb(142, 20, 145))).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(230, 91, 0), Color.rgb(190, 65, 0))).apply {
                 cornerRadius = dp(16).toFloat()
                 setStroke(dp(2), gold)
             }
@@ -227,7 +227,7 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(137, 8, 77), Color.rgb(205, 10, 112)))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(34, 34, 34), Color.rgb(230, 91, 0)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
         listOf(Triple("💬","پیام","messages"), Triple("🏪","تجاری","business"), Triple("👤","حساب","account"), Triple("🛒","سبد","cart"), Triple("🛍","فروشگاه","shop"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
@@ -355,7 +355,7 @@ class MainActivity : Activity() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
         setPadding(dp(13), dp(12), dp(13), dp(12))
-        background = shape(Color.WHITE, 20, Color.rgb(255, 190, 222), 1)
+        background = shape(Color.WHITE, 20, Color.rgb(235, 220, 210), 1)
         elevation = dp(3).toFloat()
     }
     private fun renderError(message: String) {
@@ -388,7 +388,7 @@ class MainActivity : Activity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(18), dp(20), dp(18), dp(20))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(255, 91, 174), Color.rgb(191, 24, 132), Color.rgb(82, 20, 108))).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(255, 138, 40), Color.rgb(230, 91, 0), Color.rgb(169, 50, 0))).apply {
                 cornerRadius = dp(28).toFloat(); setStroke(dp(3), gold)
             }
         }
@@ -425,17 +425,19 @@ class MainActivity : Activity() {
         val catScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cats) }
         content.addView(catScroll)
         sectionTitle("محصولات فروشگاه")
-        var shown = 0
-        var gridRow: LinearLayout? = null
-        var gridColumn = 0
-        val filteredProducts = (0 until products.length()).mapNotNull { products.optJSONObject(it) }.filter { p ->
-            val productName = p.optString("name")
-            (screen != "favorites" || favoriteIds().contains(p.optInt("id").toString())) &&
-                (selectedCategory == 0 || p.optInt("categoryId") == selectedCategory) &&
-                (searchText.isBlank() || productName.contains(searchText, true))
-        }
-        shown = filteredProducts.size
+        val shown = filteredProducts.size
         val pageItems = filteredProducts.drop(productPage * 250).take(250)
+        val productRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.TOP
+        }
+        val productScroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(productRow)
+        }
+        content.addView(productScroller, LinearLayout.LayoutParams(-1, -2))
         for (p in pageItems) {
             val name = p.optString("name")
             val price = p.optInt("price")
@@ -459,7 +461,7 @@ class MainActivity : Activity() {
             box.addView(titleView)
             val fav = TextView(this).apply {
                 text = if (favoriteIds().contains(p.optInt("id").toString())) "❤️ حذف از علاقه‌مندی‌ها" else "♡ افزودن به علاقه‌مندی‌ها"
-                textSize = 11f; setTextColor(Color.rgb(210, 20, 100)); gravity = Gravity.CENTER
+                textSize = 11f; setTextColor(Color.rgb(230, 91, 0)); gravity = Gravity.CENTER
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(dp(4), dp(4), dp(4), dp(4))
                 setOnClickListener { val set = favoriteIds(); val key = p.optInt("id").toString(); if (!set.add(key)) set.remove(key); prefs.edit().putStringSet("favorites", set).apply(); render() }
@@ -481,7 +483,7 @@ class MainActivity : Activity() {
                 text = "افزودن به سبد خرید  🛒"; gravity = Gravity.CENTER
                 setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, Typeface.BOLD)
                 setPadding(dp(8), dp(8), dp(8), dp(8))
-                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(245, 20, 133), Color.rgb(166, 12, 115))).apply { cornerRadius = dp(14).toFloat(); setStroke(dp(2), gold) }
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(230, 91, 0), Color.rgb(190, 65, 0))).apply { cornerRadius = dp(14).toFloat(); setStroke(dp(2), gold) }
                 elevation = dp(3).toFloat()
                 setOnClickListener {
                     val id = p.optInt("id")
@@ -491,19 +493,12 @@ class MainActivity : Activity() {
                 }
             }
             box.addView(add)
-            if (gridRow == null) {
-                gridRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.TOP }
-                content.addView(gridRow)
-                gridColumn = 0
-            }
-            gridRow!!.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                if (gridColumn == 0) marginStart = dp(5) else marginEnd = dp(5)
+            productRow.addView(box, LinearLayout.LayoutParams(dp(164), -2).apply {
+                marginStart = dp(7)
+                marginEnd = dp(7)
                 bottomMargin = dp(12)
             })
-            gridColumn++
-            if (gridColumn == 2) gridRow = null
         }
-        if (gridColumn == 1) gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (shown == 0) content.addView(label(if (screen == "favorites") "هنوز محصولی را قلب نکرده‌ای." else if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
         if (shown > 250) {
             val pager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
