@@ -47,7 +47,7 @@ export type Category = {
   sortOrder: number;
 };
 
-export type Customer = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string };
+export type Customer = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; businessStatus: string; businessExpiresAt: string | null };
 
 export type OrderItem = { productId: number; name: string; price: number; qty: number; image: string | null };
 
