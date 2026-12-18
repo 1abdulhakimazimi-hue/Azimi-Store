@@ -2,6 +2,7 @@ package com.azimi.store
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
     private val fileRequestCode = 4102
     private val audioRequestCode = 4103
     private var pendingWebPermission: PermissionRequest? = null
+    private var offlineWarningShown = false
     private val homeUrl = "https://azimi-store-5mu8.vercel.app/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,11 +88,22 @@ class MainActivity : Activity() {
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                     super.onReceivedError(view, request, error)
-                    if (request.isForMainFrame) {
-                        view.loadDataWithBaseURL(null, "<html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='font-family:sans-serif;background:#fff;color:#333;text-align:center;padding:40px 20px;direction:rtl'><h2 style='color:#e65b00'>فروشگاه عظیمی</h2><p>اینترنت وصل نیست. اگر قبلاً فروشگاه را باز کرده باشید، محتوای ذخیره‌شده قابل نمایش است. برای دریافت اطلاعات تازه، اینترنت را روشن کنید.</p><button onclick='location.reload()' style='background:#e65b00;color:white;border:0;border-radius:12px;padding:12px 24px'>تلاش دوباره</button></body></html>", "text/html", "UTF-8", null)
+                    if (request.isForMainFrame && !offlineWarningShown) {
+                        offlineWarningShown = true
+                        runOnUiThread {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("اتصال اینترنت")
+                                .setMessage("برای باز شدن کامل فروشگاه عظیمی، لطفاً اینترنت را وصل کنید. برنامه باز می‌ماند و محتوای ذخیره‌شده در صورت موجود بودن نمایش داده می‌شود.")
+                                .setPositiveButton("تلاش دوباره") { _, _ ->
+                                    offlineWarningShown = false
+                                    view.reload()
+                                }
+                                .setNegativeButton("ادامه") { dialog, _ -> dialog.dismiss() }
+                                .setOnCancelListener { offlineWarningShown = false }
+                                .show()
+                        }
                     }
-                }
-            }
+                }            }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                     this@MainActivity.progress.progress = newProgress
