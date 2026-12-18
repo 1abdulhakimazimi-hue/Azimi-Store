@@ -100,10 +100,12 @@ function Header() {
               👤
               {customer && <span className="absolute bottom-1.5 end-1.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-navy-800" />}
             </Link>
-            <Link href="/cart" className={`${iconBtn} hidden sm:flex`} aria-label={t("cart")}>
+            <Link href="/cart" className={iconBtn} aria-label={t("cart")}>
               🛒
               <Badge n={cartCount} />
             </Link>
+            <a href={whatsappLink(settings.whatsapp || "09908561971", "سلام، از فروشگاه عظیمی سوال دارم")} target="_blank" rel="noreferrer" className={iconBtn} aria-label={t("whatsapp")}>💬</a>
+            <a href={telLink(settings.whatsapp || "09908561971")} className={iconBtn} aria-label={t("call")}>📞</a>
           </div>
         </div>
         <form onSubmit={submit} className="px-3 pb-2.5 md:hidden">
@@ -115,12 +117,12 @@ function Header() {
           </div>
         </form>
       </div>
-      <nav className="hidden bg-navy-700/95 backdrop-blur md:block">
-        <div className="mx-auto flex max-w-7xl gap-1 px-4">
+      <nav className="bg-navy-700/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 sm:px-4">
           {links.map((l) => {
             const active = l.href === "/" ? pathname === "/" : l.href === "/shop" ? pathname === "/shop" : l.href === "/track" ? pathname === "/track" : false;
             return (
-              <Link key={l.href} href={l.href} className={`px-4 py-2.5 text-sm font-medium text-white/90 transition hover:text-gold-300 ${active ? "text-gold-300" : ""}`}>
+              <Link key={l.href} href={l.href} className={`shrink-0 px-3 py-2.5 text-xs font-semibold text-white/90 transition hover:text-gold-300 sm:px-4 sm:text-sm ${active ? "text-gold-300" : ""}`}>
                 {l.label}
               </Link>
             );
@@ -131,71 +133,11 @@ function Header() {
   );
 }
 
-function BottomNav() {
-  const { t, cartCount, n } = useStore();
-  const path = usePathname();
-  const items = [
-    { href: "/", icon: "🏠", label: t("home") },
-    { href: "/shop", icon: "🛍️", label: t("shop") },
-    { href: "/cart", icon: "🛒", label: t("cart"), badge: cartCount },
-    { href: "/messages", icon: "💬", label: "پیام‌ها" },
-    { href: "/wishlist", icon: "❤️", label: t("wishlist") },
-    { href: "/account", icon: "👤", label: t("account") },
-  ];
-  return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gold-400/40 bg-navy-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
-      <div className="grid grid-cols-6">
-        {items.map((i) => {
-          const active = i.href === "/" ? path === "/" : path.startsWith(i.href);
-          return (
-            <Link key={i.href} href={i.href} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${active ? "text-gold-300" : "text-white/70"}`}>
-              <span className="relative text-xl">
-                {i.icon}
-                {!!i.badge && (
-                  <span className="absolute -top-1 -end-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{n(i.badge)}</span>
-                )}
-              </span>
-              {i.label}
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
-  );
-}
-
-function Floating() {
-  const { settings, t } = useStore();
-  const phone = settings.whatsapp || "09908561971";
-  return (
-    <div className="fixed bottom-20 end-3 z-30 flex flex-col gap-2.5 sm:bottom-6 sm:end-5">
-      <a
-        href={whatsappLink(phone, "سلام، از فروشگاه عظیمی سوال دارم")}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={t("whatsapp")}
-        className="flex h-13 w-13 items-center justify-center rounded-full bg-[#25D366] text-2xl text-white shadow-xl ring-4 ring-white/70 transition hover:scale-110"
-        style={{ width: 52, height: 52 }}
-      >
-        💬
-      </a>
-      <a
-        href={telLink(phone)}
-        aria-label={t("call")}
-        className="btn-gold flex items-center justify-center rounded-full text-2xl shadow-xl ring-4 ring-white/70 transition hover:scale-110"
-        style={{ width: 52, height: 52 }}
-      >
-        📞
-      </a>
-    </div>
-  );
-}
-
 function Footer() {
   const { t, settings } = useStore();
   const phone = settings.whatsapp || "09908561971";
   return (
-    <footer className="mt-16 bg-navy-950 pb-20 text-white sm:pb-0">
+    <footer className="mt-16 bg-navy-950 text-white">
       <div className="h-1 bg-gradient-to-r from-gold-600 via-gold-200 to-gold-600" />
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-3">
         <div>
@@ -242,8 +184,7 @@ export default function StoreShell({ children }: { children: ReactNode }) {
       <Header />
       <main>{children}</main>
       <Footer />
-      <Floating />
-      <BottomNav />
+
     </div>
   );
 }
