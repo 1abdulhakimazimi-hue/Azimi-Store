@@ -181,13 +181,14 @@ export const customerMessages = pgTable("customer_messages", {
 export const chatMessages = pgTable("chat_messages", {
   id: serial("id").primaryKey(),
   customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  sellerCustomerId: integer("seller_customer_id").references(() => customers.id, { onDelete: "cascade" }),
   senderRole: text("sender_role").notNull(),
   message: text("message").default("").notNull(),
   mediaDataUrl: text("media_data_url"),
   mediaType: text("media_type"),
   status: text("status").default("sent").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (t) => [index("chat_messages_customer_created_idx").on(t.customerId, t.createdAt)]);
+}, (t) => [index("chat_messages_customer_created_idx").on(t.customerId, t.createdAt), index("chat_messages_seller_customer_created_idx").on(t.sellerCustomerId, t.customerId, t.createdAt)]);
 
 export const notifications = pgTable("notifications", {
   id: serial("id").primaryKey(),
