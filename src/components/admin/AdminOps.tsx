@@ -375,68 +375,38 @@ export function SalesAdmin({ notify }: { notify: (m: string) => void }) {
   </div>;
 }
 
-type AdminChatRow = { id: number; customerId: number; customerName: string; phone: string; senderRole: "customer" | "admin"; message: string; mediaDataUrl: string | null; mediaType: string | null; status: string; createdAt: string };
-export function MessagesAdmin({ notify }: { notify: (m: string) => void }) {
-  const [rows, setRows] = useState<AdminChatRow[]>([]);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [thread, setThread] = useState<AdminChatRow[]>([]);
-  const [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    const r = await adm<AdminChatRow[]>("/chat");
-    if (Array.isArray(r.data)) setRows(r.data);
-  }, []);
-  const loadThread = useCallback(async (id: number) => {
-    const r = await adm<AdminChatRow[]>(`/chat/${id}`);
-    if (Array.isArray(r.data)) setThread(r.data);
-  }, []);
-  useEffect(() => { load(); const timer = setInterval(load, 10000); return () => clearInterval(timer); }, [load]);
-  useEffect(() => {
-    if (!selected) return;
-    loadThread(selected);
-    const timer = setInterval(() => loadThread(selected), 5000);
-    return () => clearInterval(timer);
-  }, [selected, loadThread]);
-  const conversations = Array.from(new Map(rows.map(row => [row.customerId, row])).values());
-  const send = async () => {
-    if (!selected || !answer.trim() || busy) return;
-    setBusy(true);
-    const r = await adm(`/chat/${selected}`, { method: "POST", body: { message: answer.trim() } });
-    setBusy(false);
-    if (!r.ok) { notify("ارسال پاسخ ناموفق بود"); return; }
-    setAnswer("");
-    await loadThread(selected);
-    await load();
-  };
-  return <div className="grid gap-4 md:grid-cols-[280px_1fr]">
-    <div className="card space-y-2 p-3">
-      <div className="flex items-center justify-between"><b>💬 گفتگوها</b><button onClick={load} className="text-sm">↻</button></div>
-      {conversations.map(c => <button key={c.customerId} onClick={() => setSelected(c.customerId)} className={`w-full rounded-xl p-3 text-start ${selected === c.customerId ? "bg-navy-900 text-white" : "bg-slate-50"}`}>
-        <div className="flex items-center justify-between gap-2"><b>{c.customerName}</b><span className="text-[10px] opacity-70">{faDate(c.createdAt)}</span></div>
-        <div dir="ltr" className="mt-1 text-xs opacity-70">{c.phone}</div>
-        <div className="mt-1 truncate text-xs opacity-80">{c.senderRole === "admin" ? "فروشگاه: " : ""}{c.message || (c.mediaType === "image" ? "عکس" : "پیام صوتی")}</div>
-      </button>)}
-      {!conversations.length && <p className="py-8 text-center text-sm text-navy-400">هنوز گفتگویی ثبت نشده است.</p>}
-    </div>
-    <div className="card flex min-h-[65vh] flex-col p-3">
-      {!selected ? <div className="m-auto text-center text-navy-400">یک مشتری را برای دیدن گفتگو انتخاب کن.</div> : <>
-        <div className="border-b pb-3"><b>{conversations.find(x => x.customerId === selected)?.customerName ?? "گفتگو"}</b><div dir="ltr" className="text-xs text-navy-400">{conversations.find(x => x.customerId === selected)?.phone}</div></div>
-        <div className="flex-1 space-y-3 overflow-y-auto py-3">
-          {thread.map(m => <div key={m.id} className={`flex ${m.senderRole === "admin" ? "justify-start" : "justify-end"}`}>
-            <div className={`max-w-[85%] rounded-2xl p-3 text-sm ${m.senderRole === "admin" ? "bg-emerald-50" : "bg-slate-100"}`}>
-              {m.message && <p className="whitespace-pre-wrap">{m.message}</p>}
-              {m.mediaDataUrl && m.mediaType === "image" && <img src={m.mediaDataUrl} alt="عکس مشتری" className="mt-2 max-h-60 rounded-lg" />}
-              {m.mediaDataUrl && m.mediaType === "audio" && <audio controls src={m.mediaDataUrl} className="mt-2 max-w-full" />}
-              <div className="mt-1 text-end text-[10px] text-slate-400">{faDate(m.createdAt)} {m.status === "read" ? "✓✓" : "✓"}</div>
-            </div>
-          </div>)}
-        </div>
-        <div className="flex gap-2 border-t pt-3"><textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={2} className="field min-h-12 flex-1" placeholder="پاسخ مشتری را بنویس…"/><button onClick={send} disabled={busy || !answer.trim()} className="btn-gold rounded-xl px-5 disabled:opacity-40">{busy ? "…" : "ارسال"}</button></div>
-      </>}
-    </div>
-  </div>;
+type AdminChatRow = { id:number; customerId:number; sellerCustomerId:number|null; customerName:string; phone:string; senderRole:string; message:string; mediaDataUrl:string|null; mediaType:string|null; status:string; createdAt:string };
+export function MessagesAdmin({notify}:{notify:(m:string)=>void}){
+ const [rows,setRows]=useState<AdminChatRow[]>([]);
+ const [selected,setSelected]=useState<{customerId:number;sellerId:number|null}|null>(null);
+ const [thread,setThread]=useState<AdminChatRow[]>([]);
+ const [answer,setAnswer]=useState("");
+ const [busy,setBusy]=useState(false);
+ const load=useCallback(async()=>{const r=await adm<AdminChatRow[]>("/chat");if(Array.isArray(r.data))setRows(r.data);},[]);
+ const loadThread=useCallback(async(id:number,sellerId:number|null)=>{const r=await adm<AdminChatRow[]>(`/chat/${id}${sellerId?"?sellerId="+sellerId:""}`);if(Array.isArray(r.data))setThread(r.data);},[]);
+ useEffect(()=>{load();const t=setInterval(load,10000);return()=>clearInterval(t);},[load]);
+ useEffect(()=>{if(!selected)return;loadThread(selected.customerId,selected.sellerId);const t=setInterval(()=>loadThread(selected.customerId,selected.sellerId),5000);return()=>clearInterval(t);},[selected,loadThread]);
+ const conversations=Array.from(new Map(rows.map(r=>[r.customerId+":"+(r.sellerCustomerId||0),r])).values());
+ const send=async()=>{if(!selected||!answer.trim()||busy)return;setBusy(true);const suffix=selected.sellerId?"?sellerId="+selected.sellerId:"";const r=await adm("/chat/"+selected.customerId+suffix,{method:"POST",body:{message:answer.trim()}});setBusy(false);if(!r.ok){notify("ارسال پاسخ ناموفق بود");return;}setAnswer("");await loadThread(selected.customerId,selected.sellerId);await load();};
+ return <div className="grid gap-4 md:grid-cols-[280px_1fr]">
+  <div className="card space-y-2 p-3"><div className="flex items-center justify-between"><b>💬 گفتگوها</b><button onClick={load}>↻</button></div>
+   {conversations.map(c=><button key={c.customerId+":"+(c.sellerCustomerId||0)} onClick={()=>setSelected({customerId:c.customerId,sellerId:c.sellerCustomerId})} className={`w-full rounded-xl p-3 text-start ${selected?.customerId===c.customerId&&selected?.sellerId===c.sellerCustomerId?"bg-navy-900 text-white":"bg-slate-50"}`}>
+    <div className="flex justify-between gap-2"><b>{c.customerName}</b><span className="text-[10px] opacity-70">{faDate(c.createdAt)}</span></div>
+    <div dir="ltr" className="text-xs opacity-70">{c.phone}</div>
+    <div className="mt-1 text-[10px] text-emerald-700">{c.sellerCustomerId?"گفتگوی فروشنده تجاری شماره "+faNum(c.sellerCustomerId):"پشتیبانی فروشگاه"}</div>
+    <div className="mt-1 truncate text-xs">{c.message||"عکس یا پیام صوتی"}</div>
+   </button>)}
+   {!conversations.length&&<p className="py-8 text-center text-sm text-navy-400">هنوز گفتگویی ثبت نشده است.</p>}
+  </div>
+  <div className="card flex min-h-[65vh] flex-col p-3">
+   {!selected?<div className="m-auto text-center text-navy-400">یک گفت‌وگو را انتخاب کن.</div>:<>
+    <div className="border-b pb-3"><b>{thread[0]?.customerName||conversations.find(x=>x.customerId===selected.customerId)?.customerName||"مشتری"}</b><div className="text-xs text-slate-500">{selected.sellerId?"حساب تجاری شماره "+faNum(selected.sellerId):"پشتیبانی فروشگاه"}</div></div>
+    <div className="flex-1 space-y-3 overflow-y-auto py-3">{thread.map(m=><div key={m.id} className={`flex ${m.senderRole==="customer"?"justify-end":"justify-start"}`}><div className="max-w-[85%] rounded-2xl bg-slate-100 p-3 text-sm">{m.message}{m.mediaDataUrl&&m.mediaType==="image"&&<img src={m.mediaDataUrl} alt="عکس پیام" className="mt-2 max-h-60 rounded-lg"/>}{m.mediaDataUrl&&m.mediaType==="audio"&&<audio controls src={m.mediaDataUrl} className="mt-2 max-w-full"/>}<div className="mt-1 text-end text-[10px] text-slate-400">{faDate(m.createdAt)}</div></div></div>)}</div>
+    <div className="flex gap-2 border-t pt-3"><textarea value={answer} onChange={e=>setAnswer(e.target.value)} rows={2} className="field min-h-12 flex-1" placeholder="پاسخ را بنویس…"/><button onClick={send} disabled={busy||!answer.trim()} className="btn-gold rounded-xl px-5">{busy?"…":"ارسال"}</button></div>
+   </>}
+  </div>
+ </div>;
 }
-
 
 export function BusinessAdmin({ notify }: { notify: (m: string) => void }) {
   const [list, setList] = useState<Cust[]>([]);
