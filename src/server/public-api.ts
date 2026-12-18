@@ -195,79 +195,68 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
     if (a === "orders" && !b && m === "POST") {
       const d = await body(req);
       const cu = await currentCustomer(req);
-      const name = str(d.name, 100);
-      const phone = normPhone(d.phone);
-      const address = str(d.address, 500);
+      const name = str(d.name, 100), phone = normPhone(d.phone), address = str(d.address, 500);
       if (name.length < 2) return fail("NAME_REQUIRED");
       if (phone.length < 9 || phone.length > 16) return fail("PHONE_INVALID");
       if (address.length < 5) return fail("ADDRESS_REQUIRED");
       if (!rateLimit(`order:${clientIp(req)}`, 20, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
-
-      const q = await calcOrder({
-        items: (d.items as { id: number; qty: number }[]) ?? [],
-        couponCode: str(d.couponCode, 40),
-        usePoints: !!d.usePoints,
-        customerId: cu?.id,
-      });
+      const q = await calcOrder({ items: (d.items as { id: number; qty: number }[]) ?? [], couponCode: str(d.couponCode, 40), usePoints: !!d.usePoints, customerId: cu?.id });
       if (q.problems.length) return json({ error: "STOCK", problems: q.problems }, 409);
       if (str(d.couponCode, 40) && q.couponError) return fail(q.couponError);
-
-      const order = await db.transaction(async (tx) => {
-        for (const l of q.lines) {
-          const r = await tx
-            .update(products)
-            .set({ stock: sql`${products.stock} - ${l.qty}` })
-            .where(and(eq(products.id, l.productId), sql`${products.stock} >= ${l.qty}`))
-            .returning({ id: products.id });
-          if (!r.length) throw new ShopError("STOCK", 409);
+      const createdOrders = await db.transaction(async (tx) => {
+        for (const line of q.lines) {
+          const changed = await tx.update(products).set({ stock: sql`${products.stock} - ${line.qty}` })
+            .where(and(eq(products.id, line.productId), sql`${products.stock} >= ${line.qty}`)).returning({ id: products.id });
+          if (!changed.length) throw new ShopError("STOCK", 409);
         }
         if (q.couponCode) {
-          const r = await tx
-            .update(coupons)
-            .set({ used: sql`${coupons.used} + 1` })
-            .where(and(eq(coupons.code, q.couponCode), or(eq(coupons.maxUses, 0), sql`${coupons.used} < ${coupons.maxUses}`)))
-            .returning({ id: coupons.id });
-          if (!r.length) throw new ShopError("COUPON_USED_UP");
+          const changed = await tx.update(coupons).set({ used: sql`${coupons.used} + 1` })
+            .where(and(eq(coupons.code, q.couponCode), or(eq(coupons.maxUses, 0), sql`${coupons.used} < ${coupons.maxUses}`))).returning({ id: coupons.id });
+          if (!changed.length) throw new ShopError("COUPON_USED_UP");
         }
-        if (cu) {
-          await tx
-            .update(customers)
-            .set({ points: sql`${customers.points} - ${q.pointsUsed} + ${q.pointsEarned}` })
-            .where(eq(customers.id, cu.id));
+        if (cu) await tx.update(customers).set({ points: sql`${customers.points} - ${q.pointsUsed} + ${q.pointsEarned}` }).where(eq(customers.id, cu.id));
+        const infoRows = await tx.select({ id: products.id, sellerCustomerId: products.sellerCustomerId, purchaseCost: products.purchaseCost })
+          .from(products).where(inArray(products.id, q.lines.map((line) => line.productId)));
+        const info = new Map(infoRows.map((row) => [row.id, row]));
+        const grouped = new Map<string, typeof q.lines>();
+        for (const line of q.lines) {
+          const sellerId = info.get(line.productId)?.sellerCustomerId ?? null;
+          const key = sellerId == null ? "store" : String(sellerId);
+          grouped.set(key, [...(grouped.get(key) ?? []), line]);
         }
-        for (let i = 0; i < 5; i++) {
-          try {
-            const [o] = await tx
-              .insert(orders)
-              .values({
-                code: genOrderCode(),
-                customerId: cu?.id ?? null,
-                name,
-                phone,
-                address,
-                note: str(d.note, 500) || null,
-                items: q.lines,
-                subtotal: q.subtotal,
-                discount: q.discount,
-                pointsUsed: q.pointsUsed,
-                couponCode: q.couponCode,
-                total: q.total,
-              })
-              .returning();
-            const costRows = await tx.select({ id: products.id, purchaseCost: products.purchaseCost }).from(products).where(inArray(products.id, q.lines.map((line) => line.productId)));
-            const costs = new Map(costRows.map((row) => [row.id, row.purchaseCost]));
-            await tx.insert(manualSales).values(q.lines.map((line) => ({
-              productId: line.productId, orderId: o.id, productName: line.name, qty: line.qty,
-              salePrice: line.price, purchaseCost: costs.get(line.productId) ?? 0, channel: "online",
-            })));
-            return o;
-          } catch (e) {
-            if (i === 4) throw e;
+        const groups = [...grouped.entries()];
+        let discountUsed = 0, pointsUsed = 0;
+        const output: { code: string; total: number; sellerCustomerId: number | null }[] = [];
+        for (let index = 0; index < groups.length; index++) {
+          const [key, lines] = groups[index];
+          const subtotal = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+          const last = index === groups.length - 1;
+          const discount = last ? q.discount - discountUsed : Math.round(q.discount * subtotal / Math.max(1, q.subtotal));
+          const points = last ? q.pointsUsed - pointsUsed : Math.round(q.pointsUsed * subtotal / Math.max(1, q.subtotal));
+          discountUsed += discount; pointsUsed += points;
+          let saved: typeof orders.$inferSelect | undefined;
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const [row] = await tx.insert(orders).values({
+                code: genOrderCode(), customerId: cu?.id ?? null,
+                sellerCustomerId: key === "store" ? null : Number(key),
+                name, phone, address, note: str(d.note, 500) || null, items: lines,
+                subtotal, discount, pointsUsed: points, couponCode: q.couponCode,
+                total: Math.max(0, subtotal - discount - points),
+              }).returning();
+              saved = row; break;
+            } catch (error) { if (attempt === 4) throw error; }
           }
+          if (!saved) throw new Error("order code");
+          await tx.insert(manualSales).values(lines.map((line) => ({
+            productId: line.productId, orderId: saved!.id, productName: line.name, qty: line.qty,
+            salePrice: line.price, purchaseCost: info.get(line.productId)?.purchaseCost ?? 0, channel: "online",
+          })));
+          output.push({ code: saved.code, total: saved.total, sellerCustomerId: saved.sellerCustomerId });
         }
-        throw new Error("order code");
+        return output;
       });
-      return json({ code: order.code, total: order.total, pointsEarned: q.pointsEarned });
+      return json({ orders: createdOrders, code: createdOrders[0]?.code, total: q.total, pointsEarned: q.pointsEarned });
     }
 
     if (a === "orders" && b === "track" && m === "GET") {
@@ -436,6 +425,30 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const [p] = await db.insert(products).values({ name, description: str(d.description, 3000), price, salePrice: d.salePrice ? num(d.salePrice) : null, stock: Math.max(0, num(d.stock, 1)), images: imgs, categoryId: d.categoryId ? num(d.categoryId) : null, active: true, featured: false, purchaseCost: 0, sellerCustomerId: cu.id }).returning({ id: products.id, name: products.name });
       await db.insert(notifications).values({ type: "product", title: "محصول تجاری تازه: " + p.name, body: "محصول تازه از حساب تجاری مشتری", link: "/product/" + p.id });
       return json({ ok: true, product: p });
+    }
+
+    if (a === "business" && b === "orders") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt })
+        .from(customers).where(eq(customers.id, cu.id)).limit(1);
+      if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+      if (m === "GET") return json(await db.select().from(orders).where(eq(orders.sellerCustomerId, cu.id)).orderBy(desc(orders.createdAt)).limit(200));
+      if (m === "PATCH" && c) {
+        const d = await body(req), id = Number(c), status = str(d.status, 30);
+        if (!["preparing", "shipped", "delivered", "cancelled"].includes(status)) return fail("INVALID_STATUS");
+        const [old] = await db.select().from(orders).where(and(eq(orders.id, id), eq(orders.sellerCustomerId, cu.id))).limit(1);
+        if (!old) return fail("NOT_FOUND", 404);
+        await db.transaction(async (tx) => {
+          await tx.update(orders).set({ status }).where(eq(orders.id, id));
+          if (status === "cancelled" && old.status !== "cancelled") {
+            await tx.delete(manualSales).where(eq(manualSales.orderId, id));
+            for (const item of old.items) await tx.update(products).set({ stock: sql`${products.stock} + ${item.qty}` })
+              .where(and(eq(products.id, item.productId), eq(products.sellerCustomerId, cu.id)));
+          }
+        });
+        return json({ ok: true });
+      }
     }
 
     if (a === "account" && b === "orders" && m === "GET") {
