@@ -780,11 +780,13 @@ class MainActivity : Activity() {
                         prefs.edit().remove("pending_chat_message").apply()
                         pendingMediaData = null; pendingMediaType = null
                         runOnUiThread {
+                            isSendingMessage = false
                             Toast.makeText(this, "✓ پیام به فروشگاه رسید", Toast.LENGTH_SHORT).show()
                             renderMessages()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
+                            isSendingMessage = false
                             Toast.makeText(this, "اینترنت ضعیف است؛ پیام در گوشی ذخیره شد. بعداً دوباره تلاش کن.", Toast.LENGTH_LONG).show()
                             renderMessages()
                         }
