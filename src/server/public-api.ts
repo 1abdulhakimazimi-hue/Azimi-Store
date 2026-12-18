@@ -517,7 +517,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         const mediaDataUrl = typeof d.mediaDataUrl === "string" ? d.mediaDataUrl : null;
         const mediaType = d.mediaType === "image" || d.mediaType === "audio" ? d.mediaType : null;
         if (!message && !mediaDataUrl) return fail("MESSAGE_FIELDS_REQUIRED");
-        if (mediaDataUrl && (mediaDataUrl.length > 2_500_000 || !/^data:(image\\/(jpeg|png|webp)|audio\\/(webm|ogg|mp4|mpeg|wav));base64,/.test(mediaDataUrl))) return fail("INVALID_ATTACHMENT", 413);
+        if (mediaDataUrl && (mediaDataUrl.length > 2_500_000 || !/^data:(image\/(jpeg|png|webp)|audio\/(webm|ogg|mp4|mpeg|wav));base64,/.test(mediaDataUrl))) return fail("INVALID_ATTACHMENT", 413);
         if (!rateLimit(`chat:${cu.id}`, 40, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
         const [row] = await db.insert(chatMessages).values({ customerId: cu.id, senderRole: "customer", message, mediaDataUrl, mediaType }).returning();
         return json(row);
