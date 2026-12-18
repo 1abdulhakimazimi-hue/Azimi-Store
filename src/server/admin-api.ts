@@ -406,7 +406,12 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const mediaType = d.mediaType === "image" || d.mediaType === "audio" ? d.mediaType : null;
         if (!message && !mediaDataUrl) return fail("MESSAGE_FIELDS_REQUIRED");
         if (mediaDataUrl && (mediaDataUrl.length > 2_500_000 || !/^data:(image\/(jpeg|png|webp)|audio\/(webm|ogg|mp4|mpeg|wav));base64,/.test(mediaDataUrl))) return fail("INVALID_ATTACHMENT", 413);
-        const [row] = await db.insert(chatMessages).values({ customerId, senderRole: "admin", message, mediaDataUrl, mediaType }).returning();
+        const sellerId = Number(new URL(req.url).searchParams.get("sellerId") || 0);
+        if (sellerId > 0) {
+          const [existing] = await db.select({ id: chatMessages.id }).from(chatMessages).where(and(eq(chatMessages.customerId, customerId), eq(chatMessages.sellerCustomerId, sellerId))).limit(1);
+          if (!existing) return fail("CONVERSATION_NOT_FOUND", 404);
+        }
+        const [row] = await db.insert(chatMessages).values({ customerId, sellerCustomerId: sellerId || null, senderRole: "admin", message, mediaDataUrl, mediaType }).returning();
         return json(row);
       }
     }
