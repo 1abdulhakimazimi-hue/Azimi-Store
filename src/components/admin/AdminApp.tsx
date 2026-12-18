@@ -218,6 +218,7 @@ const TABS = [
   ["coupons", "🎁", "کد تخفیف"],
   ["reviews", "⭐", "نظرات"],
   ["customers", "👥", "مشتریان"],
+  ["business", "🏪", "درخواست‌های تجاری"],
   ["sales", "💰", "حسابداری و فروش"],
   ["notifications", "🔔", "اعلان‌ها"],
   ["messages", "💬", "پیام مشتریان"],
@@ -274,6 +275,7 @@ export default function AdminApp() {
         {tab === "coupons" && <CouponsAdmin notify={notify} />}
         {tab === "reviews" && <ReviewsAdmin notify={notify} />}
         {tab === "customers" && <CustomersAdmin />}
+        {tab === "business" && <CustomersAdmin pendingOnly />}
         {tab === "sales" && <SalesAdmin notify={notify} />}
         {tab === "notifications" && <NotificationsAdmin notify={notify} />}
         {tab === "messages" && <MessagesAdmin notify={notify} />}
