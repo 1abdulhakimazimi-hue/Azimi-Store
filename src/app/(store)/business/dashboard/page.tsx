@@ -61,6 +61,8 @@ export default function BusinessDashboardPage() {
   const filteredOrders = orders.filter(o => [o.name, o.code, o.phone].some(v => String(v || "").toLowerCase().includes(orderSearch.trim().toLowerCase())));
   const expiresAt = info?.businessExpiresAt ? new Date(info.businessExpiresAt) : null;
   const active = Boolean(info?.active && expiresAt && expiresAt.getTime() > Date.now());
+  const remainingMs = expiresAt ? expiresAt.getTime() - Date.now() : 0;
+  const remainingDays = active ? Math.ceil(remainingMs / (24 * 60 * 60 * 1000)) : 0;
 
   async function addProduct(e: React.FormEvent) {
     e.preventDefault();
@@ -120,6 +122,7 @@ export default function BusinessDashboardPage() {
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
       {!active && <section className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5"><div className="flex items-start gap-3"><span className="text-2xl">🔒</span><div><h2 className="font-black text-amber-950">مدت حساب تجاری شما پایان یافته است</h2><p className="mt-1 text-sm leading-7 text-amber-900">داشبورد و آمار در دسترس می‌ماند؛ اما نمایش فهرست محصولات و ثبت محصول تازه تا تمدید حساب متوقف است.</p>{expiresAt && <p className="mt-1 text-xs text-amber-800">تاریخ پایان اعتبار: {expiresAt.toLocaleDateString("fa-AF")}</p>}</div></div></section>}
+      {active && (remainingDays === 1 || remainingDays === 2) && <section role="status" className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm sm:p-5"><div className="flex items-start gap-3"><span className="text-2xl" aria-hidden="true">⏳</span><div><h2 className="font-black text-amber-950">هشدار پایان اعتبار حساب تجاری</h2><p className="mt-1 text-sm leading-7 text-amber-900">{remainingDays === 2 ? "فقط ۲ روز تا پایان اعتبار حساب تجاری شما باقی مانده است." : "فقط ۱ روز تا پایان اعتبار حساب تجاری شما باقی مانده است."} برای جلوگیری از توقف نمایش محصولات، حساب خود را به‌موقع تمدید کنید.</p>{expiresAt && <p className="mt-1 text-xs text-amber-800">تاریخ پایان اعتبار: {expiresAt.toLocaleDateString("fa-AF")}</p>}</div></div></section>}
         {loadError && <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{loadError} <button onClick={() => void load(true)} className="ms-2 font-black underline">تلاش دوباره</button></div>}
         <section className="my-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-sm text-slate-500">محصولات من</p><p className="mt-2 text-3xl font-black text-slate-950">{n(productCount)}</p><p className="mt-1 text-xs text-slate-400">{active ? n(products.filter(p => p.active).length) + " محصول فعال" : "فهرست تا تمدید حساب پنهان است"}</p></div>
