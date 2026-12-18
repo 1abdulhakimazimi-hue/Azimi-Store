@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 type ChatMessage = { id: number; senderRole: "customer" | "admin"; message: string; mediaDataUrl: string | null; mediaType: string | null; status: string; createdAt: string };
 
 export default function MessagesPage() {
-  const { customer, authLoaded, t, toast } = useStore();
+  const { customer, authLoaded, toast } = useStore();
   const [rows, setRows] = useState<ChatMessage[]>([]);
   const [message, setMessage] = useState("");
   const [attachment, setAttachment] = useState<{ data: string; type: "image" | "audio" } | null>(null);
