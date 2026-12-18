@@ -267,7 +267,7 @@ class MainActivity : Activity() {
         status.text = "در حال دریافت محصولات..."
         worker.execute {
             try {
-                val p = JSONArray(api("products?limit=100"))
+                val p = JSONArray(api("products?limit=500"))
                 val c = JSONArray(api("categories"))
                 storeSettings = JSONObject(api("settings"))
                 prefs.edit().putString("cached_products", p.toString())
