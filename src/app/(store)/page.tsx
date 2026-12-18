@@ -4,85 +4,56 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ProductGrid } from "@/components/ProductGrid";
 import { useStore } from "@/components/Providers";
-import { CrownMark, telLink, whatsappLink } from "@/components/ui";
 import { api, type Category, type Product } from "@/lib/api";
 import { loc } from "@/lib/i18n";
 
 function SectionHead({ title, href }: { title: string; href: string }) {
   const { t } = useStore();
   return (
-    <div className="mb-5 flex items-end justify-between">
-      <h2 className="text-xl font-extrabold text-navy-900 sm:text-2xl">
-        {title}
-        <span className="mt-1.5 block h-1 w-14 rounded-full bg-gradient-to-r from-gold-300 to-gold-600" />
-      </h2>
-      <Link href={href} className="text-sm font-semibold text-gold-600 hover:text-gold-500">
-        {t("view_all")} ←
-      </Link>
+    <div className="mb-5 flex items-center justify-between border-b border-orange-100 pb-3">
+      <h2 className="text-lg font-black text-[#222] sm:text-2xl">{title}</h2>
+      <Link href={href} className="text-sm font-bold text-[#e65b00] hover:text-[#bd4600]">{t("view_all")} ←</Link>
     </div>
   );
 }
 
-function Hero() {
-  const { t, settings, lang } = useStore();
+function HomeHero() {
+  const { t, settings } = useStore();
   const banner = settings.bannerImage;
-  const title = settings.bannerTitle || t("brand");
   return (
-    <section className="hero-bg pattern relative overflow-hidden">
-      <div className="absolute -top-24 start-1/3 h-72 w-72 rounded-full bg-gold-400/20 blur-3xl" />
-      <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 md:grid-cols-2 md:py-14 lg:grid-cols-[1fr_1.1fr]">
-        {/* عکس اصلی بنر */}
-        <div className="order-1 md:order-2">
-          <div className="relative mx-auto w-full max-w-[600px]">
-            <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-gold-200 via-gold-500 to-gold-700 opacity-90 blur-[2px]" />
-            <div className="shine relative aspect-square overflow-hidden rounded-[1.7rem] border-4 border-gold-300 bg-navy-800 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]">
-              {banner ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={banner} alt={title} className="h-full w-full object-cover" fetchPriority="high" />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-gradient-to-br from-navy-700 via-navy-800 to-navy-950 p-8 text-center">
-                  <div className="floaty">
-                    <CrownMark size={150} />
-                  </div>
-                  <div className="gold-text text-5xl font-black">فروشگاه عظیمی</div>
-                  <div className="text-white/70">{t("tagline")}</div>
-                </div>
-              )}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/5 bg-gradient-to-t from-navy-950/30 to-transparent" />
-            </div>
-            <div className="absolute -bottom-4 start-4 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-navy-900 shadow-xl ring-2 ring-gold-400">
-              📦 {t("f_ship")}
-            </div>
-          </div>
-        </div>
-
-        <div className="order-2 text-center md:order-1 md:text-start">
-          <span className="inline-flex items-center gap-2 rounded-full border border-gold-400/50 bg-white/5 px-4 py-1.5 text-sm text-gold-200">
-            👑 {t("tagline")}
-          </span>
-          <h1 className="mt-4 text-4xl font-black leading-tight text-white sm:text-5xl lg:text-6xl">
-            <span className="block text-2xl font-bold text-white/90 sm:text-3xl">{lang === "en" ? "Welcome to" : "به"}</span>
-            <span className="gold-text drop-shadow-[0_4px_20px_rgba(230,185,44,0.35)]">{title}</span>
-          </h1>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-8 text-white/75 md:mx-0 md:text-lg">{settings.bannerText}</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3 md:justify-start">
-            <Link href="/shop" className="btn-gold rounded-full px-7 py-3 text-base">
-              {t("hero_cta")}
-            </Link>
-            <Link href="/shop?sale=1" className="rounded-full border-2 border-gold-400 px-7 py-3 text-base font-bold text-gold-200 transition hover:bg-gold-400/10">
-              🔥 {t("hero_cta2")}
-            </Link>
-          </div>
-          <div className="mt-6 flex flex-wrap justify-center gap-2 md:justify-start">
-            {[t("f_quality"), t("f_price"), t("f_easy")].map((f) => (
-              <span key={f} className="rounded-full bg-white/10 px-3.5 py-1.5 text-sm text-white/90 ring-1 ring-white/15">
-                ✔ {f}
-              </span>
+    <section className="mx-auto max-w-7xl px-3 pt-4 sm:px-4 sm:pt-6">
+      <div className="grid gap-3 lg:grid-cols-[250px_minmax(0,1fr)]">
+        <aside className="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:block">
+          <h2 className="mb-3 text-base font-black text-[#222]">دسته‌بندی کالاها</h2>
+          <div className="space-y-1">
+            {["موبایل و لوازم جانبی","کمپیوتر و تکنالوژی","خانه و آشپزخانه","پوشاک و مد","زیبایی و صحت","ورزش و سرگرمی","ابزار و تجهیزات","سایر محصولات"].map((item, i) => (
+              <Link key={item} href="/shop" className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-gray-700 transition hover:bg-orange-50 hover:text-[#e65b00]">
+                <span>{["📱","💻","🏠","👕","✨","⚽","🛠️","🛍️"][i]}　{item}</span><span className="text-gray-400">‹</span>
+              </Link>
             ))}
           </div>
+          <Link href="/shop" className="mt-3 block rounded-lg bg-orange-50 px-3 py-2 text-center text-sm font-bold text-[#e65b00]">دیدن تمام دسته‌بندی‌ها</Link>
+        </aside>
+
+        <div className="relative min-h-[280px] overflow-hidden rounded-2xl bg-gradient-to-l from-[#a93200] via-[#e65b00] to-[#ff8a28] text-white shadow-sm sm:min-h-[350px]">
+          {banner ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={banner} alt={settings.bannerTitle || t("brand")} className="absolute inset-0 h-full w-full object-cover opacity-35" />
+          ) : null}
+          <div className="absolute -end-16 -top-20 h-72 w-72 rounded-full border-[35px] border-white/10" />
+          <div className="absolute -bottom-28 start-1/3 h-72 w-72 rounded-full bg-yellow-300/20 blur-3xl" />
+          <div className="relative z-10 flex min-h-[280px] flex-col justify-center p-6 sm:min-h-[350px] sm:p-10 lg:max-w-[72%]">
+            <span className="mb-3 inline-flex w-fit rounded-full border border-white/40 bg-white/15 px-3 py-1 text-xs font-bold">فروشگاه آنلاین AZIMI STORE</span>
+            <h1 className="max-w-2xl text-3xl font-black leading-tight sm:text-5xl">{settings.bannerTitle || "هرآنچه نیاز دارید، یک‌جا پیدا کنید"}</h1>
+            <p className="mt-3 max-w-xl text-sm leading-7 text-white/90 sm:text-base">{settings.bannerText || "محصولات متنوع را جست‌وجو کنید، قیمت‌ها را مقایسه کنید و آسان سفارش دهید."}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/shop" className="rounded-full bg-white px-6 py-3 text-sm font-black text-[#d94f00] shadow-lg transition hover:-translate-y-0.5">همین حالا خرید کنید</Link>
+              <Link href="/shop?sale=1" className="rounded-full border border-white/80 bg-white/10 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/20">مشاهده تخفیف‌ها</Link>
+            </div>
+          </div>
+          <div className="absolute bottom-4 end-5 hidden rounded-xl border border-white/30 bg-black/10 px-4 py-2 text-xs font-bold backdrop-blur-sm sm:block">خرید آسان • انتخاب هوشمند • پشتیبانی سریع</div>
         </div>
       </div>
-      <div className="h-1.5 bg-gradient-to-r from-gold-700 via-gold-200 to-gold-700" />
     </section>
   );
 }
@@ -101,79 +72,67 @@ export default function HomePage() {
     api<Product[]>("/products?limit=8").then((r) => setLatest(Array.isArray(r.data) ? r.data : []));
   }, []);
 
-  const phone = settings.whatsapp || "09908561971";
-
   return (
-    <>
-      <Hero />
+    <div className="min-h-screen bg-[#f5f5f5] pb-8">
+      <HomeHero />
 
-      <section className="mx-auto max-w-7xl px-4 pt-10">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            ["💎", t("f_quality")],
-            ["🏷️", t("f_price")],
-            ["📱", t("f_easy")],
-            ["🚚", t("f_ship")],
-          ].map(([i, l]) => (
-            <div key={l} className="card flex items-center gap-3 p-4">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-gold-100 to-gold-200 text-2xl">{i}</span>
-              <span className="font-bold text-navy-800">{l}</span>
+      <section className="mx-auto max-w-7xl px-3 pt-5 sm:px-4 sm:pt-7">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[["🚚","ارسال و تحویل سفارش"],["🛡️","خرید مطمئن"],["💬","پشتیبانی مشتریان"],["💳","پرداخت آسان"]].map(([icon,label]) => (
+            <div key={label} className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:gap-3 sm:p-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-50 text-xl">{icon}</span>
+              <span className="text-xs font-bold text-gray-700 sm:text-sm">{label}</span>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 pt-10">
-        <SectionHead title={t("categories")} href="/shop" />
-        <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
-          {cats.map((c) => (
-            <Link
-              key={c.id}
-              href={`/shop?category=${c.id}`}
-              className="card group flex w-32 shrink-0 flex-col items-center gap-2 p-4 text-center transition hover:-translate-y-1 hover:border-gold-400 sm:w-40"
-            >
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-navy-700 to-navy-900 text-3xl shadow-lg ring-2 ring-gold-300 transition group-hover:scale-110">
-                {c.icon}
-              </span>
-              <span className="text-sm font-bold text-navy-800">{loc(c, "name", lang)}</span>
+      <section className="mx-auto max-w-7xl px-3 pt-8 sm:px-4">
+        <SectionHead title="دسته‌بندی‌های پرطرفدار" href="/shop" />
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-4 sm:gap-3 md:grid-cols-8">
+          {cats.slice(0, 8).map((c) => (
+            <Link key={c.id} href={`/shop?category=${c.id}`} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-2.5 text-center shadow-sm transition hover:-translate-y-1 hover:border-orange-300 sm:p-4">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-orange-50 text-2xl transition group-hover:bg-orange-100 sm:h-14 sm:w-14">{c.icon}</span>
+              <span className="line-clamp-2 text-[10px] font-bold leading-5 text-gray-700 sm:text-xs">{loc(c, "name", lang)}</span>
             </Link>
           ))}
         </div>
       </section>
 
       {(sale === null || sale.length > 0) && (
-        <section className="mx-auto max-w-7xl px-4 pt-10">
-          <SectionHead title={`🔥 ${t("special_offers")}`} href="/shop?sale=1" />
+        <section className="mx-auto max-w-7xl px-3 pt-8 sm:px-4">
+          <div className="mb-4 rounded-xl bg-gradient-to-l from-[#b93400] to-[#f36a12] px-4 py-3 text-white">
+            <div className="flex items-center justify-between gap-3">
+              <div><p className="text-xs font-bold text-white/80">فرصت‌های ویژه خرید</p><h2 className="mt-1 text-lg font-black sm:text-xl">🔥 {t("special_offers")}</h2></div>
+              <Link href="/shop?sale=1" className="rounded-full bg-white px-4 py-2 text-xs font-black text-[#d94f00]">همه تخفیف‌ها</Link>
+            </div>
+          </div>
           <ProductGrid products={sale} />
         </section>
       )}
 
       {(featured === null || featured.length > 0) && (
-        <section className="mx-auto max-w-7xl px-4 pt-10">
+        <section className="mx-auto max-w-7xl px-3 pt-8 sm:px-4">
           <SectionHead title={`⭐ ${t("featured")}`} href="/shop" />
           <ProductGrid products={featured} />
         </section>
       )}
 
-      <section className="mx-auto max-w-7xl px-4 pt-10">
+      <section className="mx-auto max-w-7xl px-3 pt-8 sm:px-4">
         <SectionHead title={`✨ ${t("newest_products")}`} href="/shop" />
         <ProductGrid products={latest} />
       </section>
 
-      <section className="mx-auto mt-12 max-w-7xl px-4">
-        <div className="hero-bg relative overflow-hidden rounded-3xl p-8 text-center text-white ring-2 ring-gold-400/60 sm:p-12">
-          <h2 className="gold-text text-2xl font-black sm:text-4xl">{t("call_us")}</h2>
-          <p className="mt-3 text-white/75">📍 {settings.address}</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <a href={whatsappLink(phone)} target="_blank" rel="noreferrer" className="rounded-full bg-[#25D366] px-7 py-3 font-bold text-white shadow-lg hover:brightness-110">
-              💬 {t("whatsapp")}
-            </a>
-            <a href={telLink(phone)} className="btn-gold rounded-full px-7 py-3">
-              📞 {t("call")}
-            </a>
+      <section className="mx-auto mt-10 max-w-7xl px-3 sm:px-4">
+        <div className="rounded-2xl border border-orange-100 bg-white p-6 text-center shadow-sm sm:p-9">
+          <h2 className="text-2xl font-black text-[#222]">{t("call_us")}</h2>
+          <p className="mt-2 text-sm text-gray-500">📍 {settings.address}</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <a href={`https://wa.me/${(settings.whatsapp || "09908561971").replace(/[^0-9]/g, "")}`} target="_blank" rel="noreferrer" className="rounded-full bg-[#20b866] px-6 py-3 font-bold text-white">💬 واتساپ</a>
+            <a href={`tel:${settings.phone || settings.whatsapp || "09908561971"}`} className="rounded-full bg-[#e65b00] px-6 py-3 font-bold text-white">📞 تماس با ما</a>
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
