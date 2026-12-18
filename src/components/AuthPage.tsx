@@ -12,7 +12,7 @@ type AuthPageProps = { mode: "login" | "register" };
 export default function AuthPage({ mode }: AuthPageProps) {
   const { t, err, toast, refreshCustomer } = useStore();
   const router = useRouter();
-  const [form, setForm] = useState({ name: "", phone: "", email: "", password: "" });
+  const [form, setForm] = useState({ name: "", birthDate: "", phone: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,7 +26,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
     try {
       const result = await api(`/auth/${mode}`, { body: form });
       if (!result.ok) {
-        setError(err(result.error));
+        setError(result.error === "REGISTER_REQUIRED" ? "این شماره هنوز ثبت‌نام نشده است؛ لطفاً ثبت‌نام کنید." : result.error === "PHONE_INVALID" ? "شماره باید به شکل درست افغانستان باشد؛ نمونه: ‎+93701234567" : err(result.error));
         return;
       }
       await refreshCustomer();
@@ -93,8 +93,8 @@ export default function AuthPage({ mode }: AuthPageProps) {
 
           <form onSubmit={submit} className="space-y-4">
             {(isRegister || forgot) && <label className="block"><span className="mb-2 block text-sm font-bold text-navy-700">نام کامل</span><input required autoComplete="name" className="field !rounded-xl !border-navy-100 !bg-slate-50/70 !py-3.5 focus:!border-amber-400" placeholder="نام و نام خانوادگی" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>}
-            <label className="block"><span className="mb-2 block text-sm font-bold text-navy-700">شماره تلفن</span><input required autoComplete="tel" dir="ltr" inputMode="tel" className="field !rounded-xl !border-navy-100 !bg-slate-50/70 !py-3.5 text-left focus:!border-amber-400" placeholder="+93 7XX XXX XXX" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label>
-            {isRegister && <label className="block"><span className="mb-2 block text-sm font-bold text-navy-700">ایمیل <span className="font-normal text-navy-400">(اختیاری)</span></span><input type="email" autoComplete="email" dir="ltr" className="field !rounded-xl !border-navy-100 !bg-slate-50/70 !py-3.5 text-left focus:!border-amber-400" placeholder="name@example.com" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>}
+            <label className="block"><span className="mb-2 block text-sm font-bold text-navy-700">شماره تلفن</span><input required autoComplete="tel" dir="ltr" inputMode="tel" className="field !rounded-xl !border-navy-100 !bg-slate-50/70 !py-3.5 text-left focus:!border-amber-400" placeholder="+93701234567" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label>
+            {isRegister && <label className="block"><span className="mb-2 block text-sm font-bold text-navy-700">تاریخ تولد</span><input required type="date" autoComplete="bday" max={new Date().toISOString().slice(0,10)} className="field !rounded-xl !border-navy-100 !bg-slate-50/70 !py-3.5 focus:!border-amber-400" value={form.birthDate} onChange={e=>setForm({...form,birthDate:e.target.value})}/></label> }
             {!forgot && <label className="block"><span className="mb-2 block text-sm font-bold text-navy-700">رمز عبور</span><div className="relative"><input required minLength={6} autoComplete={isRegister ? "new-password" : "current-password"} dir="ltr" type={showPassword ? "text" : "password"} className="field !rounded-xl !border-navy-100 !bg-slate-50/70 !py-3.5 pe-16 text-left focus:!border-amber-400" placeholder="حداقل ۶ حرف یا عدد" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/><button type="button" onClick={()=>setShowPassword(!showPassword)} className="absolute inset-y-0 end-3 my-auto h-9 rounded-lg px-2 text-xs font-bold text-navy-500 hover:bg-navy-50">{showPassword ? "پنهان" : "نمایش"}</button></div></label>}
             {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-7 text-red-700">{error}</div>}
             {forgot && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-900">درخواست شما به بخش «پیام‌های مشتریان» در پنل مدیریت می‌رود. مدیر پس از بررسی هویت، برای تنظیم رمز تازه با شما تماس می‌گیرد.</div>}
