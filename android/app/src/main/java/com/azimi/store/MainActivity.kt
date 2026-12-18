@@ -370,20 +370,6 @@ class MainActivity : Activity() {
         address.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ، فروشگاه عظیمی", 12f, navy, true))
         address.addView(label("خرید آسان، سفارش سریع و ارسال در افغانستان", 12f, Color.GRAY))
         content.addView(address)
-        content.addView(actionButton("✉ پیام به پشتیبانی فروشگاه") { openSupportEmail() })
-        content.addView(actionButton("💬 ارتباط در کانال واتساپ") {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://whatsapp.com/channel/0029Vb7C3699mrGbMQs06F2p")))
-        })
-        val promo = card()
-        promo.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(255, 225, 75), Color.rgb(255, 246, 190))).apply {
-            cornerRadius = dp(18).toFloat()
-            setStroke(dp(2), Color.rgb(238, 37, 132))
-        }
-        promo.addView(label("✨ پیشنهادهای ویژه فروشگاه عظیمی", 15f, navy, true))
-        promo.addView(label("محصولات منتخب با قیمت مناسب و تخفیف‌های تازه", 12f, Color.DKGRAY))
-        addGap(promo, 5)
-        promo.addView(actionButton("دیدن محصولات") { searchText = ""; selectedCategory = 0; productPage = 0; render() })
-        content.addView(promo)
         addGap(content, 8)
         sectionTitle("دسته‌بندی محصولات")
         val cats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
@@ -1062,17 +1048,8 @@ class MainActivity : Activity() {
             try {
                 api("business/me", "POST", JSONObject().put("plan", plan))
                 runOnUiThread {
-                    if (plan == "trial") {
-                        Toast.makeText(this, "حساب تجاری رایگان برای ۷ روز فعال شد 🎉", Toast.LENGTH_LONG).show()
-                        screen = "settings"; render()
-                        return@runOnUiThread
-                    }
-                    Toast.makeText(this, "درخواست ثبت شد؛ حالا پیام پرداخت برای مدیر فروشگاه باز می‌شود.", Toast.LENGTH_LONG).show()
-                    val amount = if (plan == "week") "۱۵۰ افغانی برای یک هفته" else "۵۰۰ افغانی برای یک ماه"
-                    val raw = storeSettings.optString("whatsapp", "09908561971").filter { it.isDigit() }
-                    val phone = if (raw.startsWith("0")) "93" + raw.drop(1) else raw
-                    val text = URLEncoder.encode("سلام، من ${customer?.optString("name", "")} هستم. برای حساب تجاری فروشگاه عظیمی درخواست ${amount} دارم. لطفاً روش پرداخت را بفرستید.", "UTF-8")
-                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phone?text=$text"))) } catch (_: Exception) {}
+                    Toast.makeText(this, "درخواست حساب تجاری در پنل مدیریت ثبت شد. پس از بررسی مدیر، وضعیت حساب شما به‌روز می‌شود.", Toast.LENGTH_LONG).show()
+                    showBusinessSettings()
                 }
             } catch (e: Exception) {
                 val raw = e.message ?: ""
@@ -1223,13 +1200,18 @@ class MainActivity : Activity() {
         info.addView(label("✉ 1AbdulHakimAzimi@gmail.com", 13f, Color.DKGRAY))
         info.addView(label("💬 واتساپ: ${storeSettings.optString("whatsapp", "09908561971")}", 13f, Color.DKGRAY))
         content.addView(info)
-        content.addView(actionButton("تماس در واتساپ") { openWhatsApp() })
-        content.addView(actionButton("📢 کانال واتساپ فروشگاه عظیمی") {
+        val contactGroup = card()
+        contactGroup.addView(label("ارتباط و خدمات فروشگاه", 17f, navy, true))
+        contactGroup.addView(actionButton("✉ پیام به پشتیبانی فروشگاه") { screen = "messages"; render() })
+        contactGroup.addView(actionButton("☎ تماس در واتساپ") { openWhatsApp() })
+        contactGroup.addView(actionButton("📢 کانال واتساپ فروشگاه عظیمی") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://whatsapp.com/channel/0029Vb7C3699mrGbMQs06F2p")))
         })
-        content.addView(actionButton("📘 صفحه فیسبوک آموزش تکنولوژی") {
+        contactGroup.addView(actionButton("📘 صفحه فیسبوک آموزش تکنولوژی") {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/profile.php?id=61585484556537")))
         })
+        contactGroup.addView(actionButton("✨ پیشنهادهای ویژه؛ دیدن محصولات") { searchText = ""; selectedCategory = 0; productPage = 0; screen = "shop"; render() })
+        content.addView(contactGroup)
         content.addView(actionButton("دربارهٔ برنامه") { screen = "about"; render() })
         content.addView(actionButton("بررسی به‌روزرسانی") { checkForUpdates(true) })
         content.addView(actionButton("کانال تلگرام فروشگاه") { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/azimi800"))) })
