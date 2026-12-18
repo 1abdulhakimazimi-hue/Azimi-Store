@@ -49,6 +49,9 @@ class MainActivity : Activity() {
     private var accountOrders = JSONArray()
     private var leaderboard = JSONArray()
     private var storeSettings = JSONObject()
+    private var businessInfo: JSONObject? = null
+    private var businessOrders = JSONArray()
+    private var businessTab = "overview"
     private var language = "fa"
     private var pendingMediaData: String? = null
     private var pendingMediaType: String? = null
@@ -192,7 +195,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(137, 8, 77), Color.rgb(205, 10, 112)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
-        listOf(Triple("💬","پیام","messages"), Triple("⚙️","تنظیمات","settings"), Triple("👤","حساب","account"), Triple("🛒","سبد","cart"), Triple("🛍","فروشگاه","shop")).forEach { item ->
+        listOf(Triple("💬","پیام","messages"), Triple("🏪","تجاری","business"), Triple("👤","حساب","account"), Triple("🛒","سبد","cart"), Triple("🛍","فروشگاه","shop"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(2), dp(4), dp(2), dp(4))
@@ -338,6 +341,7 @@ class MainActivity : Activity() {
             "ranking" -> renderRanking()
             "notifications" -> renderNotifications()
             "messages" -> renderMessages()
+            "business" -> renderBusinessDashboard()
             "favorites" -> renderShop()
         }
     }
@@ -645,6 +649,7 @@ class MainActivity : Activity() {
             }
             content.addView(orderCard); addGap(content, 8)
         }
+        content.addView(actionButton("🏪 داشبورد حساب تجاری") { showBusinessSettings() })
         content.addView(actionButton("🏆 مشاهده رتبه‌بندی همه مشتریان") { screen = "ranking"; render() })
         content.addView(actionButton("🔔 اعلان‌های فروشگاه") { screen = "notifications"; render() })
         content.addView(actionButton("تازه‌سازی سفارش‌ها") { loadCustomer(true) })
@@ -1092,6 +1097,156 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private fun loadBusinessAccount() {
+        if (customer == null) {
+            Toast.makeText(this, "برای ورود به پنل فروشنده ابتدا وارد حساب شوید.", Toast.LENGTH_LONG).show()
+            screen = "account"; render(); return
+        }
+        screen = "business"; businessInfo = null; render()
+        worker.execute {
+            try {
+                val data = JSONObject(api("business/me"))
+                val orders = if (data.optBoolean("active")) JSONArray(api("business/orders")) else JSONArray()
+                runOnUiThread {
+                    businessInfo = data
+                    businessOrders = orders
+                    if (screen == "business") render()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (screen == "business") {
+                        clear(); sectionTitle("🏪 پنل حرفه‌ای فروشنده")
+                        content.addView(label("اطلاعات پنل دریافت نشد. اینترنت و ورود حساب را بررسی کنید.", 14f, Color.rgb(170,45,45), true))
+                        content.addView(actionButton("تلاش دوباره") { loadBusinessAccount() })
+                    }
+                    Toast.makeText(this, e.message ?: "دریافت پنل فروشنده ناموفق بود", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun renderBusinessDashboard() {
+        sectionTitle("🏪 داشبورد حساب تجاری")
+        val info = businessInfo
+        if (info == null) {
+            val loading = card()
+            loading.addView(label("در حال دریافت اطلاعات فروشگاه شما…", 15f, navy, true))
+            loading.addView(ProgressBar(this).apply { isIndeterminate = true })
+            content.addView(loading)
+            return
+        }
+        val active = info.optBoolean("active")
+        val products = info.optJSONArray("products") ?: JSONArray()
+        val orders = businessOrders
+        val pending = (0 until orders.length()).count { orders.optJSONObject(it)?.optString("status") == "new" }
+        val total = (0 until orders.length()).sumOf { i ->
+            val o = orders.optJSONObject(i)
+            if (o?.optString("status") == "cancelled") 0 else o?.optInt("total") ?: 0
+        }
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(105,12,76), Color.rgb(205,20,126), Color.rgb(116,28,133))).apply { cornerRadius = dp(24).toFloat() }
+        }
+        hero.addView(label("پنل اختصاصی فروشنده", 20f, Color.WHITE, true))
+        hero.addView(label(if (active) "● حساب شما فعال است" else "● وضعیت حساب: " + info.optString("businessStatus"), 13f, if (active) Color.rgb(190,255,214) else gold, true))
+        if (active) hero.addView(label("اعتبار تا: " + info.optString("businessExpiresAt").take(10), 12f, Color.WHITE))
+        hero.addView(label("مدیریت محصولات، سفارش‌ها و عملکرد فروشگاه در یک‌جا", 12f, Color.rgb(255,230,245)))
+        content.addView(hero)
+        addGap(content, 12)
+        if (!active) {
+            val statusCard = card()
+            val statusText = when (info.optString("businessStatus")) {
+                "pending" -> "درخواست حساب شما ثبت شده و در انتظار بررسی مدیر است."
+                "rejected" -> "درخواست قبلی تأیید نشده است. می‌توانید دوباره درخواست بدهید."
+                else -> "برای شروع فروش آنلاین، یکی از طرح‌های حساب تجاری را انتخاب کنید."
+            }
+            statusCard.addView(label(statusText, 14f, navy, true))
+            statusCard.addView(actionButton("🎁 شروع رایگان · ۷ روز") { requestBusiness("trial") })
+            statusCard.addView(actionButton("یک هفته · ۱۵۰ افغانی") { requestBusiness("week") })
+            statusCard.addView(actionButton("یک ماه · ۵۰۰ افغانی") { requestBusiness("month") })
+            content.addView(statusCard)
+            content.addView(actionButton("↻ تازه‌سازی وضعیت") { loadBusinessAccount() })
+            return
+        }
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        val first = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        val second = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        fun statCard(title: String, value: String, emoji: String): LinearLayout {
+            val box = card()
+            box.addView(label(emoji + "  " + title, 11f, Color.GRAY, true))
+            box.addView(label(value, 21f, navy, true))
+            return box
+        }
+        first.addView(statCard("محصولات", products.length().toString(), "📦"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        first.addView(statCard("سفارش‌ها", orders.length().toString(), "🧾"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
+        second.addView(statCard("سفارش جدید", pending.toString(), "🔔"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(5) })
+        second.addView(statCard("مجموع فروش", "$total افغانی", "💰"), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(5) })
+        stats.addView(first); addGap(stats, 8); stats.addView(second)
+        content.addView(stats)
+        addGap(content, 12)
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        listOf("overview" to "نمای کلی", "products" to "محصولات", "orders" to "سفارش‌ها").forEach { (key, title) ->
+            tabs.addView(actionButton(if (businessTab == key) "● $title" else title) { businessTab = key; render() },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+        }
+        content.addView(tabs)
+        addGap(content, 8)
+        if (businessTab == "overview" || businessTab == "products") {
+            val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+            heading.addView(label("محصولات شما", 17f, navy, true), LinearLayout.LayoutParams(0, -2, 1f))
+            heading.addView(actionButton("＋ افزودن محصول") { openBusinessProductForm() })
+            content.addView(heading)
+            if (products.length() == 0) content.addView(label("هنوز محصولی ثبت نکرده‌اید. با دکمه افزودن محصول شروع کنید.", 13f, Color.GRAY))
+            for (i in 0 until products.length()) {
+                val p = products.optJSONObject(i) ?: continue
+                val item = card()
+                item.addView(label(p.optString("name", "محصول بدون نام"), 15f, navy, true))
+                item.addView(label("قیمت: \${p.optInt("price")} افغانی  |  موجودی: \${p.optInt("stock", 0)}", 12f, Color.DKGRAY))
+                item.addView(label(if (p.optBoolean("active", true)) "● فعال در فروشگاه" else "○ غیرفعال", 11f, if (p.optBoolean("active", true)) Color.rgb(20,130,70) else Color.GRAY))
+                content.addView(item); addGap(content, 6)
+            }
+        }
+        if (businessTab == "overview" || businessTab == "orders") {
+            sectionTitle("🧾 سفارش‌های مشتریان")
+            if (orders.length() == 0) content.addView(label("هنوز سفارشی برای فروشگاه شما ثبت نشده است.", 13f, Color.GRAY))
+            for (i in 0 until orders.length()) {
+                val o = orders.optJSONObject(i) ?: continue
+                val item = card()
+                item.addView(label("سفارش \${o.optString("code")}", 15f, navy, true))
+                item.addView(label("\${o.optString("name")}  ·  \${o.optString("phone")}", 12f, Color.DKGRAY))
+                item.addView(label("مبلغ: \${o.optInt("total")} افغانی  |  \${statusFa(o.optString("status"))}", 12f, Color.rgb(25,112,70), true))
+                val its = o.optJSONArray("items") ?: JSONArray()
+                for (j in 0 until its.length()) {
+                    val line = its.optJSONObject(j) ?: continue
+                    item.addView(label("\${line.optString("name")} × \${line.optInt("qty")}", 11f, Color.GRAY))
+                }
+                item.addView(actionButton("مدیریت وضعیت سفارش") { manageSellerOrder(o) })
+                content.addView(item); addGap(content, 7)
+            }
+        }
+        addGap(content, 8)
+        content.addView(actionButton("↻ تازه‌سازی داشبورد") { loadBusinessAccount() })
+        content.addView(actionButton("💬 رفتن به پیام‌رسان") { screen = "messages"; render() })
+    }
+
+    private fun manageSellerOrder(order: JSONObject) {
+        val labels = arrayOf("تأیید و آماده‌سازی", "ارسال شد", "تحویل داده شد", "لغو سفارش")
+        val values = arrayOf("preparing", "shipped", "delivered", "cancelled")
+        android.app.AlertDialog.Builder(this).setTitle("مدیریت سفارش \${order.optString("code")}")
+            .setItems(labels) { _, selected ->
+                worker.execute {
+                    try {
+                        api("business/orders/\${order.optInt("id")}", "PATCH", JSONObject().put("status", values[selected]))
+                        runOnUiThread { Toast.makeText(this, "وضعیت سفارش به‌روز شد.", Toast.LENGTH_SHORT).show(); loadBusinessAccount() }
+                    } catch (e: Exception) {
+                        runOnUiThread { Toast.makeText(this, e.message ?: "تغییر وضعیت ناموفق بود", Toast.LENGTH_LONG).show() }
+                    }
+                }
+            }.setNegativeButton("بازگشت", null).show()
+    }
+
     private fun showSellerOrders(rows: JSONArray) {
         if (rows.length() == 0) {
             android.app.AlertDialog.Builder(this).setTitle("سفارش‌های شما").setMessage("هنوز سفارشی ثبت نشده است.")
@@ -1133,7 +1288,7 @@ class MainActivity : Activity() {
         box.addView(name); box.addView(price); box.addView(description); box.addView(stock)
         android.app.AlertDialog.Builder(this).setTitle("ثبت محصول تجاری").setView(box).setNegativeButton("لغو", null).setPositiveButton("ثبت محصول") { _, _ ->
             val payload = JSONObject().put("name", name.text.toString()).put("price", price.text.toString().toIntOrNull() ?: 0).put("description", description.text.toString()).put("stock", stock.text.toString().toIntOrNull() ?: 1)
-            worker.execute { try { api("business/products", "POST", payload); runOnUiThread { Toast.makeText(this, "محصول ثبت شد و در فروشگاه نمایش داده می‌شود.", Toast.LENGTH_LONG).show() } } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ثبت محصول ناموفق بود", Toast.LENGTH_LONG).show() } } }
+            worker.execute { try { api("business/products", "POST", payload); runOnUiThread { Toast.makeText(this, "محصول ثبت شد.", Toast.LENGTH_LONG).show(); loadBusinessAccount() } } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ثبت محصول ناموفق بود", Toast.LENGTH_LONG).show() } } }
         }.show()
     }
     private fun showBusinessSettings() {
@@ -1163,7 +1318,7 @@ class MainActivity : Activity() {
                     panel.addView(actionButton("🎁 شروع رایگان · ۷ روز") { requestBusiness("trial") })
                     panel.addView(actionButton("ثبت درخواست یک هفته · ۱۵۰ افغانی") { requestBusiness("week") })
                     panel.addView(actionButton("ثبت درخواست یک ماه · ۵۰۰ افغانی") { requestBusiness("month") })
-                    panel.addView(actionButton("🏪 پنل مدیریت فروشنده و سفارش‌ها") { loadBusinessAccount() })
+                    panel.addView(actionButton("🏪 باز کردن داشبورد حرفه‌ای فروشنده") { loadBusinessAccount() })
                     panel.addView(label("پس از ثبت درخواست پولی، پیام پرداخت برای مدیر فروشگاه باز می‌شود. حساب پس از تأیید مدیر فعال خواهد شد.", 11f, Color.GRAY))
                     android.app.AlertDialog.Builder(this).setTitle("🏪 حساب تجاری").setView(panel).setNegativeButton("بستن", null).show()
                 }
