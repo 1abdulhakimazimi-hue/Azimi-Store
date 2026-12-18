@@ -73,6 +73,8 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
+    private lateinit var searchBarView: LinearLayout
+    private lateinit var scrollContainer: ScrollView
     data class CartLine(val id: Int, val name: String, val price: Int, var qty: Int, val image: String?)
 
     override fun onBackPressed() {
@@ -162,7 +164,7 @@ class MainActivity : Activity() {
         })
         root.addView(header)
 
-        val searchBar = LinearLayout(this).apply {
+        searchBarView = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(12), dp(10), dp(12), dp(10)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(navy, navy2))
@@ -178,26 +180,26 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
-        searchBar.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
+        searchBarView.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
         val go = TextView(this).apply {
             text = "🔍"; textSize = 22f; gravity = Gravity.CENTER
             background = shape(gold, 28); setOnClickListener { searchText = search.text.toString(); productPage = 0; render() }
         }
-        searchBar.addView(go, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginStart = dp(6) })
-        root.addView(searchBar)
+        searchBarView.addView(go, LinearLayout.LayoutParams(dp(54), dp(48)).apply { marginStart = dp(6) })
+        root.addView(searchBarView)
 
         status = label("در حال دریافت محصولات...", 11f, Color.LTGRAY)
         status.setPadding(dp(14), dp(4), dp(14), dp(4))
         status.setBackgroundColor(navy)
         root.addView(status)
 
-        val scroll = ScrollView(this).apply { setFillViewport(true) }
+        scrollContainer = ScrollView(this).apply { setFillViewport(true); clipToPadding = false }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(14), dp(14), dp(14), dp(20))
         }
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        scrollContainer.addView(content)
+        root.addView(scrollContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -340,6 +342,8 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
+        searchBarView.visibility = if (screen == "messages") View.GONE else View.VISIBLE
+        status.visibility = if (screen == "messages") View.GONE else View.VISIBLE
         clear()
         when (screen) {
             "shop" -> renderShop()
@@ -354,6 +358,7 @@ class MainActivity : Activity() {
             "business" -> renderBusinessDashboard()
             "favorites" -> renderShop()
         }
+        if (screen == "messages" && chatThreadOpen) scrollContainer.post { scrollContainer.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun renderShop() {
@@ -709,22 +714,49 @@ class MainActivity : Activity() {
 
 
     private fun renderMessages() {
-        sectionTitle("💬 پیام‌رسان حرفه‌ای")
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(111, 12, 79), Color.rgb(190, 18, 117), Color.rgb(88, 23, 112))).apply {
+                cornerRadius = dp(25).toFloat()
+                setStroke(dp(1), Color.rgb(238, 170, 211))
+            }
+        }
+        val heroTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        val logo = TextView(this).apply {
+            text = "💬"; textSize = 27f; gravity = Gravity.CENTER
+            background = shape(Color.WHITE, 18)
+        }
+        heroTop.addView(logo, LinearLayout.LayoutParams(dp(54), dp(54)))
+        val heroText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(11), 0, 0, 0) }
+        heroText.addView(label("مرکز پیام‌رسان AZIMI", 18f, Color.WHITE, true))
+        heroText.addView(label("گفت‌وگوی مستقیم با فروشگاه و فروشندگان", 11f, Color.rgb(255, 222, 241)))
+        heroTop.addView(heroText, LinearLayout.LayoutParams(0, -2, 1f))
+        hero.addView(heroTop)
+        addGap(hero, 12)
+        val secure = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        secure.addView(label("● پیام‌رسان خصوصی", 11f, Color.rgb(198, 255, 220), true))
+        secure.addView(label("   •   ارسال متن، عکس و صدا", 11f, Color.WHITE))
+        hero.addView(secure)
+        content.addView(hero)
+        addGap(content, 12)
         if (customer == null) {
             val loginCard = card()
-            loginCard.addView(label("برای استفاده از پیام‌رسان، ابتدا وارد حساب خود شوید.", 15f, navy, true))
-            loginCard.addView(label("با فروشندگان حساب تجاری و پشتیبانی فروشگاه گفت‌وگوی خصوصی داشته باشید.", 12f, Color.GRAY))
+            loginCard.addView(label("برای استفاده از پیام‌رسان وارد حساب خود شوید.", 15f, navy, true))
+            loginCard.addView(label("پس از ورود می‌توانید با پشتیبانی یا فروشندگان فعال گفت‌وگو کنید.", 12f, Color.GRAY))
+            addGap(loginCard, 8)
+            loginCard.addView(actionButton("ورود یا ساخت حساب  ←") { screen = "account"; render() })
             content.addView(loginCard)
-            content.addView(actionButton("ورود یا ساخت حساب") { screen = "account"; render() })
             return
         }
-        val header = card()
-        header.addView(label("گفت‌وگوی امن فروشگاه عظیمی", 17f, navy, true))
-        header.addView(label("ارسال پیام متنی، عکس و پیام صوتی؛ پیام‌ها به حساب شما وصل است.", 11f, Color.GRAY))
-        content.addView(header)
         if (!chatMetaLoaded) {
+            val loading = card()
+            loading.addView(ProgressBar(this).apply { isIndeterminate = true })
+            loading.addView(label("در حال آماده‌سازی پیام‌رسان…", 13f, Color.GRAY, true))
+            content.addView(loading)
             chatMetaLoaded = true
-            content.addView(label("در حال دریافت فهرست فروشندگان…", 12f, Color.GRAY))
             worker.execute {
                 try {
                     val sellers = JSONArray(api("chat/sellers"))
@@ -738,75 +770,158 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         if (screen == "messages") {
                             chatMetaLoaded = false
-                            content.addView(actionButton("تلاش دوباره برای دریافت فروشندگان") { clear(); renderMessages() })
+                            content.addView(actionButton("اتصال ناموفق بود؛ تلاش دوباره") { clear(); renderMessages() })
                         }
                     }
                 }
             }
             return
         }
-        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        modes.addView(actionButton(if (chatMode == "customer") "● گفت‌وگوی مشتری" else "گفت‌وگوی مشتری") {
-            chatMode = "customer"; chatThreadOpen = false; render()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
-        if (chatBusinessAvailable) {
-            modes.addView(actionButton(if (chatMode == "seller") "● صندوق فروشنده" else "صندوق فروشنده") {
-                chatMode = "seller"; chatThreadOpen = false
-                worker.execute { try { chatInbox = JSONArray(api("chat/inbox")) } catch (_: Exception) {} ; runOnUiThread { if (screen == "messages") render() } }
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
-        }
-        content.addView(modes)
         if (!chatThreadOpen) {
+            val modes = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(dp(4), dp(4), dp(4), dp(4)); background = shape(Color.rgb(246, 230, 241), 18)
+            }
+            modes.addView(actionButton(if (chatMode == "customer") "● گفت‌وگوها" else "گفت‌وگوها") {
+                chatMode = "customer"; render()
+            }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(4) })
+            if (chatBusinessAvailable) {
+                modes.addView(actionButton(if (chatMode == "seller") "● صندوق فروشنده" else "صندوق فروشنده") {
+                    chatMode = "seller"
+                    worker.execute {
+                        try { chatInbox = JSONArray(api("chat/inbox")) } catch (_: Exception) {}
+                        runOnUiThread { if (screen == "messages") render() }
+                    }
+                }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(4) })
+            }
+            content.addView(modes)
+            addGap(content, 12)
             if (chatMode == "customer") {
-                content.addView(actionButton("🛟 گفت‌وگو با پشتیبانی فروشگاه") {
+                val support = card()
+                support.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.rgb(255, 255, 255), Color.rgb(255, 238, 247))).apply {
+                    cornerRadius = dp(20).toFloat(); setStroke(dp(1), Color.rgb(235, 180, 212))
+                }
+                val supportRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+                supportRow.addView(TextView(this).apply {
+                    text = "🎧"; textSize = 24f; gravity = Gravity.CENTER; background = shape(Color.rgb(250, 220, 237), 16)
+                }, LinearLayout.LayoutParams(dp(50), dp(50)))
+                val supportText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
+                supportText.addView(label("پشتیبانی فروشگاه", 15f, navy, true))
+                supportText.addView(label("برای پرسش‌ها و پیگیری سفارش", 11f, Color.GRAY))
+                supportRow.addView(supportText, LinearLayout.LayoutParams(0, -2, 1f))
+                support.addView(supportRow)
+                addGap(support, 8)
+                support.addView(actionButton("شروع گفت‌وگو با پشتیبانی  ←") {
                     chatSellerId = 0; chatSellerName = "پشتیبانی فروشگاه"; chatThreadOpen = true; loadChatThread()
                 })
+                content.addView(support)
                 sectionTitle("فروشندگان فعال")
-                if (chatSellers.length() == 0) content.addView(label("در حال حاضر فروشندهٔ فعال دیگری وجود ندارد.", 12f, Color.GRAY))
+                if (chatSellers.length() == 0) {
+                    val empty = card()
+                    empty.addView(label("فعلاً فروشندهٔ فعال دیگری برای گفت‌وگو موجود نیست.", 13f, Color.GRAY))
+                    content.addView(empty)
+                }
                 for (i in 0 until chatSellers.length()) {
                     val seller = chatSellers.optJSONObject(i) ?: continue
                     val item = card()
-                    item.addView(label("🏪 " + seller.optString("name"), 15f, navy, true))
-                    item.addView(label("گفت‌وگوی مستقیم با فروشنده", 11f, Color.GRAY))
-                    item.addView(actionButton("شروع گفت‌وگو  ←") {
+                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+                    row.addView(TextView(this).apply {
+                        text = "🏪"; textSize = 22f; gravity = Gravity.CENTER
+                        background = shape(Color.rgb(246, 229, 241), 16)
+                    }, LinearLayout.LayoutParams(dp(48), dp(48)))
+                    val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
+                    details.addView(label(seller.optString("name", "فروشگاه"), 14f, navy, true))
+                    details.addView(label("● آمادهٔ دریافت پیام", 10f, Color.rgb(22, 135, 80), true))
+                    row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                    item.addView(row)
+                    addGap(item, 8)
+                    item.addView(actionButton("ارسال پیام به فروشنده  ←") {
                         chatSellerId = seller.optInt("id")
                         chatSellerName = seller.optString("name", "فروشنده")
                         chatThreadOpen = true
                         loadChatThread()
                     })
-                    content.addView(item); addGap(content, 7)
+                    content.addView(item); addGap(content, 8)
                 }
             } else {
-                sectionTitle("صندوق پیام‌های مشتریان")
-                if (chatInbox.length() == 0) content.addView(label("هنوز گفت‌وگویی دریافت نکرده‌اید.", 13f, Color.GRAY))
+                val title = card()
+                title.addView(label("صندوق اختصاصی مشتریان", 16f, navy, true))
+                title.addView(label("پیام‌های دریافتی مربوط به حساب تجاری خودتان در این بخش نمایش داده می‌شود.", 11f, Color.GRAY))
+                content.addView(title)
+                sectionTitle("گفت‌وگوهای اخیر")
+                if (chatInbox.length() == 0) {
+                    val empty = card()
+                    empty.addView(label("هنوز پیامی دریافت نشده است.", 13f, Color.GRAY))
+                    empty.addView(label("وقتی مشتری به فروشگاه شما پیام بدهد، گفت‌وگو در این بخش ظاهر می‌شود.", 11f, Color.GRAY))
+                    content.addView(empty)
+                }
                 for (i in 0 until chatInbox.length()) {
                     val row = chatInbox.optJSONObject(i) ?: continue
                     val item = card()
-                    item.addView(label(row.optString("customerName", "مشتری"), 15f, navy, true))
-                    item.addView(label(row.optString("message", "پیام جدید"), 12f, Color.DKGRAY))
-                    item.addView(label("شماره: " + row.optString("phone") + "  |  پیام خوانده‌نشده: " + row.optInt("unread"), 10f, Color.GRAY))
-                    item.addView(actionButton("باز کردن گفت‌وگو") {
+                    val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+                    top.addView(TextView(this).apply {
+                        text = "👤"; textSize = 21f; gravity = Gravity.CENTER
+                        background = shape(Color.rgb(246, 229, 241), 16)
+                    }, LinearLayout.LayoutParams(dp(46), dp(46)))
+                    val who = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9), 0, 0, 0) }
+                    who.addView(label(row.optString("customerName", "مشتری"), 14f, navy, true))
+                    who.addView(label(row.optString("phone"), 10f, Color.GRAY))
+                    top.addView(who, LinearLayout.LayoutParams(0, -2, 1f))
+                    if (row.optInt("unread") > 0) top.addView(label(row.optInt("unread").toString(), 11f, Color.WHITE, true).apply {
+                        gravity = Gravity.CENTER; background = shape(Color.rgb(205, 20, 125), 30); setPadding(dp(9), dp(4), dp(9), dp(4))
+                    })
+                    item.addView(top)
+                    addGap(item, 8)
+                    item.addView(label(row.optString("message", "پیوست فرستاده شده است"), 12f, Color.DKGRAY))
+                    addGap(item, 7)
+                    item.addView(actionButton("باز کردن گفت‌وگو  ←") {
                         chatTargetCustomerId = row.optInt("customerId")
                         chatSellerName = row.optString("customerName", "مشتری")
                         chatThreadOpen = true
                         loadChatThread()
                     })
-                    content.addView(item); addGap(content, 7)
+                    content.addView(item); addGap(content, 8)
                 }
-                content.addView(actionButton("↻ تازه‌سازی صندوق") {
-                    worker.execute { try { chatInbox = JSONArray(api("chat/inbox")) } catch (_: Exception) {} ; runOnUiThread { if (screen == "messages") render() } }
+                content.addView(actionButton("↻ تازه‌سازی صندوق پیام‌ها") {
+                    worker.execute {
+                        try { chatInbox = JSONArray(api("chat/inbox")) } catch (_: Exception) {}
+                        runOnUiThread { if (screen == "messages") render() }
+                    }
                 })
             }
             return
         }
-        val conversationHeader = card()
-        conversationHeader.addView(label("گفت‌وگو با " + chatSellerName, 16f, navy, true))
-        conversationHeader.addView(label(if (chatMode == "seller") "پاسخ‌گویی به مشتری" else "پیام‌های شما و پاسخ فروشنده", 11f, Color.GRAY))
-        conversationHeader.addView(actionButton("← بازگشت به فهرست") { chatThreadOpen = false; render() })
-        content.addView(conversationHeader)
-        addGap(content, 6)
+
+        val conversation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+            background = shape(Color.WHITE, 19, Color.rgb(238, 190, 218), 1)
+        }
+        conversation.addView(TextView(this).apply {
+            text = if (chatMode == "seller") "👤" else if (chatSellerId == 0) "🎧" else "🏪"
+            textSize = 22f; gravity = Gravity.CENTER; background = shape(Color.rgb(248, 226, 241), 16)
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val person = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
+        person.addView(label(chatSellerName, 15f, navy, true))
+        person.addView(label(if (chatMode == "seller") "گفت‌وگو با مشتری" else "گفت‌وگوی خصوصی", 10f, Color.rgb(25, 135, 80), true))
+        conversation.addView(person, LinearLayout.LayoutParams(0, -2, 1f))
+        conversation.addView(label("←", 23f, navy, true).apply {
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setOnClickListener { chatThreadOpen = false; render() }
+        })
+        content.addView(conversation)
+        addGap(content, 8)
         content.addView(actionButton("↻ تازه‌سازی پیام‌ها") { loadChatThread() })
-        if (chatRows.length() == 0) content.addView(label("هنوز پیامی در این گفت‌وگو نیست. پیام نخست را بفرستید.", 12f, Color.GRAY))
+
+        if (chatRows.length() == 0) {
+            val empty = card()
+            empty.gravity = Gravity.CENTER
+            empty.addView(label("👋", 30f, navy, true).apply { gravity = Gravity.CENTER })
+            empty.addView(label("گفت‌وگو را شروع کنید", 14f, navy, true).apply { gravity = Gravity.CENTER })
+            empty.addView(label("پیام شما به‌صورت خصوصی ارسال می‌شود.", 11f, Color.GRAY).apply { gravity = Gravity.CENTER })
+            content.addView(empty); addGap(content, 8)
+        }
         for (i in 0 until chatRows.length()) {
             val row = chatRows.optJSONObject(i) ?: continue
             val sender = row.optString("senderRole")
@@ -814,7 +929,12 @@ class MainActivity : Activity() {
             val bubble = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(13), dp(10), dp(13), dp(9))
-                background = shape(if (mine) Color.rgb(250,224,240) else Color.WHITE, 18, if (mine) Color.rgb(239,150,200) else Color.rgb(225,210,220), 1)
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    if (mine) intArrayOf(Color.rgb(255, 224, 242), Color.rgb(249, 207, 231))
+                    else intArrayOf(Color.WHITE, Color.rgb(250, 246, 249))).apply {
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), if (mine) Color.rgb(239, 177, 214) else Color.rgb(231, 220, 229))
+                }
                 elevation = dp(1).toFloat()
             }
             val text = row.optString("message")
@@ -825,41 +945,49 @@ class MainActivity : Activity() {
                     val bytes = Base64.decode(media.substringAfter(","), Base64.DEFAULT)
                     val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                     if (bitmap != null) bubble.addView(ImageView(this).apply {
-                        setImageBitmap(bitmap); adjustViewBounds = true; maxHeight = dp(220)
+                        setImageBitmap(bitmap); adjustViewBounds = true; maxHeight = dp(230)
+                        scaleType = ImageView.ScaleType.CENTER_CROP
                         setOnClickListener { showFullScreenImage(drawable) }
                     })
                 } catch (_: Exception) {}
             } else if (media.startsWith("data:audio/")) {
-                bubble.addView(actionButton("▶ پخش پیام صوتی") { playVoiceMessage(media) })
+                bubble.addView(actionButton("▶  پخش پیام صوتی") { playVoiceMessage(media) })
             }
-            bubble.addView(label(row.optString("createdAt").replace("T", " ").take(16), 9f, Color.GRAY))
+            val stamp = row.optString("createdAt").replace("T", " ").take(16)
+            bubble.addView(label((if (mine) "شما  ·  " else if (sender == "admin") "پشتیبانی  ·  " else "طرف گفت‌وگو  ·  ") + stamp, 9f, Color.GRAY))
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = if (mine) Gravity.END else Gravity.START
             }
-            line.addView(bubble, LinearLayout.LayoutParams(dp(292), -2))
-            content.addView(line); addGap(content, 6)
+            line.addView(bubble, LinearLayout.LayoutParams(dp(300), -2))
+            content.addView(line); addGap(content, 7)
         }
         val composer = card()
+        composer.background = shape(Color.WHITE, 21, Color.rgb(232, 190, 216), 1)
+        composer.addView(label("پیام تازه", 13f, navy, true))
         val message = EditText(this).apply {
-            hint = "پیام خود را بنویسید…"
-            textSize = 14f; minLines = 2; maxLines = 4; gravity = Gravity.TOP
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = shape(Color.rgb(255,250,253), 16, Color.rgb(235,190,215), 1)
+            hint = "پیام خود را اینجا بنویسید…"
+            textSize = 14f; minLines = 2; maxLines = 5; gravity = Gravity.TOP
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setTextColor(ink); setHintTextColor(Color.GRAY)
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+            background = shape(Color.rgb(255, 249, 253), 15, Color.rgb(240, 218, 233), 1)
         }
-        composer.addView(message)
+        composer.addView(message, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+        addGap(composer, 8)
         val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
-        tools.addView(actionButton("📷 عکس") { chooseChatAttachment("image") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
-        tools.addView(actionButton(if (isRecordingVoice) "⏹ پایان ضبط" else "🎙 صدا") {
+        tools.addView(actionButton("📷  عکس") { chooseChatAttachment("image") }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
+        tools.addView(actionButton(if (isRecordingVoice) "⏹ پایان ضبط" else "🎙  پیام صوتی") {
             if (isRecordingVoice) stopVoiceRecording() else startVoiceRecording()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) })
         composer.addView(tools)
-        composer.addView(label(if (pendingMediaData == null) "پیوستی انتخاب نشده" else "پیوست آماده ارسال است", 10f, Color.GRAY))
-        composer.addView(actionButton(if (isSendingMessage) "در حال ارسال…" else "ارسال پیام  ➤") {
+        composer.addView(label(if (pendingMediaData == null) "پیوستی انتخاب نشده" else "✓ پیوست آمادهٔ ارسال است", 10f,
+            if (pendingMediaData == null) Color.GRAY else Color.rgb(20, 135, 75), true).apply { setPadding(0, dp(6), 0, dp(4)) })
+        composer.addView(actionButton(if (isSendingMessage) "در حال ارسال پیام…" else "ارسال پیام  ➤") {
             if (isSendingMessage) return@actionButton
             val text = message.text.toString().trim()
             if (text.isEmpty() && pendingMediaData == null) {
-                Toast.makeText(this, "متن یا پیوست انتخاب کنید.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "متن پیام یا یک پیوست انتخاب کنید.", Toast.LENGTH_SHORT).show()
             } else {
                 isSendingMessage = true
                 val payload = JSONObject().put("message", text)
@@ -872,7 +1000,7 @@ class MainActivity : Activity() {
                         pendingMediaData = null; pendingMediaType = null
                         runOnUiThread {
                             isSendingMessage = false
-                            Toast.makeText(this, "پیام ارسال شد.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, "پیام با موفقیت ارسال شد.", Toast.LENGTH_SHORT).show()
                             loadChatThread()
                         }
                     } catch (e: Exception) {
