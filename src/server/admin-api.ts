@@ -403,7 +403,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const mediaDataUrl = typeof d.mediaDataUrl === "string" ? d.mediaDataUrl : null;
         const mediaType = d.mediaType === "image" || d.mediaType === "audio" ? d.mediaType : null;
         if (!message && !mediaDataUrl) return fail("MESSAGE_FIELDS_REQUIRED");
-        if (mediaDataUrl && (mediaDataUrl.length > 2_500_000 || !/^data:(image\\/(jpeg|png|webp)|audio\\/(webm|ogg|mp4|mpeg|wav));base64,/.test(mediaDataUrl))) return fail("INVALID_ATTACHMENT", 413);
+        if (mediaDataUrl && (mediaDataUrl.length > 2_500_000 || !/^data:(image\/(jpeg|png|webp)|audio\/(webm|ogg|mp4|mpeg|wav));base64,/.test(mediaDataUrl))) return fail("INVALID_ATTACHMENT", 413);
         const [row] = await db.insert(chatMessages).values({ customerId, senderRole: "admin", message, mediaDataUrl, mediaType }).returning();
         return json(row);
       }
