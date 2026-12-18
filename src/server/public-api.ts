@@ -401,16 +401,12 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       }
       if (m === "POST") {
         const d = await body(req);
-        if (d.plan === "trial") {
-          const [current] = await db.select({ businessTrialUsed: customers.businessTrialUsed, businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
-          if (!current || current.businessTrialUsed) return fail("BUSINESS_TRIAL_ALREADY_USED", 409);
-          if (current.businessStatus === "active" && current.businessExpiresAt && current.businessExpiresAt > new Date()) return fail("BUSINESS_ALREADY_ACTIVE", 409);
-          const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-          await db.update(customers).set({ businessStatus: "active", businessTrialUsed: true, businessExpiresAt: expiresAt, businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
-          return json({ ok: true, status: "active", trial: true, businessExpiresAt: expiresAt });
-        }
+        const [current] = await db.select({ businessTrialUsed: customers.businessTrialUsed, businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+        if (d.plan === "trial" && (!current || current.businessTrialUsed)) return fail("BUSINESS_TRIAL_ALREADY_USED", 409);
+        if (current?.businessStatus === "active" && current.businessExpiresAt && current.businessExpiresAt > new Date()) return fail("BUSINESS_ALREADY_ACTIVE", 409);
+        if (!["trial", "week", "month"].includes(String(d.plan))) return fail("INVALID_BUSINESS_PLAN");
         await db.update(customers).set({ businessStatus: "pending", businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
-        return json({ ok: true, status: "pending" });
+        return json({ ok: true, status: "pending", requestedPlan: d.plan });
       }
     }
 
