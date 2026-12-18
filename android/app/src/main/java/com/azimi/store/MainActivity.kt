@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
 import android.graphics.drawable.GradientDrawable
 import android.content.Intent
 import android.net.Uri
@@ -736,7 +737,7 @@ class MainActivity : Activity() {
                                 if (bitmap != null) mine.addView(ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true; maxHeight = dp(220) })
                             } catch (_: Exception) {}
                         } else if (media.startsWith("data:audio/")) {
-                            mine.addView(label("🎙 پیام صوتی پیوست شده است.", 13f, Color.rgb(25,112,70), true))
+                            mine.addView(actionButton("▶ پخش پیام صوتی") { playVoiceMessage(media) })
                         }
                         val reply = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.WHITE, 18, Color.rgb(235,220,230), 1) }
                         reply.addView(label("فروشگاه عظیمی", 11f, Color.rgb(170,20,110), true))
@@ -747,6 +748,21 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 if (customer != null) runOnUiThread { if (screen == "messages") Toast.makeText(this, "برای دیدن پاسخ‌ها وارد حساب شوید", Toast.LENGTH_SHORT).show() }
             }
+        }
+    }
+
+    private fun playVoiceMessage(dataUrl: String) {
+        try {
+            val bytes = Base64.decode(dataUrl.substringAfter(","), Base64.DEFAULT)
+            val audioFile = File.createTempFile("azimi-voice-", ".m4a", cacheDir)
+            audioFile.writeBytes(bytes)
+            val player = MediaPlayer()
+            player.setDataSource(audioFile.absolutePath)
+            player.setOnCompletionListener { it.release(); audioFile.delete() }
+            player.prepare()
+            player.start()
+        } catch (_: Exception) {
+            Toast.makeText(this, "پخش پیام صوتی ممکن نشد.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -848,7 +864,15 @@ class MainActivity : Activity() {
                     val text = URLEncoder.encode("سلام، من ${customer?.optString("name", "")} هستم. برای حساب تجاری فروشگاه عظیمی درخواست ${amount} دارم. لطفاً روش پرداخت را بفرستید.", "UTF-8")
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phone?text=$text"))) } catch (_: Exception) {}
                 }
-            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ثبت درخواست ناموفق بود", Toast.LENGTH_LONG).show() } }
+            } catch (e: Exception) {
+                val raw = e.message ?: ""
+                val message = when {
+                    raw.contains("BUSINESS_TRIAL_ALREADY_USED") -> "دوره رایگان قبلاً استفاده شده است."
+                    raw.contains("BUSINESS_ALREADY_ACTIVE") -> "حساب تجاری شما هم‌اکنون فعال است."
+                    else -> raw.ifBlank { "ثبت درخواست ناموفق بود" }
+                }
+                runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+            }
         }
     }
 
