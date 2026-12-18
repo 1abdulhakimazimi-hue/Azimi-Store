@@ -5,6 +5,7 @@ import {
   categories,
   coupons,
   customers,
+  customerSessions,
   customerMessages,
   images,
   manualSales,
@@ -17,6 +18,7 @@ import {
 import {
   ADMIN_COOKIE,
   checkAdminPassword,
+  hashPassword,
   clearRate,
   cookieOpts,
   makeAdminToken,
@@ -305,6 +307,17 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
 
     if (a === "customers" && b && m === "PATCH") {
       const d = await body(req);
+      if (typeof d.newPassword === "string") {
+        if (!/^\\d{8}$/.test(d.newPassword)) return fail("PASSWORD_MUST_BE_8_DIGITS");
+        const customerId = Number(b);
+        const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
+        if (!customer) return fail("NOT_FOUND", 404);
+        await db.transaction(async (tx) => {
+          await tx.update(customers).set({ passwordHash: hashPassword(d.newPassword as string) }).where(eq(customers.id, customerId));
+          await tx.delete(customerSessions).where(eq(customerSessions.customerId, customerId));
+        });
+        return json({ ok: true });
+      }
       if (d.businessPlan === "week" || d.businessPlan === "month" || d.businessPlan === "trial") {
         if (d.businessPlan === "trial") {
           const [current] = await db.select({ businessTrialUsed: customers.businessTrialUsed, businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, Number(b))).limit(1);
