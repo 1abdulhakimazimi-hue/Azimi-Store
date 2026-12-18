@@ -13,13 +13,13 @@ export default function ProductCard({ p }: { p: Product }) {
   const soldOut = p.stock <= 0;
 
   return (
-    <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-navy-100/90 bg-white shadow-[0_8px_28px_-20px_rgba(11,27,67,.55)] transition duration-300 hover:-translate-y-1 hover:border-gold-300 hover:shadow-[0_18px_38px_-18px_rgba(11,27,67,.28)] sm:rounded-3xl">
+    <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-navy-100/90 bg-white shadow-[0_8px_28px_-20px_rgba(11,27,67,.55)] transition-colors duration-200 hover:border-gold-300 sm:rounded-3xl">
       <div className="relative isolate overflow-hidden bg-gradient-to-br from-navy-50 via-white to-gold-50">
         <Link href={"/product/" + p.id} className="block overflow-hidden">
           <Img
             src={p.images[0]}
             alt={name}
-            className="aspect-square w-full object-contain p-2 transition duration-500 group-hover:scale-[1.06] sm:p-3"
+            className="aspect-square w-full object-contain p-2 sm:p-3"
           />
         </Link>
 
@@ -34,7 +34,7 @@ export default function ProductCard({ p }: { p: Product }) {
           onClick={() => toggleWish(p.id)}
           aria-label={t("wishlist")}
           aria-pressed={wished}
-          className="absolute end-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border border-white/80 bg-white/95 text-xl shadow-lg backdrop-blur transition hover:scale-110 sm:end-3 sm:top-3"
+          className="absolute end-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border border-white/80 bg-white/95 text-xl shadow-lg backdrop-blur transition-colors sm:end-3 sm:top-3"
         >
           <span className={wished ? "text-red-500" : "text-navy-400"}>{wished ? "♥" : "♡"}</span>
         </button>
