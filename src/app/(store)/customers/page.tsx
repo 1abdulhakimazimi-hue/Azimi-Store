@@ -49,7 +49,7 @@ export default function CustomersPage() {
           <p className="mt-3 max-w-2xl text-sm leading-7 text-white/75 sm:text-base">با مشتریان دیگر آشنا شوید، پروفایل عمومی‌شان را ببینید و جایگاه خود را در جمع مشتریان دنبال کنید.</p>
           <div className="mt-7 grid max-w-xl grid-cols-2 gap-3">
             <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-              <div className="text-xs text-gold-200">تعداد مشتریان فعال</div>
+              <div className="text-xs text-gold-200">مشتریان در فهرست</div>
               <div className="mt-1 text-3xl font-black">{rows ? n(rows.length) : "—"}</div>
             </div>
             <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
