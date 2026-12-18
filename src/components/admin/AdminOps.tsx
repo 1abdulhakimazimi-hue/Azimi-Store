@@ -381,30 +381,43 @@ export function MessagesAdmin({notify}:{notify:(m:string)=>void}){
  const [selected,setSelected]=useState<{customerId:number;sellerId:number|null}|null>(null);
  const [thread,setThread]=useState<AdminChatRow[]>([]);
  const [answer,setAnswer]=useState("");
+ const [query,setQuery]=useState("");
  const [busy,setBusy]=useState(false);
- const load=useCallback(async()=>{const r=await adm<AdminChatRow[]>("/chat");if(Array.isArray(r.data))setRows(r.data);},[]);
- const loadThread=useCallback(async(id:number,sellerId:number|null)=>{const r=await adm<AdminChatRow[]>(`/chat/${id}${sellerId?"?sellerId="+sellerId:""}`);if(Array.isArray(r.data))setThread(r.data);},[]);
+ const load=useCallback(async()=>{const r=await adm<AdminChatRow[]>("/chat");if(Array.isArray(r.data))setRows(r.data);else notify("بارگذاری گفتگوها انجام نشد");},[notify]);
+ const loadThread=useCallback(async(id:number,sellerId:number|null)=>{const path="/chat/"+id+(sellerId?"?sellerId="+sellerId:"");const r=await adm<AdminChatRow[]>(path);if(Array.isArray(r.data))setThread(r.data);},[]);
  useEffect(()=>{load();const t=setInterval(load,10000);return()=>clearInterval(t);},[load]);
- useEffect(()=>{if(!selected)return;loadThread(selected.customerId,selected.sellerId);const t=setInterval(()=>loadThread(selected.customerId,selected.sellerId),5000);return()=>clearInterval(t);},[selected,loadThread]);
+ useEffect(()=>{if(!selected){setThread([]);return;}loadThread(selected.customerId,selected.sellerId);const t=setInterval(()=>loadThread(selected.customerId,selected.sellerId),5000);return()=>clearInterval(t);},[selected,loadThread]);
  const conversations=Array.from(new Map(rows.map(r=>[r.customerId+":"+(r.sellerCustomerId||0),r])).values());
+ const shown=conversations.filter(c=>(c.customerName+" "+c.phone+" "+c.message).toLowerCase().includes(query.trim().toLowerCase()));
+ const active=selected?conversations.find(c=>c.customerId===selected.customerId&&c.sellerCustomerId===selected.sellerId):null;
  const send=async()=>{if(!selected||!answer.trim()||busy)return;setBusy(true);const suffix=selected.sellerId?"?sellerId="+selected.sellerId:"";const r=await adm("/chat/"+selected.customerId+suffix,{method:"POST",body:{message:answer.trim()}});setBusy(false);if(!r.ok){notify("ارسال پاسخ ناموفق بود");return;}setAnswer("");await loadThread(selected.customerId,selected.sellerId);await load();};
- return <div className="grid gap-4 md:grid-cols-[280px_1fr]">
-  <div className="card space-y-2 p-3"><div className="flex items-center justify-between"><b>💬 گفتگوها</b><button onClick={load}>↻</button></div>
-   {conversations.map(c=><button key={c.customerId+":"+(c.sellerCustomerId||0)} onClick={()=>setSelected({customerId:c.customerId,sellerId:c.sellerCustomerId})} className={`w-full rounded-xl p-3 text-start ${selected?.customerId===c.customerId&&selected?.sellerId===c.sellerCustomerId?"bg-navy-900 text-white":"bg-slate-50"}`}>
-    <div className="flex justify-between gap-2"><b>{c.customerName}</b><span className="text-[10px] opacity-70">{faDate(c.createdAt)}</span></div>
-    <div dir="ltr" className="text-xs opacity-70">{c.phone}</div>
-    <div className="mt-1 text-[10px] text-emerald-700">{c.sellerCustomerId?"گفتگوی فروشنده تجاری شماره "+faNum(c.sellerCustomerId):"پشتیبانی فروشگاه"}</div>
-    <div className="mt-1 truncate text-xs">{c.message||"عکس یا پیام صوتی"}</div>
-   </button>)}
-   {!conversations.length&&<p className="py-8 text-center text-sm text-navy-400">هنوز گفتگویی ثبت نشده است.</p>}
-  </div>
-  <div className="card flex min-h-[65vh] flex-col p-3">
-   {!selected?<div className="m-auto text-center text-navy-400">یک گفت‌وگو را انتخاب کن.</div>:<>
-    <div className="border-b pb-3"><b>{thread[0]?.customerName||conversations.find(x=>x.customerId===selected.customerId)?.customerName||"مشتری"}</b><div className="text-xs text-slate-500">{selected.sellerId?"حساب تجاری شماره "+faNum(selected.sellerId):"پشتیبانی فروشگاه"}</div></div>
-    <div className="flex-1 space-y-3 overflow-y-auto py-3">{thread.map(m=><div key={m.id} className={`flex ${m.senderRole==="customer"?"justify-end":"justify-start"}`}><div className="max-w-[85%] rounded-2xl bg-slate-100 p-3 text-sm">{m.message}{m.mediaDataUrl&&m.mediaType==="image"&&<img src={m.mediaDataUrl} alt="عکس پیام" className="mt-2 max-h-60 rounded-lg"/>}{m.mediaDataUrl&&m.mediaType==="audio"&&<audio controls src={m.mediaDataUrl} className="mt-2 max-w-full"/>}<div className="mt-1 text-end text-[10px] text-slate-400">{faDate(m.createdAt)}</div></div></div>)}</div>
-    <div className="flex gap-2 border-t pt-3"><textarea value={answer} onChange={e=>setAnswer(e.target.value)} rows={2} className="field min-h-12 flex-1" placeholder="پاسخ را بنویس…"/><button onClick={send} disabled={busy||!answer.trim()} className="btn-gold rounded-xl px-5">{busy?"…":"ارسال"}</button></div>
+ const time=(v:string)=>{try{return new Date(v).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});}catch{return "";}}
+ return <div className="grid gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
+  <aside className="overflow-hidden rounded-[1.6rem] border border-slate-200 bg-white shadow-sm">
+   <div className="bg-gradient-to-l from-[#101d38] to-[#263d63] p-5 text-white">
+    <div className="flex items-center justify-between"><div><p className="text-[10px] font-bold tracking-[.18em] text-amber-200">AZIMI STORE</p><h2 className="mt-1 text-lg font-black">مرکز پیام‌ها</h2></div><span className="grid h-11 w-11 place-items-center rounded-2xl border border-white/15 bg-white/10 text-2xl">✉</span></div>
+    <div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-xl bg-white/10 p-3"><small className="text-[10px] text-blue-100">کل گفتگوها</small><b className="mt-1 block text-xl">{faNum(conversations.length)}</b></div><div className="rounded-xl bg-white/10 p-3"><small className="text-[10px] text-blue-100">پیام‌های ثبت‌شده</small><b className="mt-1 block text-xl">{faNum(rows.length)}</b></div></div>
+   </div>
+   <div className="border-b border-slate-100 p-3"><div className="relative"><span className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pe-3 ps-9 text-sm outline-none transition focus:border-amber-400 focus:bg-white" placeholder="جست‌وجوی نام یا شماره…"/></div><button onClick={load} className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition hover:border-amber-300 hover:bg-amber-50">↻ تازه‌سازی گفتگوها</button></div>
+   <div className="max-h-[62vh] space-y-1 overflow-y-auto p-2">
+    {shown.map(c=>{const activeRow=selected?.customerId===c.customerId&&selected?.sellerId===c.sellerCustomerId;return <button key={c.customerId+":"+(c.sellerCustomerId||0)} onClick={()=>setSelected({customerId:c.customerId,sellerId:c.sellerCustomerId})} className={"w-full rounded-2xl border p-3 text-start transition "+(activeRow?"border-amber-300 bg-amber-50 shadow-sm":"border-transparent hover:border-slate-200 hover:bg-slate-50")}>
+     <div className="flex items-center gap-3"><span className={"grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-lg font-black "+(activeRow?"bg-[#152746] text-amber-200":"bg-slate-100 text-slate-600")}>{c.customerName?.trim()?.slice(0,1)||"؟"}</span><span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{c.customerName}</b><small dir="ltr" className="mt-0.5 block text-start text-[11px] text-slate-400">{c.phone}</small></span><small className="shrink-0 text-[10px] text-slate-400">{time(c.createdAt)}</small></div>
+     <div className="mt-2 flex items-center justify-between gap-2"><span className={"rounded-full px-2.5 py-1 text-[10px] font-bold "+(c.sellerCustomerId?"bg-sky-50 text-sky-700":"bg-violet-50 text-violet-700")}>{c.sellerCustomerId?"گفتگوی فروشنده":"پشتیبانی فروشگاه"}</span><span className="max-w-[55%] truncate text-[11px] text-slate-500">{c.message||"رسانهٔ پیوست‌شده"}</span></div>
+    </button>;})}
+    {!shown.length&&<div className="px-4 py-12 text-center"><div className="text-3xl">📭</div><p className="mt-2 text-sm font-bold text-slate-600">گفتگویی پیدا نشد</p><p className="mt-1 text-xs text-slate-400">با دریافت پیام تازه، گفتگو اینجا نمایش داده می‌شود.</p></div>}
+   </div>
+  </aside>
+  <section className="flex min-h-[68vh] flex-col overflow-hidden rounded-[1.6rem] border border-slate-200 bg-white shadow-sm">
+   {!selected?<div className="grid flex-1 place-items-center bg-[radial-gradient(circle_at_top,_#fff7e6,_#f8fafc_55%)] p-8 text-center"><div><span className="mx-auto grid h-20 w-20 place-items-center rounded-[1.8rem] bg-[#152746] text-4xl text-amber-200 shadow-lg">💬</span><h3 className="mt-5 text-xl font-black text-slate-800">مدیریت گفتگوهای فروشگاه</h3><p className="mt-2 max-w-sm text-sm leading-7 text-slate-500">از فهرست کناری یک گفتگو را انتخاب کنید تا پیام‌ها را ببینید و پاسخ بدهید.</p></div></div>:<>
+    <header className="flex items-center gap-3 border-b border-slate-100 bg-white p-4 sm:p-5"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#152746] text-xl font-black text-amber-200">{(active?.customerName||thread[0]?.customerName||"م").slice(0,1)}</span><div className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{active?.customerName||thread[0]?.customerName||"گفتگوی مشتری"}</b><small dir="ltr" className="mt-1 block text-start text-xs text-slate-400">{active?.phone||""}</small></div><span className={"rounded-full px-3 py-1.5 text-[10px] font-bold "+(selected.sellerId?"bg-sky-50 text-sky-700":"bg-violet-50 text-violet-700")}>{selected.sellerId?"گفتگوی حساب تجاری":"پشتیبانی عمومی"}</span><button onClick={()=>loadThread(selected.customerId,selected.sellerId)} title="تازه‌سازی" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-lg text-slate-500 hover:bg-amber-50">↻</button></header>
+    <div className="flex-1 space-y-3 overflow-y-auto bg-[radial-gradient(circle_at_top,_#fff_0,_#f1f5f9_70%)] p-3 sm:p-5">
+     <div className="mx-auto mb-4 w-fit rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] text-slate-400">تاریخچهٔ همین گفتگو</div>
+     {thread.map(m=>{const mine=m.senderRole!=="customer";return <div key={m.id} className={"flex "+(mine?"justify-start":"justify-end")}><div className={"max-w-[88%] rounded-2xl px-4 py-3 text-sm shadow-sm sm:max-w-[75%] "+(mine?"rounded-tl-md bg-[#172a49] text-white":"rounded-tr-md border border-slate-100 bg-white text-slate-800")}>{m.message&&<p className="whitespace-pre-wrap break-words leading-7">{m.message}</p>}{m.mediaDataUrl&&m.mediaType==="image"&&<img src={m.mediaDataUrl} alt="عکس پیام" className="mt-2 max-h-64 rounded-xl object-contain"/>}{m.mediaDataUrl&&m.mediaType==="audio"&&<audio controls src={m.mediaDataUrl} className="mt-2 max-w-full"/>}<div className={"mt-2 text-end text-[10px] "+(mine?"text-blue-200":"text-slate-400")}>{time(m.createdAt)} · {mine?"پاسخ فروشگاه":"مشتری"}</div></div></div>;})}
+     {!thread.length&&<div className="grid min-h-[30vh] place-items-center text-center"><div><div className="text-4xl">👋</div><p className="mt-3 font-bold text-slate-700">هنوز پیامی در این گفتگو نیست</p></div></div>}
+    </div>
+    <footer className="border-t border-slate-100 bg-white p-3 sm:p-4"><textarea value={answer} onChange={e=>setAnswer(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} rows={2} className="min-h-14 w-full resize-y rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-amber-400 focus:bg-white" placeholder="پاسخ خود را بنویسید… (Enter برای ارسال، Shift+Enter برای خط جدید)"/><div className="mt-2 flex items-center justify-between gap-2"><small className="text-[10px] text-slate-400">پاسخ شما به همین گفتگوی انتخاب‌شده فرستاده می‌شود.</small><button onClick={send} disabled={busy||!answer.trim()} className="rounded-xl bg-gradient-to-l from-amber-400 to-yellow-300 px-5 py-2.5 text-sm font-black text-[#172a49] shadow-sm transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50">{busy?"در حال ارسال…":"ارسال پاسخ  ➤"}</button></div></footer>
    </>}
-  </div>
+  </section>
  </div>;
 }
 
