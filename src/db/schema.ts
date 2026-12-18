@@ -62,9 +62,10 @@ export const products = pgTable(
     images: jsonb("images").$type<string[]>().default([]).notNull(),
     featured: boolean("featured").default(false).notNull(),
     active: boolean("active").default(true).notNull(),
+    sellerCustomerId: integer("seller_customer_id").references(() => customers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (t) => [index("products_category_idx").on(t.categoryId)],
+  (t) => [index("products_category_idx").on(t.categoryId), index("products_seller_idx").on(t.sellerCustomerId)],
 );
 
 export const customers = pgTable("customers", {
@@ -75,6 +76,9 @@ export const customers = pgTable("customers", {
   passwordHash: text("password_hash").notNull(),
   points: integer("points").default(0).notNull(),
   active: boolean("active").default(true).notNull(),
+  businessStatus: text("business_status").default("none").notNull(),
+  businessRequestedAt: timestamp("business_requested_at"),
+  businessExpiresAt: timestamp("business_expires_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
