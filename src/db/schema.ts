@@ -113,6 +113,7 @@ export const orders = pgTable(
     customerId: integer("customer_id").references(() => customers.id, {
       onDelete: "set null",
     }),
+    sellerCustomerId: integer("seller_customer_id").references(() => customers.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     phone: text("phone").notNull(),
     address: text("address").notNull(),
@@ -129,7 +130,7 @@ export const orders = pgTable(
     paymentRef: text("payment_ref"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (t) => [index("orders_customer_idx").on(t.customerId)],
+  (t) => [index("orders_customer_idx").on(t.customerId), index("orders_seller_idx").on(t.sellerCustomerId)],
 );
 
 export const reviews = pgTable(
