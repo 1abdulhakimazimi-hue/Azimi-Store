@@ -466,15 +466,19 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const customerName = str(d.name, 100) || cu?.name || "";
       const phone = normPhone(str(d.phone, 20) || cu?.phone || "");
       const message = str(d.message, 2000);
-      if (customerName.length < 2 || phone.length < 9 || message.length < 2) return fail("MESSAGE_FIELDS_REQUIRED");
+      const mediaDataUrl = typeof d.mediaDataUrl === "string" ? d.mediaDataUrl : null;
+      const mediaType = d.mediaType === "image" || d.mediaType === "audio" ? d.mediaType : null;
+      if (mediaDataUrl && mediaDataUrl.length > 3_500_000) return fail("ATTACHMENT_TOO_LARGE", 413);
+      if (customerName.length < 2 || phone.length < 9 || (message.length < 2 && !mediaDataUrl)) return fail("MESSAGE_FIELDS_REQUIRED");
+      if (mediaDataUrl && !mediaDataUrl.startsWith("data:")) return fail("INVALID_ATTACHMENT");
       if (!rateLimit(`message:${clientIp(req)}`, 15, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
-      const [row] = await db.insert(customerMessages).values({ customerId: cu?.id ?? null, customerName, phone, message }).returning({ id: customerMessages.id });
+      const [row] = await db.insert(customerMessages).values({ customerId: cu?.id ?? null, customerName, phone, message: message || (mediaType === "image" ? "عکس فرستاد" : "پیام صوتی فرستاد"), mediaDataUrl, mediaType }).returning({ id: customerMessages.id });
       return json({ ok: true, id: row.id });
     }
     if (a === "messages" && m === "GET") {
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
-      return json(await db.select({ id: customerMessages.id, message: customerMessages.message, reply: customerMessages.reply, status: customerMessages.status, createdAt: customerMessages.createdAt }).from(customerMessages).where(eq(customerMessages.customerId, cu.id)).orderBy(desc(customerMessages.createdAt)).limit(50));
+      return json(await db.select({ id: customerMessages.id, message: customerMessages.message, reply: customerMessages.reply, mediaDataUrl: customerMessages.mediaDataUrl, mediaType: customerMessages.mediaType, status: customerMessages.status, createdAt: customerMessages.createdAt }).from(customerMessages).where(eq(customerMessages.customerId, cu.id)).orderBy(desc(customerMessages.createdAt)).limit(50));
     }
 
     /* ---------- اعلان‌ها ---------- */
