@@ -25,7 +25,7 @@ export default function ProductCard({ p }: { p: Product }) {
 
         {p.discountPercent > 0 && (
           <span className="absolute start-2 top-2 rounded-full bg-gradient-to-r from-red-600 to-rose-500 px-2.5 py-1 text-[11px] font-black text-white shadow-lg sm:start-3 sm:top-3 sm:text-xs">
-            {n(p.discountPercent)}٪ تخفیف
+            {n(p.discountPercent)}٪ {t("off")}
           </span>
         )}
 
