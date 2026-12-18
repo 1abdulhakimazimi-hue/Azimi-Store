@@ -36,6 +36,7 @@ function Header() {
     { href: "/track", label: t("track") },
     { href: "/customers", label: "👥 مشتریان" },
     { href: "/messages", label: "💬 پیام‌رسان" },
+    { href: "/business/dashboard", label: "🏪 حساب تجاری" },
   ];
 
   const iconBtn = "relative flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-700 transition hover:bg-orange-50 hover:text-[#e65b00]";
@@ -152,6 +153,7 @@ function Footer() {
             <li><Link href="/shop?sale=1" className="hover:text-gold-300">{t("offers")}</Link></li>
             <li><Link href="/track" className="hover:text-gold-300">{t("track")}</Link></li>
             <li><Link href="/account" className="hover:text-gold-300">{t("account")}</Link></li>
+            <li><Link href="/business/dashboard" className="hover:text-orange-300">🏪 حساب تجاری / پنل فروشنده</Link></li>
             <li><Link href="/settings" className="hover:text-gold-300">⚙️ تنظیمات فروشگاه</Link></li>
             <li><Link href="/admin" className="hover:text-gold-300">{t("admin_panel")}</Link></li>
           </ul>
