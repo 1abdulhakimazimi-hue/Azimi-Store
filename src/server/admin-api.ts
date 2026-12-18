@@ -253,6 +253,9 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           points: customers.points,
           createdAt: customers.createdAt,
           active: customers.active,
+          businessStatus: customers.businessStatus,
+          businessExpiresAt: customers.businessExpiresAt,
+          businessRequestedAt: customers.businessRequestedAt,
           orders: sql<number>`(select count(*)::int from orders o where o.customer_id = ${customers.id})`,
           totalSpent: sql<number>`(select coalesce(sum(o.total),0)::int from orders o where o.customer_id = ${customers.id} and o.status <> 'cancelled')`,
         })
@@ -301,6 +304,16 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
 
     if (a === "customers" && b && m === "PATCH") {
       const d = await body(req);
+      if (d.businessPlan === "week" || d.businessPlan === "month") {
+        const days = d.businessPlan === "week" ? 7 : 30;
+        const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+        await db.update(customers).set({ businessStatus: "active", businessExpiresAt: expiresAt }).where(eq(customers.id, Number(b)));
+        return json({ ok: true, businessStatus: "active", businessExpiresAt: expiresAt });
+      }
+      if (d.businessAction === "reject") {
+        await db.update(customers).set({ businessStatus: "rejected", businessExpiresAt: null }).where(eq(customers.id, Number(b)));
+        return json({ ok: true, businessStatus: "rejected" });
+      }
       await db.update(customers).set({ active: !!d.active }).where(eq(customers.id, Number(b)));
       return json({ ok: true });
     }
