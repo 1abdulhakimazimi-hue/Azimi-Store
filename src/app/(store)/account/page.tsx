@@ -8,93 +8,6 @@ import { Img, PageTitle, StatusBadge } from "@/components/ui";
 import { api, type Order } from "@/lib/api";
 import { fmtDate } from "@/lib/i18n";
 
-function AuthForm() {
-  const { t, err, toast, refreshCustomer } = useStore();
-  const router = useRouter();
-  const [formError, setFormError] = useState("");
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [forgotMode, setForgotMode] = useState(false);
-  const [f, setF] = useState({ name: "", phone: "", password: "", email: "" });
-  const [busy, setBusy] = useState(false);
-
-  const submitForgot = async () => {
-    setBusy(true);
-    setFormError("");
-    try {
-      const r = await api("/messages", { method: "POST", body: { name: f.name, phone: f.phone, message: "درخواست بازیابی رمز عبور حساب AZIMI STORE. لطفاً پس از بررسی هویت، برای تنظیم رمز تازه راهنمایی کنید." } });
-      if (!r.ok) { setFormError(err(r.error)); return; }
-      toast("درخواست شما برای مدیر فرستاده شد. پس از بررسی با شما تماس گرفته می‌شود.");
-      setForgotMode(false);
-      setF((old) => ({ ...old, password: "" }));
-    } catch {
-      setFormError("ارسال درخواست انجام نشد؛ اتصال اینترنت را بررسی کنید.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setFormError("");
-    try {
-      const r = await api(`/auth/${mode}`, { body: f });
-      if (!r.ok) {
-        setFormError(err(r.error));
-        return;
-      }
-      await refreshCustomer();
-      toast(t("welcome") + " 👋");
-      router.replace("/shop");
-    } catch {
-      setFormError(err("SERVER_ERROR"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="mx-auto max-w-md px-4 py-10">
-      <div className="card overflow-hidden">
-        <div className="hero-bg p-6 text-center">
-          <div className="text-4xl">👤</div>
-          <h1 className="gold-text mt-1 text-2xl font-black">{mode === "login" ? t("login") : t("register")}</h1>
-          <p className="mt-1 text-sm text-white/70">{t("brand")}</p>
-        </div>
-        <form onSubmit={submit} className="space-y-3 p-6">
-          <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-center text-xs font-semibold leading-6 text-emerald-800">
-            ورود امن به حساب مشتریان؛ پس از ورود مستقیم به فروشگاه و همه محصولات فعال هدایت می‌شوید.
-          </div>
-          {mode === "register" && <input required className="field" placeholder={t("full_name")} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}
-          <input required className="field" dir="ltr" inputMode="tel" placeholder={t("phone")} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-          {mode === "register" && <input className="field" dir="ltr" type="email" placeholder={t("email")} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />}
-          {mode === "login" && !forgotMode && <input required className="field" dir="ltr" type="password" minLength={6} placeholder={t("password")} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}
-          {forgotMode && <>
-            <input required className="field" placeholder="نام کامل شما" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-7 text-amber-900">درخواست بازیابی رمز شما مستقیماً به بخش «پیام‌های مشتریان» در پنل مدیریت فرستاده می‌شود. مدیر پس از بررسی هویت، برای تنظیم رمز تازه با شما تماس می‌گیرد.</div>
-          </>}
-          {formError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold leading-6 text-red-700">{formError}</div>}
-          {forgotMode ? <>
-            <button type="button" disabled={busy} onClick={submitForgot} className="btn-gold w-full rounded-xl py-3 text-lg disabled:cursor-wait disabled:opacity-60">{busy ? "در حال ارسال..." : "ارسال درخواست به مدیر"}</button>
-            <button type="button" onClick={() => { setForgotMode(false); setFormError(""); }} className="w-full py-2 text-sm font-bold text-navy-500">بازگشت به ورود</button>
-          </> : <>
-            <button disabled={busy} className="btn-gold w-full rounded-xl py-3 text-lg disabled:cursor-wait disabled:opacity-60">
-              {busy ? "لطفاً صبر کنید..." : mode === "login" ? t("login") : t("register")}
-            </button>
-            {mode === "login" && <button type="button" onClick={() => { setForgotMode(true); setFormError(""); }} className="w-full py-1 text-sm font-bold text-amber-700 hover:text-amber-800">رمز عبور را فراموش کرده‌اید؟</button>}
-          </>}
-          {mode === "register" && <p className="text-center text-xs text-emerald-600">🎁 +۲۰ {t("points")}</p>}
-          <p className="text-center text-sm text-navy-500">
-            {mode === "login" ? t("no_account") : t("have_account")}{" "}
-            <button type="button" className="font-bold text-gold-600" onClick={() => setMode(mode === "login" ? "register" : "login")}>
-              {mode === "login" ? t("register") : t("login")}
-            </button>
-          </p>
-        </form>
-      </div>
-    </div>
-  );
-}
 
 export default function AccountPage() {
   const { t, lang, n, price, customer, authLoaded, logout, refreshCustomer, toast } = useStore();
@@ -116,7 +29,7 @@ export default function AccountPage() {
   }, [customer, router]);
 
   if (!authLoaded) return <div className="p-16 text-center text-navy-400">{t("loading")}</div>;
-  if (!customer) return <AuthForm />;
+  if (!customer) return <div className="mx-auto max-w-md px-4 py-16 text-center"><div className="card space-y-4 p-7"><div className="text-4xl">🔐</div><h1 className="text-xl font-black text-navy-900">برای دیدن حساب خود وارد شوید</h1><p className="text-sm text-navy-500">برای دسترسی به سفارش‌ها و مشخصات حساب، ابتدا وارد شوید.</p><Link href="/login" className="btn-gold block w-full rounded-xl py-3">ورود به حساب</Link><Link href="/register" className="block text-sm font-bold text-gold-700">ساخت حساب جدید</Link></div></div>;
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
