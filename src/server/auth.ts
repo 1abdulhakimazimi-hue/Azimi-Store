@@ -61,6 +61,8 @@ export async function customerFromToken(token?: string | null) {
       email: customers.email,
       points: customers.points,
       createdAt: customers.createdAt,
+      businessStatus: customers.businessStatus,
+      businessExpiresAt: customers.businessExpiresAt,
     })
     .from(customerSessions)
     .innerJoin(customers, eq(customers.id, customerSessions.customerId))
