@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CrownMark } from "@/components/ui";
 import { CategoriesAdmin, ProductsAdmin } from "./AdminCatalog";
-import { BusinessAdmin, CouponsAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
+import { BusinessAdmin, CouponsAdmin, CustomerPasswordAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
 import { ERR_FA, Field, ImageUploader, adm, faNum, money } from "./common";
 
 type Row = { label: string; orders: number; revenue: number };
@@ -218,6 +218,7 @@ const TABS = [
   ["coupons", "🎁", "کد تخفیف"],
   ["reviews", "⭐", "نظرات"],
   ["customers", "👥", "مشتریان"],
+  ["password", "🔐", "تغییر رمز مشتری"],
   ["business", "🏪", "درخواست‌های تجاری"],
   ["sales", "💰", "حسابداری و فروش"],
   ["notifications", "🔔", "اعلان‌ها"],
@@ -275,6 +276,7 @@ export default function AdminApp() {
         {tab === "coupons" && <CouponsAdmin notify={notify} />}
         {tab === "reviews" && <ReviewsAdmin notify={notify} />}
         {tab === "customers" && <CustomersAdmin />}
+        {tab === "password" && <CustomerPasswordAdmin notify={notify} />}
         {tab === "business" && <BusinessAdmin notify={notify} />}
         {tab === "sales" && <SalesAdmin notify={notify} />}
         {tab === "notifications" && <NotificationsAdmin notify={notify} />}
