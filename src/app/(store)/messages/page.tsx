@@ -22,6 +22,7 @@ export default function MessagesPage(){
  const [target,setTarget]=useState<I|null>(null);
  const [supportOpen,setSupportOpen]=useState(false);
  const [msg,setMsg]=useState("");
+ const [search,setSearch]=useState("");
  const [file,setFile]=useState<{data:string;type:string}|null>(null);
  const [busy,setBusy]=useState(false);
  const bottom=useRef<HTMLDivElement>(null);
@@ -53,7 +54,7 @@ export default function MessagesPage(){
   const body=mode==="seller"&&target
    ?{customerId:target.customerId,message:msg.trim(),mediaDataUrl:file?.data,mediaType:file?.type}
    :{sellerId:seller?.id||0,message:msg.trim(),mediaDataUrl:file?.data,mediaType:file?.type};
-  const r=await api("/chat",{body});
+  const r=await api("/chat",{method:"POST",body});
   setBusy(false);
   if(!r.ok){toast("ارسال پیام ناموفق بود");return;}
   setMsg("");setFile(null);await load();if(mode==="seller")await loadI();
@@ -68,6 +69,7 @@ export default function MessagesPage(){
  if(!customer)return <main className="mx-auto max-w-lg px-4 py-16 text-center"><div className="card p-8"><div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-navy-900 text-3xl text-white">✉</div><h1 className="text-xl font-black">پیام‌رسان فروشگاه عظیمی</h1><p className="mt-2 text-sm text-slate-500">برای گفتگو با فروشنده‌ها، لطفاً وارد حساب خود شوید.</p><Link href="/account" className="btn-gold mt-6 inline-flex rounded-xl px-6 py-3">ورود به حساب</Link></div></main>;
 
  const open=mode==="seller"?!!target:!!seller||supportOpen;
+ const visibleSellers=sellers.filter(s=>(s.name+" "+s.phone).toLowerCase().includes(search.trim().toLowerCase()));
  const title=mode==="seller"?target?.customerName:seller?.name||(supportOpen?"پشتیبانی فروشگاه عظیمی":"پیام‌رسان");
  const back=()=>{if(mode==="seller")setTarget(null);else setSeller(null);setSupportOpen(false);setRows([]);};
 
@@ -100,14 +102,15 @@ export default function MessagesPage(){
     <span className="min-w-0 flex-1"><b className="block text-sm text-navy-900">پشتیبانی فروشگاه عظیمی</b><small className="mt-1 block text-xs text-slate-500">برای کمک و راهنمایی با ما گفتگو کنید</small></span>
     <span className="text-xl text-amber-600 transition group-hover:-translate-x-1">←</span>
    </button>
+   <div className="mb-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"><label className="mb-1 block text-xs font-bold text-slate-500">جست‌وجوی فروشنده</label><input value={search} onChange={e=>setSearch(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-amber-400 focus:bg-white" placeholder="نام یا شماره فروشنده را بنویسید…"/></div>
    <div className="grid gap-3 sm:grid-cols-2">
-    {sellers.map(s=><button key={s.id} onClick={()=>{setSeller(s);setRows([]);}} className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md">
+    {visibleSellers.map(s=><button key={s.id} onClick={()=>{setSeller(s);setRows([]);}} className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md">
      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-navy-700 to-navy-950 text-lg font-black text-amber-200">{initials(s.name)}</span>
      <span className="min-w-0 flex-1"><b className="block truncate text-sm text-navy-900">{s.name}</b><small className="mt-1 block text-xs text-slate-500" dir="ltr">{s.phone}</small><small className="mt-2 block text-[11px] font-bold text-amber-700">شروع گفتگو</small></span>
      <span className="text-lg text-slate-300 group-hover:text-amber-600">←</span>
     </button>)}
    </div>
-   {!sellers.length&&<div className="card px-5 py-12 text-center"><div className="text-4xl">🏬</div><p className="mt-3 font-bold text-slate-700">فعلاً فروشنده تجاری فعالی موجود نیست</p><p className="mt-1 text-xs text-slate-400">بعد از فعال‌شدن حساب‌های تجاری، اینجا نمایش داده می‌شوند.</p></div>}
+   {!visibleSellers.length&&<div className="card px-5 py-12 text-center"><div className="text-4xl">🏬</div><p className="mt-3 font-bold text-slate-700">فعلاً فروشنده تجاری فعالی موجود نیست</p><p className="mt-1 text-xs text-slate-400">بعد از فعال‌شدن حساب‌های تجاری، اینجا نمایش داده می‌شوند.</p></div>}
   </section>}
 
   {mode==="seller"&&!target&&<section className="card overflow-hidden">
@@ -127,12 +130,12 @@ export default function MessagesPage(){
     <span className="min-w-0 flex-1"><b className="block truncate text-sm text-navy-900">{title}</b><small className="mt-1 flex items-center gap-1 text-[11px] text-emerald-600"><span>●</span> گفتگوی اختصاصی</small></span>
     <button onClick={load} aria-label="تازه‌سازی" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-50 text-xl text-slate-500 hover:bg-amber-50 hover:text-amber-700">↻</button>
    </div>
-   <div className="min-h-[48vh] max-h-[62vh] space-y-3 overflow-y-auto bg-[#f4f6fb] p-3 sm:p-5">
+   <div className="min-h-[48vh] max-h-[62vh] space-y-3 overflow-y-auto bg-[radial-gradient(circle_at_top,_#ffffff_0,_#f1f5f9_68%)] p-3 sm:p-5">
     <div className="mx-auto mb-4 w-fit rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-[10px] text-slate-400">پیام‌های این گفتگو فقط در همین رشته نمایش داده می‌شود</div>
     {rows.map(r=>{
      const mine=mode==="seller"?r.senderRole!=="customer":r.senderRole==="customer";
      return <div key={r.id} className={"flex "+(mine?"justify-end":"justify-start")}>
-      <div className={"max-w-[86%] rounded-2xl px-3.5 py-3 text-sm shadow-sm sm:max-w-[75%] "+(mine?"rounded-br-md bg-navy-900 text-white":"rounded-bl-md border border-slate-100 bg-white text-slate-800")}>
+      <div className={"max-w-[86%] rounded-2xl px-3.5 py-3 text-sm shadow-md sm:max-w-[75%] "+(mine?"rounded-br-md bg-navy-900 text-white":"rounded-bl-md border border-slate-100 bg-white text-slate-800")}>
        {r.message&&<p className="whitespace-pre-wrap break-words leading-7">{r.message}</p>}
        {r.mediaDataUrl&&r.mediaType==="image"&&<img src={r.mediaDataUrl} className="mt-2 max-h-64 rounded-xl object-contain" alt="عکس ارسال‌شده"/>}
        {r.mediaDataUrl&&r.mediaType==="audio"&&<audio controls src={r.mediaDataUrl} className="mt-2 max-w-full"/>}
