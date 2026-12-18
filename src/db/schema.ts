@@ -79,6 +79,7 @@ export const customers = pgTable("customers", {
   businessStatus: text("business_status").default("none").notNull(),
   businessRequestedAt: timestamp("business_requested_at"),
   businessExpiresAt: timestamp("business_expires_at"),
+  businessTrialUsed: boolean("business_trial_used").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
