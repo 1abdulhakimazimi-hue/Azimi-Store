@@ -206,7 +206,7 @@ export function ReviewsAdmin({ notify }: { notify: (m: string) => void }) {
   );
 }
 
-type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number; totalSpent: number; active: boolean };
+type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number; totalSpent: number; active: boolean; businessStatus: string; businessExpiresAt: string | null; businessRequestedAt: string | null };
 
 export function CustomersAdmin() {
   const [list, setList] = useState<Cust[]>([]);
@@ -217,7 +217,7 @@ export function CustomersAdmin() {
     <div className="card overflow-x-auto">
       <table className="w-full min-w-[640px] text-sm">
         <thead className="bg-navy-50 text-navy-600">
-          <tr>{["نام", "شماره تماس", "ایمیل", "سفارش‌ها", "مجموع خرید (افغانی)", "امتیاز", "تاریخ عضویت", "وضعیت حساب"].map((h) => <th key={h} className="p-3 text-start font-bold">{h}</th>)}</tr>
+          <tr>{["نام", "شماره تماس", "ایمیل", "سفارش‌ها", "مجموع خرید (افغانی)", "امتیاز", "تاریخ عضویت", "وضعیت حساب", "حساب تجاری"].map((h) => <th key={h} className="p-3 text-start font-bold">{h}</th>)}</tr>
         </thead>
         <tbody>
           {list.map((c) => (
@@ -229,7 +229,15 @@ export function CustomersAdmin() {
               <td className="p-3 font-bold text-emerald-700">{faNum(c.totalSpent)}</td>
               <td className="p-3">{faNum(c.points)}</td>
               <td className="p-3 text-xs">{faDate(c.createdAt)}</td>
-              <td className="p-3"><button onClick={async () => { const r = await adm(`/customers/${c.id}`, { method: "PATCH", body: { active: !c.active } }); if (r.ok) setList((old) => old.map((x) => x.id === c.id ? { ...x, active: !x.active } : x)); }} className={`rounded-lg px-3 py-1 text-xs font-bold ${c.active ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{c.active ? "فعال" : "مسدود"} · تغییر</button></td>
+                            <td className="p-3"><button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { active: !c.active } }); if (r.ok) setList((old) => old.map((x) => x.id === c.id ? { ...x, active: !x.active } : x)); }} className={`rounded-lg px-3 py-1 text-xs font-bold ${c.active ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{c.active ? "فعال" : "مسدود"} · تغییر</button></td>
+              <td className="p-3 min-w-56">
+                <div className="mb-2 text-xs font-bold">{c.businessStatus === "active" ? (c.businessExpiresAt ? "فعال تا " + faDate(c.businessExpiresAt) : "فعال") : c.businessStatus === "pending" ? "درخواست در انتظار تأیید" : c.businessStatus === "rejected" ? "رد شده" : "ندارد"}</div>
+                <div className="flex flex-wrap gap-1">
+                  <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessPlan: "week" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">فعال‌سازی ۷ روز · ۱۵۰؋</button>
+                  <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessPlan: "month" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">فعال‌سازی ۳۰ روز · ۵۰۰؋</button>
+                  {c.businessStatus === "pending" && <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessAction: "reject" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-red-100 px-2 py-1 text-xs font-bold text-red-700">رد درخواست</button>}
+                </div>
+              </td>
             </tr>
           ))}
         </tbody>
