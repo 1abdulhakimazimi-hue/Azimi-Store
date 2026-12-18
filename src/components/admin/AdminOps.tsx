@@ -248,6 +248,56 @@ export function CustomersAdmin({ pendingOnly = false }: { pendingOnly?: boolean 
   );
 }
 
+
+export function CustomerPasswordAdmin({ notify }: { notify: (m: string) => void }) {
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [customer, setCustomer] = useState<Cust | null>(null);
+  const [searched, setSearched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const digits = (value: string) => value.replace(/\\D/g, "");
+  const search = async () => {
+    const wanted = digits(phone);
+    if (wanted.length < 6) { notify("شماره تلفن را درست وارد کن"); return; }
+    setBusy(true);
+    const r = await adm<Cust[]>("/customers");
+    setBusy(false);
+    const found = Array.isArray(r.data) ? r.data.find(c => digits(c.phone) === wanted) : undefined;
+    setCustomer(found ?? null);
+    setSearched(true);
+    setPassword("");
+    if (!found) notify("مشتری با این شماره پیدا نشد");
+  };
+  const change = async () => {
+    if (!customer || !/^\\d{8}$/.test(password)) { notify("رمز باید دقیقاً ۸ رقم باشد"); return; }
+    if (!confirm("رمز عبور این مشتری تغییر کند؟ دستگاه‌های واردشده از حساب خارج می‌شوند.")) return;
+    setBusy(true);
+    const r = await adm("/customers/" + customer.id, { method: "PATCH", body: { newPassword: password } });
+    setBusy(false);
+    if (r.ok) { notify("رمز عبور مشتری تغییر شد ✔"); setPassword(""); }
+    else notify(r.error === "PASSWORD_MUST_BE_8_DIGITS" ? "رمز باید ۸ رقم باشد" : "تغییر رمز ناموفق بود");
+  };
+  return <div className="card mx-auto max-w-xl space-y-4 p-5">
+    <h3 className="text-lg font-extrabold">🔐 تغییر رمز عبور مشتری</h3>
+    <p className="text-sm text-navy-500">شماره تلفن مشتری را وارد کن تا حساب او پیدا شود. این بخش فقط در پنل مدیریت در دسترس است.</p>
+    <div className="space-y-2">
+      <label className="block text-sm font-bold">شماره تلفن مشتری</label>
+      <input className="field" dir="ltr" inputMode="tel" placeholder="شماره تلفن با پیش‌شماره کشور" value={phone} onChange={e => { setPhone(e.target.value); setCustomer(null); setSearched(false); }} />
+      <button onClick={search} disabled={busy || !phone.trim()} className="btn-gold w-full rounded-xl py-3 disabled:opacity-50">{busy ? "در حال بررسی..." : "جستجوی مشتری"}</button>
+    </div>
+    {searched && customer && <div className="rounded-xl bg-emerald-50 p-3 text-sm">
+      <b>حساب پیدا شد: {customer.name}</b>
+      <div dir="ltr" className="mt-1">{customer.phone}</div>
+    </div>}
+    {searched && !customer && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">حسابی با این شماره پیدا نشد.</p>}
+    {customer && <div className="space-y-2 border-t border-navy-100 pt-4">
+      <label className="block text-sm font-bold">رمز عبور جدید (۸ رقم)</label>
+      <input className="field text-center text-lg tracking-[0.3em]" dir="ltr" inputMode="numeric" maxLength={8} type="password" placeholder="••••••••" value={password} onChange={e => setPassword(digits(e.target.value).slice(0,8))} />
+      <button onClick={change} disabled={busy || !/^\\d{8}$/.test(password)} className="btn-gold w-full rounded-xl py-3 disabled:opacity-50">ثبت رمز جدید</button>
+    </div>}
+  </div>;
+}
+
 type Notif = { id: number; type: string; title: string; body: string; link: string | null; createdAt: string };
 
 export function NotificationsAdmin({ notify }: { notify: (m: string) => void }) {
