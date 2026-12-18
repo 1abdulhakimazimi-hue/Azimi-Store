@@ -5,7 +5,6 @@ import {
   categories,
   coupons,
   customers,
-  customerMessages,
   images,
   notifications,
   orders,
