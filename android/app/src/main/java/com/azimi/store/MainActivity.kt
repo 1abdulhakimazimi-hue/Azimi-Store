@@ -199,7 +199,7 @@ class MainActivity : Activity() {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(2), dp(4), dp(2), dp(4))
-                setOnClickListener { screen = item.third; render() }
+                setOnClickListener { if (item.third == "business") loadBusinessAccount() else { screen = item.third; render() } }
             }
             cell.addView(label(item.first, 19f, if (screen == item.third) gold else Color.WHITE).apply { gravity = Gravity.CENTER })
             cell.addView(label(item.second, 9f, if (screen == item.third) gold else Color.LTGRAY).apply { gravity = Gravity.CENTER })
