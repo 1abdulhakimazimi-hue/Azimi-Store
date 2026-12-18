@@ -406,7 +406,7 @@ class MainActivity : Activity() {
                 setImageResource(android.R.drawable.ic_menu_gallery)
                 contentDescription = "تصویر $name"
             }
-            box.addView(photo, LinearLayout.LayoutParams(-1, dp(235)))
+            box.addView(photo, LinearLayout.LayoutParams(-1, dp(280)))
             val imagePath = p.optJSONArray("images")?.optString(0)
             if (!imagePath.isNullOrBlank() && imagePath != "null") loadProductImage(imagePath, photo)
             addGap(box, 8)
