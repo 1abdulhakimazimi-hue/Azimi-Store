@@ -54,14 +54,14 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
     if (a === "app-version" && m === "GET") {
       const all = await getSettings();
       const configuredCode = Number(all.appVersionCode || 0);
-      const versionCode = Math.max(configuredCode, 20);
-      const versionName = configuredCode > 20 ? (all.appVersionName || "1.0.0") : "1.1.9";
-      const downloadUrl = configuredCode > 20
+      const versionCode = Math.max(configuredCode, 21);
+      const versionName = configuredCode > 21 ? (all.appVersionName || "1.0.0") : "1.2.0";
+      const downloadUrl = configuredCode > 21
         ? (all.appDownloadUrl || "https://t.me/azimi800")
-        : "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.1.9/app-release.apk";
-      const notes = configuredCode > 20
+        : "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.0/app-release.apk";
+      const notes = configuredCode > 21
         ? (all.appUpdateNotes || "")
-        : "ضبط پیام صوتی، بازگشت امن و بهبود تنظیمات و حساب تجاری.";
+        : "بازطراحی پیام‌رسان، وضعیت دیده‌شدن پیام‌ها، مرتب‌سازی منو و جلوگیری از ثبت ایمیل تکراری.";
       return NextResponse.json({ versionCode, versionName, downloadUrl, notes }, { headers: { "Cache-Control": "no-store, max-age=0" } });
     }
     if (a === "categories" && m === "GET") {
