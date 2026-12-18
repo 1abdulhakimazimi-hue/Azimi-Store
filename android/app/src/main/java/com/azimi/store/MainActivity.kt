@@ -733,6 +733,13 @@ class MainActivity : Activity() {
         content.addView(top)
         addGap(content, 8)
         content.addView(actionButton("↻ تازه‌سازی گفت‌وگو") { renderMessages() })
+        val pending = prefs.getString("pending_chat_message", null)
+        if (!pending.isNullOrBlank()) {
+            val pendingCard = card()
+            pendingCard.addView(label("⚠ پیام قبلی به‌دلیل اینترنت ضعیف ارسال نشده؛ در گوشی ذخیره است.", 12f, Color.rgb(170, 80, 0), true))
+            pendingCard.addView(actionButton("تلاش دوباره برای ارسال") { retryPendingMessage() })
+            content.addView(pendingCard)
+        }
         addGap(content, 6)
         val message = EditText(this).apply {
             hint = "پیام خود را بنویسید..."
@@ -767,15 +774,20 @@ class MainActivity : Activity() {
                     .put("mediaDataUrl", pendingMediaData)
                     .put("mediaType", pendingMediaType)
                 worker.execute {
+                    prefs.edit().putString("pending_chat_message", payload.toString()).apply()
                     try {
                         api("messages", "POST", payload)
+                        prefs.edit().remove("pending_chat_message").apply()
                         pendingMediaData = null; pendingMediaType = null
                         runOnUiThread {
-                            Toast.makeText(this, "پیام ارسال شد", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, "✓ پیام به فروشگاه رسید", Toast.LENGTH_SHORT).show()
                             renderMessages()
                         }
                     } catch (e: Exception) {
-                        runOnUiThread { Toast.makeText(this, e.message ?: "ارسال پیام ناموفق بود", Toast.LENGTH_LONG).show() }
+                        runOnUiThread {
+                            Toast.makeText(this, "اینترنت ضعیف است؛ پیام در گوشی ذخیره شد. بعداً دوباره تلاش کن.", Toast.LENGTH_LONG).show()
+                            renderMessages()
+                        }
                     }
                 }
             }
@@ -844,6 +856,34 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun retryPendingMessage() {
+        val raw = prefs.getString("pending_chat_message", null) ?: return
+        val payload = try { JSONObject(raw) } catch (_: Exception) {
+            prefs.edit().remove("pending_chat_message").apply()
+            Toast.makeText(this, "پیام ذخیره‌شده قابل بازیابی نیست.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (isSendingMessage) return
+        isSendingMessage = true
+        Toast.makeText(this, "در حال تلاش دوباره…", Toast.LENGTH_SHORT).show()
+        worker.execute {
+            try {
+                api("messages", "POST", payload)
+                prefs.edit().remove("pending_chat_message").apply()
+                runOnUiThread {
+                    isSendingMessage = false
+                    Toast.makeText(this, "✓ پیام ارسال شد", Toast.LENGTH_SHORT).show()
+                    renderMessages()
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    isSendingMessage = false
+                    Toast.makeText(this, "هنوز اینترنت وصل نیست؛ پیام ذخیره ماند.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     private fun loadMyMessages() {
         worker.execute {
             try {
@@ -876,9 +916,10 @@ class MainActivity : Activity() {
                         val state = when (item.optString("status")) {
                             "answered" -> "✓✓ پاسخ داده شد"
                             "read" -> "✓✓ دیده شد"
+                            "delivered" -> "✓✓ تحویل شد"
                             else -> "✓ ارسال شد"
                         }
-                        bubble.addView(label(state, 10f, if (item.optString("status") == "answered") Color.rgb(20,110,190) else Color.GRAY))
+                        bubble.addView(label(state, 10f, if (item.optString("status") in listOf("answered", "read", "delivered")) Color.rgb(20,110,190) else Color.GRAY))
                         val mineRow = LinearLayout(this).apply {
                             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END
                             layoutDirection = View.LAYOUT_DIRECTION_LTR
