@@ -269,7 +269,7 @@ export function CustomerPasswordAdmin({ notify }: { notify: (m: string) => void 
     if (!found) notify("مشتری با این شماره پیدا نشد");
   };
   const change = async () => {
-    if (!customer || !/^\\d{8}$/.test(password)) { notify("رمز باید دقیقاً ۸ رقم باشد"); return; }
+    if (!customer || !/^\d{8}$/.test(password)) { notify("رمز باید دقیقاً ۸ رقم باشد"); return; }
     if (!confirm("رمز عبور این مشتری تغییر کند؟ دستگاه‌های واردشده از حساب خارج می‌شوند.")) return;
     setBusy(true);
     const r = await adm("/customers/" + customer.id, { method: "PATCH", body: { newPassword: password } });
@@ -293,7 +293,7 @@ export function CustomerPasswordAdmin({ notify }: { notify: (m: string) => void 
     {customer && <div className="space-y-2 border-t border-navy-100 pt-4">
       <label className="block text-sm font-bold">رمز عبور جدید (۸ رقم)</label>
       <input className="field text-center text-lg tracking-[0.3em]" dir="ltr" inputMode="numeric" maxLength={8} type="password" placeholder="••••••••" value={password} onChange={e => setPassword(digits(e.target.value).slice(0,8))} />
-      <button onClick={change} disabled={busy || !/^\\d{8}$/.test(password)} className="btn-gold w-full rounded-xl py-3 disabled:opacity-50">ثبت رمز جدید</button>
+      <button onClick={change} disabled={busy || !/^\d{8}$/.test(password)} className="btn-gold w-full rounded-xl py-3 disabled:opacity-50">ثبت رمز جدید</button>
     </div>}
   </div>;
 }
