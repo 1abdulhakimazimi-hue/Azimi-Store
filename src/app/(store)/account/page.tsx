@@ -13,8 +13,25 @@ function AuthForm() {
   const router = useRouter();
   const [formError, setFormError] = useState("");
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [forgotMode, setForgotMode] = useState(false);
   const [f, setF] = useState({ name: "", phone: "", password: "", email: "" });
   const [busy, setBusy] = useState(false);
+
+  const submitForgot = async () => {
+    setBusy(true);
+    setFormError("");
+    try {
+      const r = await api("/messages", { method: "POST", body: { name: f.name, phone: f.phone, message: "درخواست بازیابی رمز عبور حساب AZIMI STORE. لطفاً پس از بررسی هویت، برای تنظیم رمز تازه راهنمایی کنید." } });
+      if (!r.ok) { setFormError(err(r.error)); return; }
+      toast("درخواست شما برای مدیر فرستاده شد. پس از بررسی با شما تماس گرفته می‌شود.");
+      setForgotMode(false);
+      setF((old) => ({ ...old, password: "" }));
+    } catch {
+      setFormError("ارسال درخواست انجام نشد؛ اتصال اینترنت را بررسی کنید.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,11 +68,21 @@ function AuthForm() {
           {mode === "register" && <input required className="field" placeholder={t("full_name")} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}
           <input required className="field" dir="ltr" inputMode="tel" placeholder={t("phone")} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
           {mode === "register" && <input className="field" dir="ltr" type="email" placeholder={t("email")} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />}
-          <input required className="field" dir="ltr" type="password" minLength={6} placeholder={t("password")} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+          {mode === "login" && !forgotMode && <input required className="field" dir="ltr" type="password" minLength={6} placeholder={t("password")} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />}
+          {forgotMode && <>
+            <input required className="field" placeholder="نام کامل شما" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-7 text-amber-900">درخواست بازیابی رمز شما مستقیماً به بخش «پیام‌های مشتریان» در پنل مدیریت فرستاده می‌شود. مدیر پس از بررسی هویت، برای تنظیم رمز تازه با شما تماس می‌گیرد.</div>
+          </>}
           {formError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold leading-6 text-red-700">{formError}</div>}
-          <button disabled={busy} className="btn-gold w-full rounded-xl py-3 text-lg disabled:cursor-wait disabled:opacity-60">
-            {busy ? "لطفاً صبر کنید..." : mode === "login" ? t("login") : t("register")}
-          </button>
+          {forgotMode ? <>
+            <button type="button" disabled={busy} onClick={submitForgot} className="btn-gold w-full rounded-xl py-3 text-lg disabled:cursor-wait disabled:opacity-60">{busy ? "در حال ارسال..." : "ارسال درخواست به مدیر"}</button>
+            <button type="button" onClick={() => { setForgotMode(false); setFormError(""); }} className="w-full py-2 text-sm font-bold text-navy-500">بازگشت به ورود</button>
+          </> : <>
+            <button disabled={busy} className="btn-gold w-full rounded-xl py-3 text-lg disabled:cursor-wait disabled:opacity-60">
+              {busy ? "لطفاً صبر کنید..." : mode === "login" ? t("login") : t("register")}
+            </button>
+            {mode === "login" && <button type="button" onClick={() => { setForgotMode(true); setFormError(""); }} className="w-full py-1 text-sm font-bold text-amber-700 hover:text-amber-800">رمز عبور را فراموش کرده‌اید؟</button>}
+          </>}
           {mode === "register" && <p className="text-center text-xs text-emerald-600">🎁 +۲۰ {t("points")}</p>}
           <p className="text-center text-sm text-navy-500">
             {mode === "login" ? t("no_account") : t("have_account")}{" "}
