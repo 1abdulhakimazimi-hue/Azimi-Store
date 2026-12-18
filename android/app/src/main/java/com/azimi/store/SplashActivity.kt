@@ -16,7 +16,7 @@ class SplashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(230, 91, 0)
-        window.navigationBarColor = Color.rgb(130, 12, 75)
+        window.navigationBarColor = Color.WHITE
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -25,7 +25,7 @@ class SplashActivity : Activity() {
         }
         val banner = ImageView(this).apply {
             setImageResource(R.drawable.azimi_banner)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
             adjustViewBounds = true
             contentDescription = "فروشگاه عظیمی"
         }
@@ -33,7 +33,7 @@ class SplashActivity : Activity() {
         val title = TextView(this).apply {
             text = "فروشگاه عظیمی"
             textSize = 25f
-            setTextColor(Color.rgb(130, 12, 75))
+            setTextColor(Color.rgb(230, 91, 0))
             gravity = Gravity.CENTER
             setPadding(0, 16, 0, 8)
         }
