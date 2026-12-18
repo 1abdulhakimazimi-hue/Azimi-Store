@@ -831,29 +831,60 @@ class MainActivity : Activity() {
                 val rows = JSONArray(api("messages"))
                 runOnUiThread {
                     if (screen != "messages") return@runOnUiThread
-                    for (i in 0 until rows.length()) {
+                    if (rows.length() == 0) content.addView(label("هنوز پیامی ندارید. اولین پیام خود را بفرستید.", 13f, Color.GRAY))
+                    for (i in rows.length() - 1 downTo 0) {
                         val item = rows.optJSONObject(i) ?: continue
-                        val mine = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.rgb(232,247,238), 18) }
-                        mine.addView(label("شما", 11f, Color.rgb(25,112,70), true))
-                        mine.addView(label(item.optString("message"), 14f, ink))
+                        val bubble = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(13), dp(9), dp(13), dp(8))
+                            background = shape(Color.rgb(220,248,218), 18)
+                            elevation = dp(1).toFloat()
+                        }
+                        bubble.addView(label(item.optString("message"), 14f, ink))
                         val media = item.optString("mediaDataUrl")
                         if (media.startsWith("data:image/")) {
                             try {
                                 val bytes = Base64.decode(media.substringAfter(","), Base64.DEFAULT)
                                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                if (bitmap != null) mine.addView(ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true; maxHeight = dp(220) })
+                                if (bitmap != null) bubble.addView(ImageView(this).apply {
+                                    setImageBitmap(bitmap); adjustViewBounds = true; maxHeight = dp(230)
+                                })
                             } catch (_: Exception) {}
                         } else if (media.startsWith("data:audio/")) {
-                            mine.addView(actionButton("▶ پخش پیام صوتی") { playVoiceMessage(media) })
+                            bubble.addView(actionButton("▶ پخش پیام صوتی") { playVoiceMessage(media) })
                         }
-                        val reply = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.WHITE, 18, Color.rgb(235,220,230), 1) }
-                        reply.addView(label("فروشگاه عظیمی", 11f, Color.rgb(170,20,110), true))
-                        reply.addView(label(if (item.optString("reply").isBlank()) "پیام دریافت شد؛ منتظر پاسخ باشید." else item.optString("reply"), 14f, ink))
-                        content.addView(mine); addGap(content, 5); content.addView(reply); addGap(content, 12)
+                        val state = when (item.optString("status")) {
+                            "answered" -> "✓✓ پاسخ داده شد"
+                            "read" -> "✓✓ دیده شد"
+                            else -> "✓ ارسال شد"
+                        }
+                        bubble.addView(label(state, 10f, if (item.optString("status") == "answered") Color.rgb(20,110,190) else Color.GRAY))
+                        val mineRow = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END
+                            layoutDirection = View.LAYOUT_DIRECTION_LTR
+                        }
+                        mineRow.addView(bubble, LinearLayout.LayoutParams(dp(290), -2))
+                        content.addView(mineRow)
+                        addGap(content, 7)
+                        val replyText = item.optString("reply").trim()
+                        if (replyText.isNotEmpty()) {
+                            val replyRow = LinearLayout(this).apply {
+                                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.START
+                            }
+                            val reply = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL; setPadding(dp(13), dp(9), dp(13), dp(9))
+                                background = shape(Color.WHITE, 18, Color.rgb(225,210,220), 1)
+                            }
+                            reply.addView(label("فروشگاه عظیمی", 11f, Color.rgb(170,20,110), true))
+                            reply.addView(label(replyText, 14f, ink))
+                            replyRow.addView(reply, LinearLayout.LayoutParams(dp(290), -2))
+                            content.addView(replyRow)
+                            addGap(content, 7)
+                        }
                     }
                 }
             } catch (_: Exception) {
-                if (customer != null) runOnUiThread { if (screen == "messages") Toast.makeText(this, "برای دیدن پاسخ‌ها وارد حساب شوید", Toast.LENGTH_SHORT).show() }
+                runOnUiThread { if (screen == "messages") Toast.makeText(this, "پیام‌ها دریافت نشد؛ وارد حساب شوید و اینترنت را بررسی کنید.", Toast.LENGTH_SHORT).show() }
             }
         }
     }
