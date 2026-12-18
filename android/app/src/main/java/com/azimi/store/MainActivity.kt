@@ -138,15 +138,14 @@ class MainActivity : Activity() {
         brand.addView(label("فروشگاه", 19f, Color.WHITE, true))
         brand.addView(label("عظیمی", 21f, gold, true))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(label("⟳", 25f, gold, true).apply {
-            gravity = Gravity.CENTER; setPadding(dp(8),0,dp(8),0)
-            setOnClickListener { Toast.makeText(this@MainActivity, "در حال تازه‌سازی فروشگاه...", Toast.LENGTH_SHORT).show(); loadStore(); if (customer != null) loadCustomer(false) }
-        })
         header.addView(label("🔔", 23f, Color.WHITE).apply {
-            gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0)
-            setOnClickListener { checkForUpdates(true) }
+            gravity = Gravity.CENTER; setPadding(dp(9),0,dp(9),0)
+            setOnClickListener { screen = "notifications"; render() }
         })
-        header.addView(label("⚙️", 22f, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7),0,dp(7),0); setOnClickListener { screen = "settings"; render() } })
+        header.addView(label("⚙️", 22f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(9),0,dp(9),0)
+            setOnClickListener { screen = "settings"; render() }
+        })
         root.addView(header)
 
         val searchBar = LinearLayout(this).apply {
@@ -192,7 +191,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(137, 8, 77), Color.rgb(205, 10, 112)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
-        listOf(Triple("🏠","خانه","shop"), Triple("🛍","فروشگاه","shop"), Triple("🛒","سبد","cart"), Triple("🏆","رتبه","ranking"), Triple("👤","حساب","account"), Triple("⚙️","تنظیمات","settings"), Triple("💬","پیام","messages")).forEach { item ->
+        listOf(Triple("💬","پیام","messages"), Triple("⚙️","تنظیمات","settings"), Triple("👤","حساب","account"), Triple("🛒","سبد","cart"), Triple("🛍","فروشگاه","shop")).forEach { item ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(2), dp(4), dp(2), dp(4))
@@ -690,29 +689,61 @@ class MainActivity : Activity() {
     }
 
     private fun renderMessages() {
-        sectionTitle("💬 گفت‌وگو با فروشگاه عظیمی")
-        val intro = card()
-        intro.addView(label("گفت‌وگوی خصوصی با پشتیبانی فروشگاه", 16f, navy, true))
-        intro.addView(label("پیام، عکس یا پیام صوتی خود را بفرستید.", 12f, Color.GRAY))
-        content.addView(intro)
-        val name = EditText(this).apply { hint = "نام شما"; textSize = 14f; setSingleLine(true); setText(customer?.optString("name") ?: "") }
-        val phone = EditText(this).apply { hint = "شماره تماس"; textSize = 14f; inputType = InputType.TYPE_CLASS_PHONE; setSingleLine(true); setText(customer?.optString("phone") ?: "") }
-        content.addView(name); content.addView(phone)
-        sectionTitle("مکالمه")
-        content.addView(actionButton("↻ تازه‌سازی پیام‌ها") { clear(); renderMessages() })
-        val message = EditText(this).apply { hint = "پیام خود را بنویسید..."; textSize = 14f; minLines = 2; maxLines = 5; gravity = Gravity.TOP; setPadding(dp(14), dp(12), dp(14), dp(12)); background = shape(Color.WHITE, 22, Color.LTGRAY, 1) }
+        sectionTitle("💬 پیام‌رسان فروشگاه عظیمی")
+        if (customer == null) {
+            val loginCard = card()
+            loginCard.addView(label("برای گفت‌وگوی خصوصی ابتدا وارد حساب خود شوید.", 15f, navy, true))
+            loginCard.addView(label("پس از ورود می‌توانید پیام، عکس و پیام صوتی بفرستید و پاسخ فروشگاه را ببینید.", 12f, Color.GRAY))
+            content.addView(loginCard)
+            content.addView(actionButton("ورود یا ساخت حساب") { screen = "account"; render() })
+            return
+        }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = shape(Color.WHITE, 18, Color.rgb(225,210,220), 1)
+        }
+        top.addView(label("🟢", 18f, Color.GREEN))
+        val title = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8),0,dp(8),0) }
+        title.addView(label("پشتیبانی فروشگاه عظیمی", 15f, navy, true))
+        title.addView(label("پیام‌ها و پاسخ‌ها در همین‌جا نمایش داده می‌شود", 10f, Color.GRAY))
+        top.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(label("⋮", 22f, navy).apply { setOnClickListener { loadMyMessages() } })
+        content.addView(top)
+        addGap(content, 8)
+        content.addView(actionButton("↻ تازه‌سازی گفت‌وگو") { renderMessages() })
+        addGap(content, 6)
+        val message = EditText(this).apply {
+            hint = "پیام خود را بنویسید..."
+            textSize = 14f; minLines = 2; maxLines = 4; gravity = Gravity.TOP
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = shape(Color.WHITE, 22, Color.LTGRAY, 1)
+        }
         content.addView(message)
-        content.addView(actionButton("🖼 انتخاب عکس") { chooseChatAttachment("image") })
-        content.addView(actionButton(if (isRecordingVoice) "⏹ پایان ضبط پیام صوتی" else "🎙 ضبط پیام صوتی") { if (isRecordingVoice) stopVoiceRecording() else startVoiceRecording() })
-        content.addView(label(if (pendingMediaData == null) "پیوستی انتخاب نشده است." else if (pendingMediaType == "image") "عکس آماده ارسال است." else "پیام صوتی آماده ارسال است.", 12f, Color.rgb(25,112,70), true))
+        val tools = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        tools.addView(actionButton("📷 عکس") { chooseChatAttachment("image") }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+        tools.addView(actionButton(if (isRecordingVoice) "⏹ پایان ضبط" else "🎙 پیام صوتی") {
+            if (isRecordingVoice) stopVoiceRecording() else startVoiceRecording()
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4) })
+        content.addView(tools)
+        content.addView(label(
+            if (pendingMediaData == null) "پیوستی انتخاب نشده است."
+            else if (pendingMediaType == "image") "عکس آماده ارسال است."
+            else "پیام صوتی آماده ارسال است.",
+            11f, Color.rgb(25,112,70), true
+        ))
         content.addView(actionButton("ارسال پیام  ➤") {
             val text = message.text.toString().trim()
             if (text.length < 2 && pendingMediaData == null) {
                 Toast.makeText(this, "متن یا پیوست انتخاب کن.", Toast.LENGTH_SHORT).show()
             } else {
                 val payload = JSONObject()
-                    .put("name", name.text.toString())
-                    .put("phone", phone.text.toString())
+                    .put("name", customer?.optString("name") ?: "")
+                    .put("phone", customer?.optString("phone") ?: "")
                     .put("message", text)
                     .put("mediaDataUrl", pendingMediaData)
                     .put("mediaType", pendingMediaType)
@@ -720,11 +751,18 @@ class MainActivity : Activity() {
                     try {
                         api("messages", "POST", payload)
                         pendingMediaData = null; pendingMediaType = null
-                        runOnUiThread { Toast.makeText(this, "پیام شما ارسال شد", Toast.LENGTH_LONG).show(); render() }
-                    } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ارسال پیام ناموفق بود", Toast.LENGTH_LONG).show() } }
+                        runOnUiThread {
+                            Toast.makeText(this, "پیام ارسال شد", Toast.LENGTH_SHORT).show()
+                            renderMessages()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread { Toast.makeText(this, e.message ?: "ارسال پیام ناموفق بود", Toast.LENGTH_LONG).show() }
+                    }
                 }
             }
         })
+        addGap(content, 12)
+        sectionTitle("گفت‌وگو")
         loadMyMessages()
     }
 
