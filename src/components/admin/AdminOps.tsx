@@ -354,3 +354,65 @@ export function MessagesAdmin({ notify }: { notify: (m: string) => void }) {
     {!rows.length && <div className="card p-10 text-center text-navy-400">هنوز پیامی دریافت نشده است.</div>}
   </div>;
 }
+
+
+export function BusinessAdmin({ notify }: { notify: (m: string) => void }) {
+  const [list, setList] = useState<Cust[]>([]);
+  const [busy, setBusy] = useState<number | null>(null);
+  const load = useCallback(async () => {
+    const r = await adm<Cust[]>("/customers");
+    if (Array.isArray(r.data)) setList(r.data.filter(c => c.businessStatus && c.businessStatus !== "none"));
+    else notify("بارگذاری حساب‌های تجاری انجام نشد");
+  }, [notify]);
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, [load]);
+  const act = async (id: number, plan: "trial" | "week" | "month" | "reject") => {
+    const labels = { trial: "۷ روز رایگان", week: "۷ روز", month: "۳۰ روز", reject: "رد درخواست" };
+    if (!confirm(`آیا ${labels[plan]} برای این حساب اجرا شود؟`)) return;
+    setBusy(id);
+    const r = await adm(`/customers/${id}`, {
+      method: "PATCH",
+      body: plan === "reject" ? { businessAction: "reject" } : { businessPlan: plan },
+    });
+    setBusy(null);
+    if (!r.ok) {
+      notify(r.error === "BUSINESS_TRIAL_ALREADY_USED" ? "این مشتری قبلاً از ۷ روز رایگان استفاده کرده است" : "عملیات ناموفق بود");
+      return;
+    }
+    notify(plan === "reject" ? "درخواست رد شد" : "حساب تجاری فعال شد ✔");
+    await load();
+  };
+  const remain = (expiry: string | null) => {
+    if (!expiry) return "بدون اشتراک فعال";
+    const days = Math.ceil((new Date(expiry).getTime() - Date.now()) / 86400000);
+    return days > 0 ? `${faNum(days)} روز باقی‌مانده` : "اشتراک پایان یافته";
+  };
+  const pending = list.filter(c => c.businessStatus === "pending");
+  const active = list.filter(c => c.businessStatus === "active");
+  return <div className="space-y-5">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {[["همه حساب‌ها", list.length], ["درخواست‌های تازه", pending.length], ["حساب‌های فعال", active.length], ["منقضی یا ردشده", list.filter(c => c.businessStatus === "rejected" || (c.businessStatus === "active" && c.businessExpiresAt && new Date(c.businessExpiresAt) <= new Date())).length]].map(([label, value]) => <div key={String(label)} className="card p-4"><div className="text-xs text-navy-400">{label}</div><div className="mt-1 text-2xl font-black">{faNum(Number(value))}</div></div>)}
+    </div>
+    <div className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-black">🏪 مدیریت حساب‌های تجاری</h2><p className="text-xs text-navy-400">درخواست‌ها مستقیماً از برنامه مشتریان در این بخش نمایش داده می‌شوند.</p></div><button onClick={load} className="rounded-xl bg-white px-4 py-2 text-sm shadow">↻ تازه‌سازی</button></div>
+    {pending.map(c => <div key={c.id} className="card space-y-3 border-r-4 border-amber-400 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><b>{c.name}</b><div dir="ltr" className="text-sm text-navy-500">{c.phone}</div></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">در انتظار تأیید</span></div>
+      <div className="grid gap-1 text-sm sm:grid-cols-2"><div>📅 تاریخ درخواست: {c.businessRequestedAt ? faDate(c.businessRequestedAt) : "نامشخص"}</div><div>🆔 شماره مشتری: {faNum(c.id)}</div><div>🎁 استفاده از آزمایشی: {c.businessTrialUsed ? "قبلاً استفاده شده" : "استفاده نشده"}</div></div>
+      <div className="flex flex-wrap gap-2 border-t pt-3">
+        {!c.businessTrialUsed && <button disabled={busy===c.id} onClick={() => act(c.id,"trial")} className="rounded-xl bg-sky-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">فعال‌سازی رایگان ۷ روز</button>}
+        <button disabled={busy===c.id} onClick={() => act(c.id,"week")} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-50">فعال‌سازی ۷ روز</button>
+        <button disabled={busy===c.id} onClick={() => act(c.id,"month")} className="rounded-xl bg-navy-900 px-3 py-2 text-sm font-bold text-gold-300 disabled:opacity-50">فعال‌سازی ۳۰ روز</button>
+        <button disabled={busy===c.id} onClick={() => act(c.id,"reject")} className="rounded-xl bg-red-50 px-3 py-2 text-sm font-bold text-red-600 disabled:opacity-50">رد درخواست</button>
+      </div>
+    </div>)}
+    {!pending.length && <div className="card p-6 text-center text-navy-400">درخواست تازه‌ای در انتظار بررسی نیست.</div>}
+    <h3 className="pt-2 font-extrabold">حساب‌های فعال و سوابق</h3>
+    {list.filter(c => c.businessStatus !== "pending").map(c => <div key={c.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
+      <div><b>{c.name}</b><div dir="ltr" className="text-sm text-navy-500">{c.phone}</div><div className="mt-1 text-xs text-navy-400">پایان اشتراک: {c.businessExpiresAt ? faDate(c.businessExpiresAt) : "—"} · {remain(c.businessExpiresAt)}</div></div>
+      <span className={`rounded-full px-3 py-1 text-xs font-bold ${c.businessStatus === "active" && c.businessExpiresAt && new Date(c.businessExpiresAt) > new Date() ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{c.businessStatus === "active" ? "حساب تجاری" : c.businessStatus === "rejected" ? "رد شده" : c.businessStatus}</span>
+      <div className="flex gap-2"><button disabled={busy===c.id} onClick={() => act(c.id,"week")} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">۷ روز اضافه</button><button disabled={busy===c.id} onClick={() => act(c.id,"month")} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700">۳۰ روز اضافه</button></div>
+    </div>)}
+  </div>;
+}
