@@ -34,6 +34,7 @@ function Header() {
     { href: "/shop", label: t("shop") },
     { href: "/shop?sale=1", label: "🔥 " + t("offers") },
     { href: "/track", label: t("track") },
+    { href: "/customers", label: "👥 مشتریان" },
     { href: "/messages", label: "💬 پیام‌رسان" },
   ];
 
