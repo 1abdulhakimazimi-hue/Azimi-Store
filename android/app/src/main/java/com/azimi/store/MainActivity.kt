@@ -71,6 +71,8 @@ class MainActivity : Activity() {
     private var isRecordingVoice = false
     private var isSendingMessage = false
     private var chatLoading = false
+    private var chatLoadError = ""
+    private var chatDraft = ""
     private lateinit var headerLogo: ImageView
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
@@ -924,7 +926,15 @@ class MainActivity : Activity() {
             addGap(loadingCard, 6)
             content.addView(loadingCard)
         }
-        if (chatRows.length() == 0 && !chatLoading) {
+        if (!chatLoading && chatLoadError.isNotBlank()) {
+            val errorCard = card()
+            errorCard.addView(label("دریافت پیام‌ها انجام نشد", 14f, navy, true))
+            errorCard.addView(label(chatLoadError, 11f, Color.GRAY))
+            addGap(errorCard, 8)
+            errorCard.addView(actionButton("تلاش دوباره") { loadChatThread() })
+            content.addView(errorCard)
+        }
+        if (chatRows.length() == 0 && !chatLoading && chatLoadError.isBlank()) {
             val empty = card()
             empty.gravity = Gravity.CENTER
             empty.addView(label("👋", 30f, navy, true).apply { gravity = Gravity.CENTER })
@@ -978,11 +988,17 @@ class MainActivity : Activity() {
         composer.addView(label("پیام تازه", 13f, navy, true))
         val message = EditText(this).apply {
             hint = "پیام خود را اینجا بنویسید…"
+            setText(chatDraft)
             textSize = 14f; minLines = 2; maxLines = 5; gravity = Gravity.TOP
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             setTextColor(ink); setHintTextColor(Color.GRAY)
             setPadding(dp(13), dp(12), dp(13), dp(12))
             background = shape(Color.rgb(255, 249, 253), 15, Color.rgb(240, 218, 233), 1)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { chatDraft = s?.toString() ?: "" }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
         }
         composer.addView(message, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
         addGap(composer, 8)
@@ -994,9 +1010,14 @@ class MainActivity : Activity() {
         composer.addView(tools)
         composer.addView(label(if (pendingMediaData == null) "پیوستی انتخاب نشده" else "✓ پیوست آمادهٔ ارسال است", 10f,
             if (pendingMediaData == null) Color.GRAY else Color.rgb(20, 135, 75), true).apply { setPadding(0, dp(6), 0, dp(4)) })
+        if (pendingMediaData != null) {
+            composer.addView(actionButton("حذف پیوست") {
+                pendingMediaData = null; pendingMediaType = null; render()
+            })
+        }
         composer.addView(actionButton(if (isSendingMessage) "در حال ارسال پیام…" else "ارسال پیام  ➤") {
             if (isSendingMessage) return@actionButton
-            val text = message.text.toString().trim()
+            val text = chatDraft.trim()
             if (text.isEmpty() && pendingMediaData == null) {
                 Toast.makeText(this, "متن پیام یا یک پیوست انتخاب کنید.", Toast.LENGTH_SHORT).show()
             } else {
@@ -1008,7 +1029,7 @@ class MainActivity : Activity() {
                 worker.execute {
                     try {
                         api("chat", "POST", payload)
-                        pendingMediaData = null; pendingMediaType = null
+                        pendingMediaData = null; pendingMediaType = null; chatDraft = ""
                         runOnUiThread {
                             isSendingMessage = false
                             Toast.makeText(this, "پیام با موفقیت ارسال شد.", Toast.LENGTH_SHORT).show()
@@ -1029,6 +1050,8 @@ class MainActivity : Activity() {
 
     private fun loadChatThread() {
         chatLoading = true
+        chatLoadError = ""
+        chatRows = JSONArray()
         if (screen == "messages") render()
         worker.execute {
             try {
@@ -1037,13 +1060,15 @@ class MainActivity : Activity() {
                 val rows = JSONArray(api(path))
                 runOnUiThread {
                     chatRows = rows
+                    chatLoadError = ""
                     chatLoading = false
                     if (screen == "messages") render()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     chatLoading = false
-                    Toast.makeText(this, e.message ?: "گفت‌وگو دریافت نشد.", Toast.LENGTH_LONG).show()
+                    chatLoadError = e.message ?: "گفت‌وگو دریافت نشد."
+                    Toast.makeText(this, chatLoadError, Toast.LENGTH_LONG).show()
                     if (screen == "messages") render()
                 }
             }
