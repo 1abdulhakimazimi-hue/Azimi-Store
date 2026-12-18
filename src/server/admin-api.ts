@@ -380,7 +380,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
     if (a === "chat") {
       if (m === "GET" && !b) {
         const rows = await db.select({
-          id: chatMessages.id, customerId: chatMessages.customerId, senderRole: chatMessages.senderRole,
+          id: chatMessages.id, customerId: chatMessages.customerId, sellerCustomerId: chatMessages.sellerCustomerId, senderRole: chatMessages.senderRole,
           message: chatMessages.message, mediaType: chatMessages.mediaType, status: chatMessages.status,
           createdAt: chatMessages.createdAt, customerName: customers.name, phone: customers.phone,
         }).from(chatMessages).innerJoin(customers, eq(customers.id, chatMessages.customerId))
@@ -390,8 +390,10 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       if (b && m === "GET") {
         const customerId = Number(b);
         if (!Number.isInteger(customerId) || customerId < 1) return fail("NOT_FOUND", 404);
-        await db.update(chatMessages).set({ status: "read" }).where(and(eq(chatMessages.customerId, customerId), eq(chatMessages.senderRole, "customer")));
-        return json(await db.select().from(chatMessages).where(eq(chatMessages.customerId, customerId)).orderBy(asc(chatMessages.createdAt)).limit(200));
+        const sellerId = Number(new URL(req.url).searchParams.get("sellerId") || 0);
+        const scope = sellerId > 0 ? and(eq(chatMessages.customerId, customerId), eq(chatMessages.sellerCustomerId, sellerId)) : and(eq(chatMessages.customerId, customerId), sql`${chatMessages.sellerCustomerId} is null`);
+        await db.update(chatMessages).set({ status: "read" }).where(and(scope, eq(chatMessages.senderRole, "customer")));
+        return json(await db.select().from(chatMessages).where(scope).orderBy(asc(chatMessages.createdAt)).limit(200));
       }
       if (b && m === "POST") {
         const customerId = Number(b);
