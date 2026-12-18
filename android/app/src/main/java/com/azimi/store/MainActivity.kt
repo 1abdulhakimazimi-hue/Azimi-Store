@@ -267,7 +267,7 @@ class MainActivity : Activity() {
         status.text = "در حال دریافت محصولات..."
         worker.execute {
             try {
-                val p = JSONArray(api("products?limit=500"))
+                val p = JSONArray(api("products"))
                 val c = JSONArray(api("categories"))
                 storeSettings = JSONObject(api("settings"))
                 prefs.edit().putString("cached_products", p.toString())
@@ -426,7 +426,7 @@ class MainActivity : Activity() {
         content.addView(catScroll)
         sectionTitle("محصولات فروشگاه")
         val shown = filteredProducts.size
-        val pageItems = filteredProducts.drop(productPage * 250).take(250)
+        val pageItems = filteredProducts
         val productRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
@@ -500,13 +500,7 @@ class MainActivity : Activity() {
             })
         }
         if (shown == 0) content.addView(label(if (screen == "favorites") "هنوز محصولی را قلب نکرده‌ای." else if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
-        if (shown > 250) {
-            val pager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
-            if (productPage > 0) pager.addView(actionButton("صفحه قبلی") { productPage--; render() }, LinearLayout.LayoutParams(0, -2, 1f))
-            pager.addView(label("صفحه " + (productPage + 1) + " از " + ((shown + 249) / 250), 12f, navy, true).apply { gravity = Gravity.CENTER })
-            if ((productPage + 1) * 250 < shown) pager.addView(actionButton("محصولات بعدی") { productPage++; render() }, LinearLayout.LayoutParams(0, -2, 1f))
-            content.addView(pager)
-        }
+
     }
 
     private fun loadProductImage(path: String, target: ImageView) {
