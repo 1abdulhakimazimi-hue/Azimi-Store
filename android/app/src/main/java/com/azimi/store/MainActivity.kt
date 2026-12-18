@@ -714,15 +714,15 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = shape(Color.WHITE, 18, Color.rgb(225,210,220), 1)
         }
-        top.addView(label("🟢", 18f, Color.GREEN))
+        top.addView(label("🟣", 18f, navy, true))
         val title = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8),0,dp(8),0) }
         title.addView(label("پشتیبانی فروشگاه عظیمی", 15f, navy, true))
-        title.addView(label("پیام‌ها و پاسخ‌ها در همین‌جا نمایش داده می‌شود", 10f, Color.GRAY))
+        title.addView(label("گفت‌وگوی خصوصی با پشتیبانی فروشگاه", 10f, Color.GRAY))
         top.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(label("⋮", 22f, navy).apply { setOnClickListener { loadMyMessages() } })
         content.addView(top)
         addGap(content, 8)
-        content.addView(actionButton("↻ تازه‌سازی گفت‌وگو") { renderMessages() })
+        content.addView(actionButton("↻ تازه‌سازی گفت‌وگو") { clear(); renderMessages() })
         val pending = prefs.getString("pending_chat_message", null)
         if (!pending.isNullOrBlank()) {
             val pendingCard = card()
@@ -774,13 +774,13 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             isSendingMessage = false
                             Toast.makeText(this, "✓ پیام به فروشگاه رسید", Toast.LENGTH_SHORT).show()
-                            renderMessages()
+                            clear(); renderMessages()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
                             isSendingMessage = false
                             Toast.makeText(this, "اینترنت ضعیف است؛ پیام در گوشی ذخیره شد. بعداً دوباره تلاش کن.", Toast.LENGTH_LONG).show()
-                            renderMessages()
+                            clear(); renderMessages()
                         }
                     }
                 }
@@ -894,6 +894,7 @@ class MainActivity : Activity() {
                             elevation = dp(1).toFloat()
                         }
                         bubble.addView(label(item.optString("message"), 14f, ink))
+                        bubble.addView(label(item.optString("createdAt").replace("T", " ").take(16), 9f, Color.GRAY))
                         val media = item.optString("mediaDataUrl")
                         if (media.startsWith("data:image/")) {
                             try {
@@ -932,6 +933,7 @@ class MainActivity : Activity() {
                             }
                             reply.addView(label("فروشگاه عظیمی", 11f, Color.rgb(170,20,110), true))
                             reply.addView(label(replyText, 14f, ink))
+                            reply.addView(label(item.optString("createdAt").replace("T", " ").take(16), 9f, Color.GRAY))
                             replyRow.addView(reply, LinearLayout.LayoutParams(dp(290), -2))
                             content.addView(replyRow)
                             addGap(content, 7)
