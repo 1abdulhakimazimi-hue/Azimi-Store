@@ -54,11 +54,11 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
     if (a === "app-version" && m === "GET") {
       const all = await getSettings();
       const configuredCode = Number(all.appVersionCode || 0);
-      const versionCode = Math.max(configuredCode, 17);
-      const versionName = configuredCode > 17 ? (all.appVersionName || "1.0.0") : "1.1.6";
+      const versionCode = Math.max(configuredCode, 18);
+      const versionName = configuredCode > 18 ? (all.appVersionName || "1.0.0") : "1.1.7";
       const downloadUrl = configuredCode > 17
         ? (all.appDownloadUrl || "https://t.me/azimi800")
-        : "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.1.6/app-release.apk";
+        : "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.1.7/app-release.apk";
       const notes = configuredCode > 17
         ? (all.appUpdateNotes || "")
         : "اصلاح بررسی نسخه و هماهنگی شماره نسخه برنامه با سرور؛ بهبود پایداری به‌روزرسانی.";
