@@ -1,106 +1,33 @@
 "use client";
-
-import { useCallback, useEffect, useRef, useState } from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import { useStore } from "@/components/Providers";
-import { api } from "@/lib/api";
-
-type ChatMessage = { id: number; senderRole: "customer" | "admin"; message: string; mediaDataUrl: string | null; mediaType: string | null; status: string; createdAt: string };
-
-export default function MessagesPage() {
-  const { customer, authLoaded, toast } = useStore();
-  const [rows, setRows] = useState<ChatMessage[]>([]);
-  const [message, setMessage] = useState("");
-  const [attachment, setAttachment] = useState<{ data: string; type: "image" | "audio" } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
-  const bottom = useRef<HTMLDivElement>(null);
-
-  const load = useCallback(async () => {
-    const r = await api<ChatMessage[]>("/chat");
-    if (r.ok && Array.isArray(r.data)) setRows(r.data);
-  }, []);
-
-  useEffect(() => {
-    if (!customer) return;
-    load();
-    const timer = window.setInterval(load, 5000);
-    return () => window.clearInterval(timer);
-  }, [customer, load]);
-
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [rows]);
-
-  const chooseFile = async (file?: File) => {
-    if (!file) return;
-    const isImage = file.type.startsWith("image/");
-    if (!isImage) { toast("فقط عکس یا پیام صوتی انتخاب کن"); return; }
-    if (file.size > 1_500_000) { toast("حجم عکس باید کمتر از ۱٫۵ مگابایت باشد"); return; }
-    const reader = new FileReader();
-    reader.onload = () => setAttachment({ data: String(reader.result), type: "image" });
-    reader.readAsDataURL(file);
-  };
-
-  const startRecording = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
-      chunks.current = [];
-      rec.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data); };
-      rec.onstop = () => {
-        const blob = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" });
-        if (blob.size > 1_500_000) { toast("صدای ضبط‌شده خیلی بزرگ است"); }
-        else {
-          const reader = new FileReader();
-          reader.onload = () => setAttachment({ data: String(reader.result), type: "audio" });
-          reader.readAsDataURL(blob);
-        }
-        stream.getTracks().forEach(track => track.stop());
-      };
-      recorder.current = rec;
-      rec.start();
-      setRecording(true);
-    } catch { toast("برای ضبط صدا اجازه میکروفون بده"); }
-  };
-
-  const stopRecording = () => { recorder.current?.stop(); setRecording(false); };
-
-  const send = async () => {
-    if ((!message.trim() && !attachment) || busy) return;
-    setBusy(true);
-    const r = await api<ChatMessage>("/chat", { body: { message: message.trim(), mediaDataUrl: attachment?.data, mediaType: attachment?.type } });
-    setBusy(false);
-    if (!r.ok) { toast(r.error === "SERVER_ERROR" ? "ارسال نشد؛ اینترنت را بررسی کن و دوباره بفرست" : "ارسال پیام ناموفق بود"); return; }
-    setMessage(""); setAttachment(null);
-    await load();
-  };
-
-  if (!authLoaded) return <div className="p-12 text-center">در حال بارگذاری…</div>;
-  if (!customer) return <div className="mx-auto max-w-md px-4 py-16 text-center"><div className="card space-y-4 p-7"><div className="text-4xl">🔒</div><h1 className="text-xl font-black">برای پیام‌دادن وارد حساب شو</h1><Link href="/account" className="btn-gold inline-block rounded-xl px-6 py-3">ورود به حساب</Link></div></div>;
-
-  return <main className="mx-auto max-w-3xl px-3 py-5 pb-28">
-    <div className="mb-4 flex items-center gap-3"><Link href="/" className="rounded-full bg-white px-3 py-2">←</Link><div><h1 className="text-xl font-black">💬 پیام‌رسان فروشگاه عظیمی</h1><p className="text-xs text-navy-400">گفتگوی مستقیم با پشتیبانی فروشگاه</p></div><button onClick={load} className="ms-auto rounded-lg bg-white px-3 py-2 text-sm">↻</button></div>
-    <section className="card min-h-[50vh] space-y-3 bg-slate-50 p-3">
-      {!rows.length && <div className="py-16 text-center text-sm text-navy-400"><div className="mb-2 text-4xl">👋</div>سلام {customer.name}، پیام خود را بنویس.</div>}
-      {rows.map(row => <div key={row.id} className={`flex ${row.senderRole === "customer" ? "justify-start" : "justify-end"}`}>
-        <div className={`max-w-[85%] rounded-2xl px-4 py-3 shadow-sm ${row.senderRole === "customer" ? "bg-white text-navy-900" : "bg-emerald-100 text-navy-900"}`}>
-          {row.message && <p className="whitespace-pre-wrap break-words text-sm leading-6">{row.message}</p>}
-          {row.mediaDataUrl && row.mediaType === "image" && <img src={row.mediaDataUrl} alt="عکس ارسالی" className="mt-2 max-h-64 rounded-xl object-contain" />}
-          {row.mediaDataUrl && row.mediaType === "audio" && <audio controls src={row.mediaDataUrl} className="mt-2 max-w-full" />}
-          <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-slate-500"><span>{new Date(row.createdAt).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}</span>{row.senderRole === "customer" && <span>{row.status === "read" ? "✓✓ دیده شد" : "✓ ارسال شد"}</span>}</div>
-        </div>
-      </div>)}
-      <div ref={bottom} />
-    </section>
-    <div className="card mt-3 space-y-2 p-3">
-      {attachment && <div className="flex items-center justify-between rounded-lg bg-amber-50 p-2 text-sm"><span>{attachment.type === "image" ? "🖼 عکس آماده ارسال" : "🎙 صدای آماده ارسال"}</span><button onClick={() => setAttachment(null)} className="text-red-600">حذف</button></div>}
-      <textarea value={message} onChange={e => setMessage(e.target.value)} rows={2} placeholder="پیام خود را بنویس…" className="field min-h-16 w-full resize-y" />
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="cursor-pointer rounded-xl bg-slate-100 px-3 py-2 text-sm">🖼 عکس<input type="file" accept="image/*" className="hidden" onChange={e => chooseFile(e.target.files?.[0])} /></label>
-        {!recording ? <button onClick={startRecording} className="rounded-xl bg-slate-100 px-3 py-2 text-sm">🎙 ضبط صدا</button> : <button onClick={stopRecording} className="rounded-xl bg-red-100 px-3 py-2 text-sm text-red-700">⏹ توقف ضبط</button>}
-        <button disabled={busy || (!message.trim() && !attachment)} onClick={send} className="btn-gold ms-auto rounded-xl px-6 py-2.5 font-bold disabled:opacity-40">{busy ? "در حال ارسال…" : "ارسال ➤"}</button>
-      </div>
-    </div>
-  </main>;
+import {useStore} from "@/components/Providers";
+import {api} from "@/lib/api";
+type M={id:number;customerId:number;senderRole:string;message:string;mediaDataUrl:string|null;mediaType:string|null;status:string;createdAt:string};
+type S={id:number;name:string;phone:string};
+type I={customerId:number;customerName:string;phone:string;message:string;createdAt:string;unread:number};
+export default function MessagesPage(){
+ const {customer,authLoaded,toast}=useStore();
+ const [sellers,setSellers]=useState<S[]>([]),[inbox,setInbox]=useState<I[]>([]),[rows,setRows]=useState<M[]>([]);
+ const [business,setBusiness]=useState(false),[mode,setMode]=useState("customer"),[seller,setSeller]=useState<S|null>(null),[target,setTarget]=useState<I|null>(null);
+ const [msg,setMsg]=useState(""),[file,setFile]=useState<{data:string;type:string}|null>(null),[busy,setBusy]=useState(false);
+ const bottom=useRef<HTMLDivElement>(null);
+ const loadS=useCallback(async()=>{const r=await api<S[]>("/chat/sellers");if(r.ok&&Array.isArray(r.data))setSellers(r.data);},[]);
+ const loadI=useCallback(async()=>{const r=await api<I[]>("/chat/inbox");if(r.ok&&Array.isArray(r.data))setInbox(r.data);},[]);
+ const load=useCallback(async()=>{let url="/chat";if(mode==="seller"&&target)url="/chat/thread?customerId="+target.customerId;else if(mode==="customer"&&seller)url="/chat?sellerId="+seller.id;else if(mode==="seller")return;const r=await api<M[]>(url);if(r.ok&&Array.isArray(r.data))setRows(r.data);},[mode,target,seller]);
+ useEffect(()=>{if(!customer)return;loadS();api<{active:boolean}>("/business/me").then(r=>{if(r.ok&&r.data?.active){setBusiness(true);setMode("seller");}});},[customer,loadS]);
+ useEffect(()=>{if(!customer)return;load();if(mode==="seller")loadI();else loadS();const t=window.setInterval(()=>{load();if(mode==="seller")loadI();},5000);return()=>window.clearInterval(t);},[customer,mode,seller,target,load,loadI,loadS]);
+ useEffect(()=>{bottom.current?.scrollIntoView({behavior:"smooth"});},[rows]);
+ const send=async()=>{if((!msg.trim()&&!file)||busy)return;setBusy(true);const body=mode==="seller"&&target?{customerId:target.customerId,message:msg.trim(),mediaDataUrl:file?.data,mediaType:file?.type}:{sellerId:seller?.id||0,message:msg.trim(),mediaDataUrl:file?.data,mediaType:file?.type};const r=await api("/chat",{body});setBusy(false);if(!r.ok){toast("ارسال پیام ناموفق بود");return;}setMsg("");setFile(null);await load();if(mode==="seller")await loadI();};
+ const choose=(f?:File)=>{if(!f)return;if(!f.type.startsWith("image/")||f.size>1500000){toast("عکس باید کمتر از ۱٫۵ مگابایت باشد");return;}const rd=new FileReader();rd.onload=()=>setFile({data:String(rd.result),type:"image"});rd.readAsDataURL(f);};
+ if(!authLoaded)return <div className="p-12 text-center">در حال بارگذاری…</div>;
+ if(!customer)return <div className="p-12 text-center">برای پیام‌دادن ابتدا <Link href="/account" className="text-blue-600">وارد حساب</Link> شو.</div>;
+ const open=mode==="seller"?!!target:true;
+ return <main className="mx-auto max-w-4xl px-3 py-5 pb-28">
+ <header className="mb-4 flex items-center gap-3"><Link href="/" className="rounded-full bg-white px-3 py-2">←</Link><div><h1 className="text-xl font-black">💬 پیام‌رسان فروشگاه عظیمی</h1><p className="text-xs text-slate-500">صفحه جداگانه برای هر مشتری و فروشنده</p></div></header>
+ {business&&<div className="mb-3 flex gap-2"><button className="btn-gold rounded-lg px-3 py-2" onClick={()=>{setMode("seller");setSeller(null);setTarget(null);setRows([]);}}>صندوق پیام‌های مشتریان</button><button className="rounded-lg bg-white px-3 py-2" onClick={()=>{setMode("customer");setTarget(null);setSeller(null);setRows([]);}}>پیام به فروشنده‌ها</button></div>}
+ {mode==="customer"&&!seller&&<section className="space-y-2"><button className="card w-full p-4 text-start" onClick={()=>{setSeller(null);setRows([]);}}>🏪 پشتیبانی فروشگاه عظیمی</button><h2 className="font-bold">فروشنده‌های تجاری</h2>{sellers.map(s=><button key={s.id} onClick={()=>{setSeller(s);setRows([]);}} className="card flex w-full justify-between p-4 text-start"><span>🏬 <b>{s.name}</b><small className="block" dir="ltr">{s.phone}</small></span><span>گفتگو ←</span></button>)}{!sellers.length&&<p className="card p-4 text-center text-sm">فروشنده تجاری فعالی پیدا نشد.</p>}</section>}
+ {mode==="seller"&&!target&&<section className="card space-y-2 p-3"><b>📥 مشتریان پیام‌دهنده به حساب شما</b>{inbox.map(i=><button key={i.customerId} onClick={()=>setTarget(i)} className="w-full rounded-xl bg-slate-50 p-3 text-start"><b>{i.customerName}</b><span className="block text-xs" dir="ltr">{i.phone}</span><span className="block truncate text-xs">{i.message||"عکس یا صوت"}</span>{i.unread>0&&<span className="text-xs text-red-600">{i.unread} پیام تازه</span>}</button>)}{!inbox.length&&<p className="py-8 text-center text-sm text-slate-500">هنوز پیامی دریافت نشده است.</p>}</section>}
+ {open&&(mode==="customer"||target)&&<section className="mt-3"><div className="mb-2 flex items-center gap-2"><button className="rounded-lg bg-white px-3 py-2" onClick={()=>{if(mode==="seller")setTarget(null);else setSeller(null);setRows([]);}}>← برگشت</button><b>{mode==="seller"?target?.customerName:seller?.name||"پشتیبانی فروشگاه"}</b><button className="ms-auto" onClick={load}>↻</button></div><div className="card min-h-[45vh] space-y-3 bg-slate-50 p-3">{rows.map(r=><div key={r.id} className={"flex "+(r.senderRole==="customer"?"justify-start":"justify-end")}><div className="max-w-[85%] rounded-2xl bg-white p-3 text-sm">{r.message}{r.mediaDataUrl&&r.mediaType==="image"&&<img src={r.mediaDataUrl} className="mt-2 max-h-60 rounded-lg" alt="عکس"/>}{r.mediaDataUrl&&r.mediaType==="audio"&&<audio controls src={r.mediaDataUrl}/>}<small className="block text-end text-slate-400">{new Date(r.createdAt).toLocaleTimeString("fa-IR")}</small></div></div>)}<div ref={bottom}/>{!rows.length&&<p className="py-12 text-center text-sm text-slate-500">گفتگو را با نوشتن پیام آغاز کن.</p>}</div><div className="card mt-2 space-y-2 p-3">{file&&<p className="text-xs">فایل آماده ارسال <button onClick={()=>setFile(null)}>حذف</button></p>}<textarea className="field w-full" rows={2} value={msg} onChange={e=>setMsg(e.target.value)} placeholder="پیام خود را بنویس…"/><div className="flex items-center gap-2"><label className="rounded-lg bg-slate-100 p-2 text-sm">🖼 عکس<input type="file" accept="image/*" className="hidden" onChange={e=>choose(e.target.files?.[0])}/></label><button disabled={!msg.trim()&&!file||busy} onClick={send} className="btn-gold ms-auto rounded-lg px-5 py-2">{busy?"ارسال…":"ارسال ➤"}</button></div></div></section>}
+ </main>;
 }
