@@ -306,6 +306,11 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
     if (a === "customers" && b && m === "PATCH") {
       const d = await body(req);
       if (d.businessPlan === "week" || d.businessPlan === "month" || d.businessPlan === "trial") {
+        if (d.businessPlan === "trial") {
+          const [current] = await db.select({ businessTrialUsed: customers.businessTrialUsed, businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, Number(b))).limit(1);
+          if (!current || current.businessTrialUsed) return fail("BUSINESS_TRIAL_ALREADY_USED", 409);
+          if (current.businessStatus === "active" && current.businessExpiresAt && current.businessExpiresAt > new Date()) return fail("BUSINESS_ALREADY_ACTIVE", 409);
+        }
         const days = d.businessPlan === "month" ? 30 : 7;
         const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
         await db.update(customers).set({ businessStatus: "active", businessExpiresAt: expiresAt, ...(d.businessPlan === "trial" ? { businessTrialUsed: true } : {}) }).where(eq(customers.id, Number(b)));
