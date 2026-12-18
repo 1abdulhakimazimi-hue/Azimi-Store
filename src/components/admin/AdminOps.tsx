@@ -385,10 +385,16 @@ export function BusinessAdmin({ notify }: { notify: (m: string) => void }) {
     notify(plan === "reject" ? "درخواست رد شد" : "حساب تجاری فعال شد ✔");
     await load();
   };
-  const remain = (expiry: string | null) => {
-    if (!expiry) return "بدون اشتراک فعال";
-    const days = Math.ceil((new Date(expiry).getTime() - Date.now()) / 86400000);
-    return days > 0 ? `${faNum(days)} روز باقی‌مانده` : "اشتراک پایان یافته";
+  const expiryInfo = (expiry: string | null) => {
+    if (!expiry) return { date: "تاریخ انقضا ثبت نشده", remaining: "مدت باقی‌مانده مشخص نیست", expired: true };
+    const time = new Date(expiry).getTime();
+    if (!Number.isFinite(time)) return { date: "تاریخ نامعتبر", remaining: "مدت باقی‌مانده مشخص نیست", expired: true };
+    const diff = time - Date.now();
+    const date = faDate(new Date(time));
+    if (diff <= 0) return { date, remaining: "اشتراک پایان یافته", expired: true };
+    const days = Math.floor(diff / 86400000);
+    const hours = Math.floor((diff % 86400000) / 3600000);
+    return { date, remaining: days > 0 ? `${faNum(days)} روز و ${faNum(hours)} ساعت باقی‌مانده` : `${faNum(Math.max(1, hours))} ساعت باقی‌مانده`, expired: false };
   };
   const pending = list.filter(c => c.businessStatus === "pending");
   const active = list.filter(c => c.businessStatus === "active");
@@ -409,10 +415,23 @@ export function BusinessAdmin({ notify }: { notify: (m: string) => void }) {
     </div>)}
     {!pending.length && <div className="card p-6 text-center text-navy-400">درخواست تازه‌ای در انتظار بررسی نیست.</div>}
     <h3 className="pt-2 font-extrabold">حساب‌های فعال و سوابق</h3>
-    {list.filter(c => c.businessStatus !== "pending").map(c => <div key={c.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-      <div><b>{c.name}</b><div dir="ltr" className="text-sm text-navy-500">{c.phone}</div><div className="mt-1 text-xs text-navy-400">پایان اشتراک: {c.businessExpiresAt ? faDate(c.businessExpiresAt) : "—"} · {remain(c.businessExpiresAt)}</div></div>
-      <span className={`rounded-full px-3 py-1 text-xs font-bold ${c.businessStatus === "active" && c.businessExpiresAt && new Date(c.businessExpiresAt) > new Date() ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{c.businessStatus === "active" ? "حساب تجاری" : c.businessStatus === "rejected" ? "رد شده" : c.businessStatus}</span>
-      <div className="flex gap-2"><button disabled={busy===c.id} onClick={() => act(c.id,"week")} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">۷ روز اضافه</button><button disabled={busy===c.id} onClick={() => act(c.id,"month")} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700">۳۰ روز اضافه</button></div>
-    </div>)}
+    {list.filter(c => c.businessStatus !== "pending").map(c => {
+      const info = expiryInfo(c.businessExpiresAt);
+      const isActive = c.businessStatus === "active" && !info.expired;
+      return <div key={c.id} className="card space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><b>{c.name}</b><div dir="ltr" className="text-sm text-navy-500">{c.phone}</div></div>
+          <span className={`rounded-full px-3 py-1 text-xs font-bold ${isActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{isActive ? "حساب تجاری فعال" : c.businessStatus === "rejected" ? "رد شده" : info.expired && c.businessStatus === "active" ? "اشتراک پایان یافته" : c.businessStatus}</span>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">📅 تاریخ و ساعت انقضا</div><div className="mt-1 font-bold">{info.date}</div></div>
+          <div className={`rounded-xl p-3 ${isActive ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}><div className="text-xs opacity-80">⏳ زمان باقی‌مانده</div><div className="mt-1 font-extrabold">{info.remaining}</div></div>
+        </div>
+        <div className="flex flex-wrap gap-2 border-t pt-3">
+          <button disabled={busy===c.id} onClick={() => act(c.id,"week")} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">۷ روز اضافه</button>
+          <button disabled={busy===c.id} onClick={() => act(c.id,"month")} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700">۳۰ روز اضافه</button>
+        </div>
+      </div>;
+    })}
   </div>;
 }
