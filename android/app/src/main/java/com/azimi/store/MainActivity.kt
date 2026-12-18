@@ -100,8 +100,27 @@ class MainActivity : Activity() {
         window.statusBarColor = navy
         window.navigationBarColor = navy
         language = prefs.getString("language", "fa") ?: "fa"
-        buildShell()
-        loadStore()
+        showStartupAnnouncement()
+    }
+
+    private fun showStartupAnnouncement() {
+        val poster = ImageView(this).apply {
+            setImageResource(R.drawable.azimi_banner)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.rgb(130, 12, 75))
+            contentDescription = "اعلان فروشگاه عظیمی"
+        }
+        val splash = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(130, 12, 75))
+            addView(poster, android.widget.FrameLayout.LayoutParams(-1, -1))
+        }
+        setContentView(splash)
+        android.os.Handler(mainLooper).postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                buildShell()
+                loadStore()
+            }
+        }, 5000L)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
