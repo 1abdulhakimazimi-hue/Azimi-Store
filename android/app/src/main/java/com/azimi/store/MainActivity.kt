@@ -1445,7 +1445,7 @@ class MainActivity : Activity() {
                     raw.contains("BIRTH_DATE_INVALID") -> "تاریخ تولد درست نیست."
                     else -> raw
                 }
-                runOnUiThread { Toast.makeText(this, friendly, Toast.LENGTH_LONG).show() }
+                runOnUiThread { authError = friendly; render(); Toast.makeText(this, friendly, Toast.LENGTH_LONG).show() }
             }
         }
     }
