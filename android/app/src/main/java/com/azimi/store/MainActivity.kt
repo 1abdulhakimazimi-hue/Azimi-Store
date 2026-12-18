@@ -230,7 +230,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(34, 34, 34), Color.rgb(230, 91, 0)))
             setPadding(dp(3), dp(5), dp(3), dp(5))
         }
-        listOf(Triple("💬","پیام","messages"), Triple("🏪","تجاری","business"), Triple("👤","حساب","account"), Triple("🛒","سبد","cart"), Triple("🛍","فروشگاه","shop"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
+        listOf(Triple("💬","پیام","messages"), Triple("🏪","تجاری","business"), Triple("👤","حساب","account"), Triple("🛒","سبد","cart"), Triple("📦","پیگیری","track"), Triple("❤️","علاقه","favorites"), Triple("🛍","فروشگاه","shop"), Triple("⚙️","تنظیمات","settings")).forEach { item ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(2), dp(4), dp(2), dp(4))
@@ -384,7 +384,20 @@ class MainActivity : Activity() {
         if (screen == "messages" && chatThreadOpen) scrollContainer.post { scrollContainer.fullScroll(View.FOCUS_DOWN) }
     }
 
+    private fun filteredProducts(): List<JSONObject> {
+        val favorites = favoriteIds()
+        val query = searchText.trim().lowercase()
+        return (0 until products.length()).mapNotNull { products.optJSONObject(it) }
+            .filter { p ->
+                val matchesCategory = selectedCategory == 0 || p.optInt("categoryId", -1) == selectedCategory
+                val matchesSearch = query.isBlank() || p.optString("name").lowercase().contains(query) || p.optString("description").lowercase().contains(query)
+                val matchesFavorites = screen != "favorites" || favorites.contains(p.optInt("id").toString())
+                p.optBoolean("active", true) && matchesCategory && matchesSearch && matchesFavorites
+            }
+    }
+
     private fun renderShop() {
+        val filteredProducts = filteredProducts()
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(18), dp(20), dp(18), dp(20))
@@ -479,9 +492,12 @@ class MainActivity : Activity() {
             box.addView(label("قیمت: $finalPrice", 17f, Color.rgb(25, 112, 70), true))
             box.addView(label("موجودی: ${p.optInt("stock")}", 12f, Color.GRAY))
             addGap(box, 8)
+            val outOfStock = p.optInt("stock") <= 0
             val add = TextView(this).apply {
-                text = "افزودن به سبد خرید  🛒"; gravity = Gravity.CENTER
-                setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+                text = if (outOfStock) "ناموجود" else "افزودن به سبد خرید  🛒"; gravity = Gravity.CENTER
+                setTextColor(if (outOfStock) Color.GRAY else Color.WHITE); textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+                isEnabled = !outOfStock
+                alpha = if (outOfStock) 0.55f else 1f
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(230, 91, 0), Color.rgb(190, 65, 0))).apply { cornerRadius = dp(14).toFloat(); setStroke(dp(2), gold) }
                 elevation = dp(3).toFloat()
@@ -630,13 +646,15 @@ class MainActivity : Activity() {
         if (customer == null) {
             sectionTitle(tr("حساب مشتری", "Mijoz hisobi"))
             val name = field(tr("نام کامل", "To‘liq ism"))
-            val phone = field(tr("شماره تلفن", "Telefon raqami"), InputType.TYPE_CLASS_PHONE)
+            val phone = field(tr("شماره تلفن افغانستان (+937...)", "Telefon raqami"), InputType.TYPE_CLASS_PHONE)
+            val birthDate = field("تاریخ تولد (YYYY-MM-DD)")
             val password = field(tr("رمز عبور (حداقل ۶ حرف)", "Parol (kamida 6 belgi)"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-            content.addView(name); content.addView(phone); content.addView(password)
+            content.addView(phone); content.addView(password)
             content.addView(actionButton(tr("ورود با شماره تلفن", "Telefon raqami bilan kirish")) { auth("login", name, phone, password) })
             addGap(content, 8)
-            content.addView(actionButton(tr("ثبت‌نام فقط با شماره تلفن", "Faqat telefon raqami bilan ro‘yxatdan o‘tish")) { auth("register", name, phone, password) })
-            content.addView(label("برای ساخت حساب فقط نام، شماره تلفن و رمز عبور لازم است؛ ایمیل نیاز نیست.", 12f, Color.GRAY))
+            content.addView(name); content.addView(birthDate)
+            content.addView(actionButton(tr("ثبت‌نام", "Ro‘yxatdan o‘tish")) { auth("register", name, phone, password, birthDate) })
+            content.addView(label("برای ورود شماره تلفن و رمز عبور کافی است. برای ثبت‌نام نام، تاریخ تولد، شماره و رمز لازم است.", 12f, Color.GRAY))
             content.addView(label(tr("پس از ورود، حساب شما در گوشی حفظ می‌شود و هر بار نیاز به ورود دوباره نیست.", "Hisobingiz telefonda saqlanadi; har safar qayta kirish shart emas."), 12f, Color.GRAY))
             return
         }
@@ -1308,12 +1326,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun auth(action: String, name: EditText, phone: EditText, password: EditText) {
-        if (phone.text.length < 9 || password.text.length < 6 || (action == "register" && name.text.length < 2)) {
-            Toast.makeText(this, "اطلاعات را کامل وارد کن (رمز حداقل ۶ حرف)", Toast.LENGTH_LONG).show(); return
+    private fun auth(action: String, name: EditText, phone: EditText, password: EditText, birthDate: EditText? = null) {
+        val phoneValue = phone.text.toString().trim()
+        val birthValue = birthDate?.text?.toString()?.trim().orEmpty()
+        if (phoneValue.length < 9 || password.text.length < 6 ||
+            (action == "register" && (name.text.length < 2 || !Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(birthValue)))) {
+            Toast.makeText(this, "معلومات را درست تکمیل کن؛ تاریخ تولد به شکل YYYY-MM-DD و رمز حداقل ۶ حرف باشد.", Toast.LENGTH_LONG).show(); return
         }
-        val data = JSONObject().put("phone", phone.text.toString()).put("password", password.text.toString())
-        if (action == "register") data.put("name", name.text.toString())
+        val data = JSONObject().put("phone", phoneValue).put("password", password.text.toString())
+        if (action == "register") data.put("name", name.text.toString()).put("birthDate", birthValue)
         worker.execute {
             try {
                 api("auth/$action", "POST", data)
@@ -1329,6 +1350,9 @@ class MainActivity : Activity() {
                 val friendly = when {
                     raw.contains("PHONE_EXISTS") -> "با این شماره قبلاً حساب ساخته شده است؛ وارد حساب شوید."
                     raw.contains("LOGIN_INVALID") -> "شماره یا رمز عبور درست نیست."
+                    raw.contains("REGISTER_REQUIRED") -> "این شماره ثبت‌نام نشده است؛ لطفاً ثبت‌نام کنید."
+                    raw.contains("PHONE_INVALID") -> "شماره تلفن افغانستان درست نیست؛ نمونه: +93701234567"
+                    raw.contains("BIRTH_DATE_INVALID") -> "تاریخ تولد درست نیست."
                     else -> raw
                 }
                 runOnUiThread { Toast.makeText(this, friendly, Toast.LENGTH_LONG).show() }
