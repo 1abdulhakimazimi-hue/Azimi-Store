@@ -106,7 +106,7 @@ function Header() {
               🛒
               <Badge n={cartCount} />
             </Link>
-            <a href={whatsappLink(settings.whatsapp || "09908561971", "سلام، از فروشگاه عظیمی سوال دارم")} target="_blank" rel="noreferrer" className={iconBtn} aria-label={t("whatsapp")}>💬</a>
+            <Link href="/messages" className={iconBtn} aria-label="پیام‌رسان داخلی">💬</Link>
             <a href={telLink(settings.whatsapp || "09908561971")} className={iconBtn} aria-label={t("call")}>📞</a>
           </div>
         </div>
