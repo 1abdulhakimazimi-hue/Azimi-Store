@@ -61,13 +61,13 @@ function Shop() {
         <div className="relative mx-auto max-w-7xl px-4 py-10 sm:py-14">
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-gold-300/40 bg-white/10 px-4 py-1.5 text-xs font-bold tracking-wide text-gold-200">
-              👑 AZIMI STORE · انتخاب باکیفیت
+              👑 {t("brand")} · {t("tagline")}
             </span>
             <h1 className="mt-4 text-3xl font-black leading-tight sm:text-5xl">
               {sale ? "🔥 " + t("special_offers") : t("shop")}
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-white/75 sm:text-base">
-              از میان محصولات متنوع فروشگاه عظیمی، محصول دلخواهت را آسان پیدا کن و با اطمینان سفارش بده.
+              {t("tagline")}
             </p>
             <form
               onSubmit={(e) => {
@@ -84,12 +84,12 @@ function Shop() {
                 className="min-w-0 flex-1 bg-transparent px-1 py-3 text-sm text-navy-900 outline-none placeholder:text-navy-300"
                 aria-label={t("search")}
               />
-              <button type="submit" className="btn-gold rounded-xl px-5 py-2.5 text-sm font-extrabold">جست‌وجو</button>
+              <button type="submit" className="btn-gold rounded-xl px-5 py-2.5 text-sm font-extrabold">{t("submit")}</button>
             </form>
             <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-white/80">
-              <span className="rounded-full bg-white/10 px-3 py-1.5">✓ خرید آسان</span>
-              <span className="rounded-full bg-white/10 px-3 py-1.5">✓ انتخاب متنوع</span>
-              <span className="rounded-full bg-white/10 px-3 py-1.5">✓ پشتیبانی مشتری</span>
+              <span className="rounded-full bg-white/10 px-3 py-1.5">✓ {t("f_easy")}</span>
+              <span className="rounded-full bg-white/10 px-3 py-1.5">✓ {t("f_quality")}</span>
+              <span className="rounded-full bg-white/10 px-3 py-1.5">✓ {t("f_price")}</span>
             </div>
           </div>
         </div>
@@ -100,8 +100,8 @@ function Shop() {
         <section className="rounded-3xl border border-navy-100 bg-white p-4 shadow-sm sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-navy-900">دسته‌بندی محصولات</h2>
-              <p className="mt-1 text-xs text-navy-400">برای دیدن محصولات، دستهٔ دلخواهت را انتخاب کن.</p>
+              <h2 className="font-extrabold text-navy-900">{t("categories")}</h2>
+              <p className="mt-1 text-xs text-navy-400">{t("shop")}</p>
             </div>
             <span className="hidden rounded-full bg-gold-50 px-3 py-1 text-xs font-bold text-gold-700 sm:inline-flex">فروشگاه عظیمی</span>
           </div>
@@ -122,7 +122,7 @@ function Shop() {
               🔥 {t("offers")}
             </label>
             <span className="rounded-full bg-navy-50 px-4 py-2 text-sm font-semibold text-navy-700">
-              {list === null ? "در حال بارگذاری..." : n(list.length) + " محصول پیدا شد"}
+              {list === null ? t("loading") : n(list.length) + " " + t("products")}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -137,15 +137,15 @@ function Shop() {
         </section>
 
         {(q || category || sale) && (
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-gold-50 px-4 py-3 text-sm text-gold-800">
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-gold-50 px-4 py-3 text-sm text-gold-700">
             <span className="min-w-0 truncate font-semibold">فیلترهای فعال: {q ? "«" + q + "» " : ""}{sale ? "تخفیف‌دار " : ""}{category ? "دسته‌بندی انتخاب‌شده" : ""}</span>
-            <button onClick={clearFilters} className="shrink-0 rounded-full bg-white px-3 py-1.5 font-bold shadow-sm hover:bg-gold-100">پاک‌کردن</button>
+            <button onClick={clearFilters} className="shrink-0 rounded-full bg-white px-3 py-1.5 font-bold shadow-sm hover:bg-gold-100">{t("remove")}</button>
           </div>
         )}
 
         <div className="mb-4 mt-7 flex items-end justify-between">
           <div>
-            <h2 className="text-xl font-black text-navy-900 sm:text-2xl">{sale ? t("special_offers") : "همه محصولات"}</h2>
+            <h2 className="text-xl font-black text-navy-900 sm:text-2xl">{sale ? t("special_offers") : t("products")}</h2>
             <span className="mt-2 block h-1 w-16 rounded-full bg-gradient-to-r from-gold-300 to-gold-600" />
           </div>
           <span className="text-xs font-semibold text-navy-400">AZIMI STORE</span>
