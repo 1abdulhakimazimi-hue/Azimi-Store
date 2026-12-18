@@ -56,10 +56,10 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const configuredCode = Number(all.appVersionCode || 0);
       const versionCode = Math.max(configuredCode, 20);
       const versionName = configuredCode > 20 ? (all.appVersionName || "1.0.0") : "1.1.9";
-      const downloadUrl = configuredCode > 18
+      const downloadUrl = configuredCode > 20
         ? (all.appDownloadUrl || "https://t.me/azimi800")
         : "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.1.9/app-release.apk";
-      const notes = configuredCode > 17
+      const notes = configuredCode > 20
         ? (all.appUpdateNotes || "")
         : "ضبط پیام صوتی، بازگشت امن و بهبود تنظیمات و حساب تجاری.";
       return NextResponse.json({ versionCode, versionName, downloadUrl, notes }, { headers: { "Cache-Control": "no-store, max-age=0" } });
