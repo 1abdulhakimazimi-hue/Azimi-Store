@@ -393,12 +393,21 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
       if (m === "GET") {
-        const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt, businessRequestedAt: customers.businessRequestedAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+        const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt, businessRequestedAt: customers.businessRequestedAt, businessTrialUsed: customers.businessTrialUsed }).from(customers).where(eq(customers.id, cu.id)).limit(1);
         const ownProducts = await db.select({ id: products.id, name: products.name, price: products.price, active: products.active, createdAt: products.createdAt }).from(products).where(eq(products.sellerCustomerId, cu.id)).orderBy(desc(products.createdAt)).limit(100);
         const active = account?.businessStatus === "active" && !!account.businessExpiresAt && account.businessExpiresAt > new Date();
         return json({ ...account, active, products: ownProducts });
       }
       if (m === "POST") {
+        const d = await body(req);
+        if (d.plan === "trial") {
+          const [current] = await db.select({ businessTrialUsed: customers.businessTrialUsed, businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+          if (!current || current.businessTrialUsed) return fail("BUSINESS_TRIAL_ALREADY_USED", 409);
+          if (current.businessStatus === "active" && current.businessExpiresAt && current.businessExpiresAt > new Date()) return fail("BUSINESS_ALREADY_ACTIVE", 409);
+          const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+          await db.update(customers).set({ businessStatus: "active", businessTrialUsed: true, businessExpiresAt: expiresAt, businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
+          return json({ ok: true, status: "active", trial: true, businessExpiresAt: expiresAt });
+        }
         await db.update(customers).set({ businessStatus: "pending", businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
         return json({ ok: true, status: "pending" });
       }
