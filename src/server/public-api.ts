@@ -503,14 +503,62 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       return json(await db.select({ id: customerMessages.id, message: customerMessages.message, reply: customerMessages.reply, mediaDataUrl: customerMessages.mediaDataUrl, mediaType: customerMessages.mediaType, status: customerMessages.status, createdAt: customerMessages.createdAt }).from(customerMessages).where(eq(customerMessages.customerId, cu.id)).orderBy(desc(customerMessages.createdAt)).limit(50));
     }
 
-    /* ---------- گفتگوی زنده مشتری ---------- */
+    /* ---------- پیام‌رسان مشتری و حساب‌های تجاری ---------- */
     if (a === "chat") {
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
-      if (m === "GET") {
-        await db.update(chatMessages).set({ status: "read" }).where(and(eq(chatMessages.customerId, cu.id), eq(chatMessages.senderRole, "admin")));
-        return json(await db.select().from(chatMessages).where(eq(chatMessages.customerId, cu.id)).orderBy(asc(chatMessages.createdAt)).limit(200));
+      const sellerId = Number(url.searchParams.get("sellerId") || 0);
+      const targetCustomerId = Number(url.searchParams.get("customerId") || 0);
+
+      // فهرست حساب‌های تجاری فعال برای مشتریان
+      if (m === "GET" && b === "sellers") {
+        const sellers = await db.select({ id: customers.id, name: customers.name, phone: customers.phone })
+          .from(customers).where(and(eq(customers.businessStatus, "active"), sql`${customers.businessExpiresAt} > now()`))
+          .orderBy(asc(customers.name)).limit(200);
+        return json(sellers);
       }
+
+      // صندوق پیام فروشنده: فقط گفت‌وگوهای مربوط به حساب خودش
+      if (m === "GET" && b === "inbox") {
+        const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+        if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+        const messages = await db.select({
+          id: chatMessages.id, customerId: chatMessages.customerId, senderRole: chatMessages.senderRole,
+          message: chatMessages.message, mediaType: chatMessages.mediaType, status: chatMessages.status,
+          createdAt: chatMessages.createdAt, customerName: customers.name, phone: customers.phone,
+        }).from(chatMessages).innerJoin(customers, eq(customers.id, chatMessages.customerId))
+          .where(eq(chatMessages.sellerCustomerId, cu.id)).orderBy(desc(chatMessages.createdAt)).limit(500);
+        const latest = new Map<number, typeof messages[number] & { unread: number }>();
+        for (const row of messages) {
+          const old = latest.get(row.customerId);
+          if (!old) latest.set(row.customerId, { ...row, unread: row.senderRole === "customer" && row.status !== "read" ? 1 : 0 });
+          else if (row.senderRole === "customer" && row.status !== "read") old.unread++;
+        }
+        return json([...latest.values()]);
+      }
+
+      // بازکردن گفت‌وگوی مشتری از صندوق فروشنده
+      if (m === "GET" && b === "thread") {
+        const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+        if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+        if (!targetCustomerId) return fail("NOT_FOUND", 404);
+        await db.update(chatMessages).set({ status: "read" }).where(and(eq(chatMessages.sellerCustomerId, cu.id), eq(chatMessages.customerId, targetCustomerId), eq(chatMessages.senderRole, "customer")));
+        return json(await db.select().from(chatMessages).where(and(eq(chatMessages.sellerCustomerId, cu.id), eq(chatMessages.customerId, targetCustomerId))).orderBy(asc(chatMessages.createdAt)).limit(200));
+      }
+
+      // گفت‌وگوی مشتری با یک فروشنده؛ sellerId=0 یعنی پشتیبانی فروشگاه
+      if (m === "GET" && !b) {
+        if (sellerId > 0) {
+          const [seller] = await db.select({ id: customers.id }).from(customers)
+            .where(and(eq(customers.id, sellerId), eq(customers.businessStatus, "active"), sql`${customers.businessExpiresAt} > now()`)).limit(1);
+          if (!seller) return fail("SELLER_NOT_AVAILABLE", 404);
+          await db.update(chatMessages).set({ status: "read" }).where(and(eq(chatMessages.customerId, cu.id), eq(chatMessages.sellerCustomerId, sellerId), eq(chatMessages.senderRole, "business")));
+          return json(await db.select().from(chatMessages).where(and(eq(chatMessages.customerId, cu.id), eq(chatMessages.sellerCustomerId, sellerId))).orderBy(asc(chatMessages.createdAt)).limit(200));
+        }
+        await db.update(chatMessages).set({ status: "read" }).where(and(eq(chatMessages.customerId, cu.id), sql`${chatMessages.sellerCustomerId} is null`, eq(chatMessages.senderRole, "admin")));
+        return json(await db.select().from(chatMessages).where(and(eq(chatMessages.customerId, cu.id), sql`${chatMessages.sellerCustomerId} is null`)).orderBy(asc(chatMessages.createdAt)).limit(200));
+      }
+
       if (m === "POST") {
         const d = await body(req);
         const message = str(d.message, 2000);
@@ -519,7 +567,25 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         if (!message && !mediaDataUrl) return fail("MESSAGE_FIELDS_REQUIRED");
         if (mediaDataUrl && (mediaDataUrl.length > 2_500_000 || !/^data:(image\/(jpeg|png|webp)|audio\/(webm|ogg|mp4|mpeg|wav));base64,/.test(mediaDataUrl))) return fail("INVALID_ATTACHMENT", 413);
         if (!rateLimit(`chat:${cu.id}`, 40, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
-        const [row] = await db.insert(chatMessages).values({ customerId: cu.id, senderRole: "customer", message, mediaDataUrl, mediaType }).returning();
+
+        // فروشنده فقط می‌تواند به مشتریانی پاسخ دهد که قبلاً به خودش پیام داده‌اند
+        if (d.customerId) {
+          const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+          if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+          const customerId = Number(d.customerId);
+          const [existing] = await db.select({ id: chatMessages.id }).from(chatMessages).where(and(eq(chatMessages.sellerCustomerId, cu.id), eq(chatMessages.customerId, customerId))).limit(1);
+          if (!existing) return fail("CONVERSATION_NOT_FOUND", 404);
+          const [row] = await db.insert(chatMessages).values({ customerId, sellerCustomerId: cu.id, senderRole: "business", message, mediaDataUrl, mediaType }).returning();
+          return json(row);
+        }
+
+        const requestedSellerId = Number(d.sellerId || 0);
+        if (requestedSellerId > 0) {
+          const [seller] = await db.select({ id: customers.id }).from(customers)
+            .where(and(eq(customers.id, requestedSellerId), eq(customers.businessStatus, "active"), sql`${customers.businessExpiresAt} > now()`)).limit(1);
+          if (!seller) return fail("SELLER_NOT_AVAILABLE", 404);
+        }
+        const [row] = await db.insert(chatMessages).values({ customerId: cu.id, sellerCustomerId: requestedSellerId || null, senderRole: "customer", message, mediaDataUrl, mediaType }).returning();
         return json(row);
       }
     }
