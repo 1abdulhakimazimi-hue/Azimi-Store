@@ -454,9 +454,9 @@ class MainActivity : Activity() {
                 bottomMargin = dp(12)
             })
             gridColumn++
-            if (gridColumn == 5) gridRow = null
+            if (gridColumn == 4) gridRow = null
         }
-        if (gridColumn == 1) gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        while (gridColumn in 1..3) { gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); gridColumn++ }
         if (shown == 0) content.addView(label(if (screen == "favorites") "هنوز محصولی را قلب نکرده‌ای." else if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
         if (shown > 250) {
             val pager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
