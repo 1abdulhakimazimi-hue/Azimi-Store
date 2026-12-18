@@ -26,6 +26,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.io.OutputStreamWriter
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -69,6 +70,7 @@ class MainActivity : Activity() {
     private var voiceFile: File? = null
     private var isRecordingVoice = false
     private var isSendingMessage = false
+    private var chatLoading = false
     private lateinit var headerLogo: ImageView
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
@@ -914,7 +916,15 @@ class MainActivity : Activity() {
         addGap(content, 8)
         content.addView(actionButton("↻ تازه‌سازی پیام‌ها") { loadChatThread() })
 
-        if (chatRows.length() == 0) {
+        if (chatLoading) {
+            val loadingCard = card().apply { gravity = Gravity.CENTER }
+            addGap(loadingCard, 6)
+            loadingCard.addView(ProgressBar(this).apply { isIndeterminate = true })
+            loadingCard.addView(label("در حال دریافت پیام‌ها…", 12f, Color.GRAY, true).apply { gravity = Gravity.CENTER })
+            addGap(loadingCard, 6)
+            content.addView(loadingCard)
+        }
+        if (chatRows.length() == 0 && !chatLoading) {
             val empty = card()
             empty.gravity = Gravity.CENTER
             empty.addView(label("👋", 30f, navy, true).apply { gravity = Gravity.CENTER })
@@ -959,7 +969,8 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = if (mine) Gravity.END else Gravity.START
             }
-            line.addView(bubble, LinearLayout.LayoutParams(dp(300), -2))
+            val bubbleWidth = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 72
+            line.addView(bubble, LinearLayout.LayoutParams(dp(bubbleWidth.coerceIn(220, 340)), -2))
             content.addView(line); addGap(content, 7)
         }
         val composer = card()
@@ -1017,6 +1028,8 @@ class MainActivity : Activity() {
     }
 
     private fun loadChatThread() {
+        chatLoading = true
+        if (screen == "messages") render()
         worker.execute {
             try {
                 val path = if (chatMode == "seller") "chat/thread?customerId=" + chatTargetCustomerId
@@ -1024,10 +1037,15 @@ class MainActivity : Activity() {
                 val rows = JSONArray(api(path))
                 runOnUiThread {
                     chatRows = rows
+                    chatLoading = false
                     if (screen == "messages") render()
                 }
             } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this, e.message ?: "گفت‌وگو دریافت نشد.", Toast.LENGTH_LONG).show() }
+                runOnUiThread {
+                    chatLoading = false
+                    Toast.makeText(this, e.message ?: "گفت‌وگو دریافت نشد.", Toast.LENGTH_LONG).show()
+                    if (screen == "messages") render()
+                }
             }
         }
     }
@@ -1067,7 +1085,7 @@ class MainActivity : Activity() {
             val file = voiceFile
             if (file != null && file.exists()) {
                 val bytes = file.readBytes()
-                if (bytes.size > 2500000) Toast.makeText(this, "حجم پیام صوتی زیاد است؛ کوتاه‌تر ضبط کن.", Toast.LENGTH_LONG).show()
+                if (bytes.size > 1800000) Toast.makeText(this, "حجم پیام صوتی زیاد است؛ کوتاه‌تر ضبط کن.", Toast.LENGTH_LONG).show()
                 else {
                     pendingMediaType = "audio"
                     pendingMediaData = "data:audio/mp4;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -1641,13 +1659,34 @@ class MainActivity : Activity() {
         if ((requestCode == 411 || requestCode == 412) && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
-                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return
-                if (bytes.size > 2_500_000) { Toast.makeText(this, "حجم پیوست باید کمتر از ۲.۵ مگابایت باشد.", Toast.LENGTH_LONG).show(); return }
-                val mime = contentResolver.getType(uri) ?: if (requestCode == 411) "image/jpeg" else "audio/mp4"
-                pendingMediaType = if (requestCode == 411) "image" else "audio"
-                pendingMediaData = "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                if (requestCode == 411) {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    var sample = 1
+                    while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+                    val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+                    val bitmap = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                        ?: throw Exception("تصویر قابل خواندن نیست")
+                    var quality = 82
+                    var bytes: ByteArray
+                    do {
+                        val output = ByteArrayOutputStream()
+                        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, output)
+                        bytes = output.toByteArray()
+                        quality -= 8
+                    } while (bytes.size > 1_800_000 && quality >= 50)
+                    bitmap.recycle()
+                    if (bytes.size > 1_800_000) { Toast.makeText(this, "حجم عکس زیاد است؛ عکس کوچک‌تری انتخاب کنید.", Toast.LENGTH_LONG).show(); return }
+                    pendingMediaType = "image"
+                    pendingMediaData = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                } else {
+                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return
+                    if (bytes.size > 1_800_000) { Toast.makeText(this, "حجم پیام صوتی باید کمتر از ۱.۸ مگابایت باشد.", Toast.LENGTH_LONG).show(); return }
+                    pendingMediaType = "audio"
+                    pendingMediaData = "data:audio/mp4;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                }
                 if (screen == "messages") render()
-            } catch (_: Exception) { Toast.makeText(this, "خواندن فایل انجام نشد", Toast.LENGTH_SHORT).show() }
+            } catch (_: Exception) { Toast.makeText(this, "خواندن یا آماده‌سازی فایل انجام نشد", Toast.LENGTH_SHORT).show() }
         }
         if (requestCode == 410 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
