@@ -208,7 +208,7 @@ export function ReviewsAdmin({ notify }: { notify: (m: string) => void }) {
 
 type Cust = { id: number; name: string; phone: string; email: string | null; points: number; createdAt: string; orders: number; totalSpent: number; active: boolean; businessStatus: string; businessExpiresAt: string | null; businessRequestedAt: string | null; businessTrialUsed?: boolean };
 
-export function CustomersAdmin() {
+export function CustomersAdmin({ pendingOnly = false }: { pendingOnly?: boolean }) {
   const [list, setList] = useState<Cust[]>([]);
   useEffect(() => {
     adm<Cust[]>("/customers").then((r) => Array.isArray(r.data) && setList(r.data));
@@ -220,7 +220,7 @@ export function CustomersAdmin() {
           <tr>{["نام", "شماره تماس", "ایمیل", "سفارش‌ها", "مجموع خرید (افغانی)", "امتیاز", "تاریخ عضویت", "وضعیت حساب", "حساب تجاری"].map((h) => <th key={h} className="p-3 text-start font-bold">{h}</th>)}</tr>
         </thead>
         <tbody>
-          {list.map((c) => (
+          {list.filter((c) => !pendingOnly || c.businessStatus === "pending").map((c) => (
             <tr key={c.id} className="border-t border-navy-50">
               <td className="p-3 font-semibold">{c.name}</td>
               <td className="p-3" dir="ltr"><a href={`tel:${c.phone}`}>{c.phone}</a></td>
@@ -231,7 +231,7 @@ export function CustomersAdmin() {
               <td className="p-3 text-xs">{faDate(c.createdAt)}</td>
                             <td className="p-3"><button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { active: !c.active } }); if (r.ok) setList((old) => old.map((x) => x.id === c.id ? { ...x, active: !x.active } : x)); }} className={`rounded-lg px-3 py-1 text-xs font-bold ${c.active ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{c.active ? "فعال" : "مسدود"} · تغییر</button></td>
               <td className="p-3 min-w-56">
-                <div className="mb-2 text-xs font-bold">{c.businessStatus === "active" ? (c.businessExpiresAt ? "فعال تا " + faDate(c.businessExpiresAt) : "فعال") : c.businessStatus === "pending" ? "درخواست در انتظار تأیید" : c.businessStatus === "rejected" ? "رد شده" : "ندارد"}</div>
+                <div className="mb-2 text-xs font-bold">{c.businessStatus === "active" ? (c.businessExpiresAt ? "فعال تا " + faDate(c.businessExpiresAt) : "فعال") : c.businessStatus === "pending" ? "درخواست در انتظار تأیید" : c.businessStatus === "rejected" ? "رد شده" : "ندارد"}</div>{c.businessStatus === "pending" && c.businessRequestedAt && <div className="mb-2 text-[11px] text-amber-700">تاریخ درخواست: {faDate(c.businessRequestedAt)}</div>}
                 <div className="flex flex-wrap gap-1">
                   {!c.businessTrialUsed && c.businessStatus !== "active" && <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessPlan: "trial" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-sky-100 px-2 py-1 text-xs font-bold text-sky-800">فعال‌سازی ۷ روز رایگان</button>}
                   <button onClick={async () => { const r = await adm("/customers/" + c.id, { method: "PATCH", body: { businessPlan: "week" } }); if (r.ok) { const fresh = await adm<Cust[]>("/customers"); if (Array.isArray(fresh.data)) setList(fresh.data); } }} className="rounded-lg bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">فعال‌سازی ۷ روز · ۱۵۰؋</button>
@@ -243,7 +243,7 @@ export function CustomersAdmin() {
           ))}
         </tbody>
       </table>
-      {!list.length && <div className="p-10 text-center text-navy-400">هنوز مشتری ثبت‌نام نکرده است</div>}
+      {!list.filter((c) => !pendingOnly || c.businessStatus === "pending").length && <div className="p-10 text-center text-navy-400">{pendingOnly ? "درخواست حساب تجاری در انتظار بررسی وجود ندارد." : "هنوز مشتری ثبت‌نام نکرده است"}</div>}
     </div>
   );
 }
