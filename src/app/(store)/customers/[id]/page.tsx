@@ -19,6 +19,8 @@ export default function CustomerPublicProfilePage() {
     if (!authLoaded) return;
     if (!customer) { setLoading(false); return; }
     setLoading(true);
+    setMissing(false);
+    setProfile(null);
     api<PublicProfile>("/customer-profile/" + encodeURIComponent(params.id)).then((r) => {
       if (r.ok && r.data?.id) setProfile(r.data);
       else setMissing(true);
