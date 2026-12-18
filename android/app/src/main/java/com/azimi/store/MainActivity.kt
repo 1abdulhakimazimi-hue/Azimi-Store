@@ -9,6 +9,8 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
 import android.content.Intent
 import android.net.Uri
+import android.util.Base64
+import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -44,6 +46,8 @@ class MainActivity : Activity() {
     private var leaderboard = JSONArray()
     private var storeSettings = JSONObject()
     private var language = "fa"
+    private var pendingMediaData: String? = null
+    private var pendingMediaType: String? = null
     private lateinit var headerLogo: ImageView
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
@@ -665,25 +669,52 @@ class MainActivity : Activity() {
     }
 
     private fun renderMessages() {
-        sectionTitle("💬 پیام به فروشگاه عظیمی")
-        content.addView(label("پیام خود را مستقیم از داخل برنامه برای فروشگاه بفرستید. پاسخ ما در همین بخش نمایش داده می‌شود.", 13f, Color.GRAY))
+        sectionTitle("💬 گفت‌وگو با فروشگاه عظیمی")
+        val intro = card()
+        intro.addView(label("گفت‌وگوی خصوصی با پشتیبانی فروشگاه", 16f, navy, true))
+        intro.addView(label("پیام، عکس یا پیام صوتی خود را بفرستید.", 12f, Color.GRAY))
+        content.addView(intro)
         val name = EditText(this).apply { hint = "نام شما"; textSize = 14f; setSingleLine(true); setText(customer?.optString("name") ?: "") }
         val phone = EditText(this).apply { hint = "شماره تماس"; textSize = 14f; inputType = InputType.TYPE_CLASS_PHONE; setSingleLine(true); setText(customer?.optString("phone") ?: "") }
-        val message = EditText(this).apply { hint = "پیام خود را بنویسید..."; textSize = 14f; minLines = 4; gravity = Gravity.TOP; setPadding(dp(12), dp(10), dp(12), dp(10)); background = shape(Color.WHITE, 14, Color.LTGRAY, 1) }
-        content.addView(name); content.addView(phone); content.addView(message)
-        content.addView(actionButton("ارسال پیام به فروشگاه") {
-            val payload = JSONObject().put("name", name.text.toString()).put("phone", phone.text.toString()).put("message", message.text.toString())
-            worker.execute {
-                try {
-                    api("messages", "POST", payload)
-                    runOnUiThread { message.setText(""); Toast.makeText(this, "پیام شما به فروشگاه رسید", Toast.LENGTH_LONG).show(); loadMyMessages() }
-                } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ارسال پیام ناموفق بود", Toast.LENGTH_LONG).show() } }
+        content.addView(name); content.addView(phone)
+        sectionTitle("مکالمه")
+        content.addView(actionButton("↻ تازه‌سازی پیام‌ها") { clear(); renderMessages() })
+        val message = EditText(this).apply { hint = "پیام خود را بنویسید..."; textSize = 14f; minLines = 2; maxLines = 5; gravity = Gravity.TOP; setPadding(dp(14), dp(12), dp(14), dp(12)); background = shape(Color.WHITE, 22, Color.LTGRAY, 1) }
+        content.addView(message)
+        content.addView(actionButton("🖼 انتخاب عکس") { chooseChatAttachment("image") })
+        content.addView(actionButton("🎙 ضبط / انتخاب پیام صوتی") { chooseChatAttachment("audio") })
+        content.addView(label(if (pendingMediaData == null) "پیوستی انتخاب نشده است." else if (pendingMediaType == "image") "عکس آماده ارسال است." else "پیام صوتی آماده ارسال است.", 12f, Color.rgb(25,112,70), true))
+        content.addView(actionButton("ارسال پیام  ➤") {
+            val text = message.text.toString().trim()
+            if (text.length < 2 && pendingMediaData == null) {
+                Toast.makeText(this, "متن یا پیوست انتخاب کن.", Toast.LENGTH_SHORT).show()
+            } else {
+                val payload = JSONObject()
+                    .put("name", name.text.toString())
+                    .put("phone", phone.text.toString())
+                    .put("message", text)
+                    .put("mediaDataUrl", pendingMediaData)
+                    .put("mediaType", pendingMediaType)
+                worker.execute {
+                    try {
+                        api("messages", "POST", payload)
+                        pendingMediaData = null; pendingMediaType = null
+                        runOnUiThread { Toast.makeText(this, "پیام شما ارسال شد", Toast.LENGTH_LONG).show(); render() }
+                    } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ارسال پیام ناموفق بود", Toast.LENGTH_LONG).show() } }
+                }
             }
         })
-        addGap(content, 12)
-        sectionTitle("پیام‌ها و پاسخ‌های فروشگاه")
-        content.addView(actionButton("تازه‌سازی پیام‌ها") { loadMyMessages() })
         loadMyMessages()
+    }
+
+    private fun chooseChatAttachment(type: String) {
+        try {
+            val intent = if (type == "audio") Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION) else Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); this.type = "image/*" }
+            startActivityForResult(intent, if (type == "audio") 412 else 411)
+        } catch (_: Exception) {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); this.type = if (type == "audio") "audio/*" else "image/*" }
+            startActivityForResult(intent, if (type == "audio") 412 else 411)
+        }
     }
 
     private fun loadMyMessages() {
@@ -694,10 +725,23 @@ class MainActivity : Activity() {
                     if (screen != "messages") return@runOnUiThread
                     for (i in 0 until rows.length()) {
                         val item = rows.optJSONObject(i) ?: continue
-                        val box = card()
-                        box.addView(label("پیام شما: " + item.optString("message"), 13f, navy, true))
-                        box.addView(label(if (item.optString("reply").isBlank()) "در انتظار پاسخ فروشگاه" else "پاسخ فروشگاه: " + item.optString("reply"), 13f, Color.DKGRAY))
-                        content.addView(box); addGap(content, 7)
+                        val mine = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.rgb(232,247,238), 18) }
+                        mine.addView(label("شما", 11f, Color.rgb(25,112,70), true))
+                        mine.addView(label(item.optString("message"), 14f, ink))
+                        val media = item.optString("mediaDataUrl")
+                        if (media.startsWith("data:image/")) {
+                            try {
+                                val bytes = Base64.decode(media.substringAfter(","), Base64.DEFAULT)
+                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                if (bitmap != null) mine.addView(ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true; maxHeight = dp(220) })
+                            } catch (_: Exception) {}
+                        } else if (media.startsWith("data:audio/")) {
+                            mine.addView(label("🎙 پیام صوتی پیوست شده است.", 13f, Color.rgb(25,112,70), true))
+                        }
+                        val reply = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); background = shape(Color.WHITE, 18, Color.rgb(235,220,230), 1) }
+                        reply.addView(label("فروشگاه عظیمی", 11f, Color.rgb(170,20,110), true))
+                        reply.addView(label(if (item.optString("reply").isBlank()) "پیام دریافت شد؛ منتظر پاسخ باشید." else item.optString("reply"), 14f, ink))
+                        content.addView(mine); addGap(content, 5); content.addView(reply); addGap(content, 12)
                     }
                 }
             } catch (_: Exception) {
@@ -936,6 +980,17 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if ((requestCode == 411 || requestCode == 412) && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return
+                if (bytes.size > 2_500_000) { Toast.makeText(this, "حجم پیوست باید کمتر از ۲.۵ مگابایت باشد.", Toast.LENGTH_LONG).show(); return }
+                val mime = contentResolver.getType(uri) ?: if (requestCode == 411) "image/jpeg" else "audio/mp4"
+                pendingMediaType = if (requestCode == 411) "image" else "audio"
+                pendingMediaData = "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                if (screen == "messages") render()
+            } catch (_: Exception) { Toast.makeText(this, "خواندن فایل انجام نشد", Toast.LENGTH_SHORT).show() }
+        }
         if (requestCode == 410 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             try {
