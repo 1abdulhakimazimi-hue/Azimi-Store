@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 
 type BusinessProduct = { id: number; name: string; price: number; stock?: number; active: boolean; createdAt: string };
 type BusinessOrder = { id: number; code: string; name: string; phone: string; total: number; status: string; paymentStatus: string; createdAt: string; items: { name: string; qty: number }[] };
-type BusinessInfo = { active: boolean; businessStatus: string; businessExpiresAt: string | null; products: BusinessProduct[] };
+type BusinessInfo = { active: boolean; businessStatus: string; businessExpiresAt: string | null; products: BusinessProduct[]; productCount?: number };
 
 const statusLabel: Record<string, string> = { new: "جدید", preparing: "در حال آماده‌سازی", shipped: "ارسال‌شده", delivered: "تحویل‌شده", cancelled: "لغوشده" };
 const money = (value: unknown) => Number(value || 0);
@@ -54,6 +54,7 @@ export default function BusinessDashboardPage() {
   }, [authLoaded, customer, router, load]);
 
   const products = info?.products ?? [];
+  const productCount = info?.productCount ?? products.length;
   const revenue = useMemo(() => orders.filter(o => o.status !== "cancelled").reduce((sum, o) => sum + money(o.total), 0), [orders]);
   const pending = orders.filter(o => o.status === "new").length;
   const filteredProducts = products.filter(p => p.name.toLowerCase().includes(productSearch.trim().toLowerCase()));
@@ -121,7 +122,7 @@ export default function BusinessDashboardPage() {
       {!active && <section className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5"><div className="flex items-start gap-3"><span className="text-2xl">🔒</span><div><h2 className="font-black text-amber-950">مدت حساب تجاری شما پایان یافته است</h2><p className="mt-1 text-sm leading-7 text-amber-900">داشبورد و آمار در دسترس می‌ماند؛ اما نمایش فهرست محصولات و ثبت محصول تازه تا تمدید حساب متوقف است.</p>{expiresAt && <p className="mt-1 text-xs text-amber-800">تاریخ پایان اعتبار: {expiresAt.toLocaleDateString("fa-AF")}</p>}</div></div></section>}
         {loadError && <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{loadError} <button onClick={() => void load(true)} className="ms-2 font-black underline">تلاش دوباره</button></div>}
         <section className="my-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-sm text-slate-500">محصولات من</p><p className="mt-2 text-3xl font-black text-slate-950">{n(products.length)}</p><p className="mt-1 text-xs text-slate-400">{n(products.filter(p => p.active).length)} محصول فعال</p></div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-sm text-slate-500">محصولات من</p><p className="mt-2 text-3xl font-black text-slate-950">{n(productCount)}</p><p className="mt-1 text-xs text-slate-400">{active ? n(products.filter(p => p.active).length) + " محصول فعال" : "فهرست تا تمدید حساب پنهان است"}</p></div>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-sm text-slate-500">تمام سفارش‌ها</p><p className="mt-2 text-3xl font-black text-slate-950">{n(orders.length)}</p><p className="mt-1 text-xs text-slate-400">ثبت‌شده برای فروشگاه شما</p></div>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-sm text-slate-500">سفارش‌های جدید</p><p className="mt-2 text-3xl font-black text-amber-600">{n(pending)}</p><p className="mt-1 text-xs text-slate-400">در انتظار بررسی شما</p></div>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><p className="text-sm text-slate-500">مجموع مبلغ سفارش‌ها</p><p className="mt-2 text-2xl font-black text-emerald-700">{price(revenue)}</p><p className="mt-1 text-xs text-slate-400">بدون سفارش‌های لغوشده</p></div>
