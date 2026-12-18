@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useStore } from "@/components/Providers";
 import { api } from "@/lib/api";
 
-type BusinessProduct = { id: number; name: string; price: number; stock?: number; active: boolean; createdAt: string };
+type BusinessProduct = { id: number; name: string; price: number; stock?: number; images?: string[]; active: boolean; createdAt: string };
 type BusinessOrder = { id: number; code: string; name: string; phone: string; total: number; status: string; paymentStatus: string; createdAt: string; items: { name: string; qty: number }[] };
 type BusinessInfo = { active: boolean; businessStatus: string; businessExpiresAt: string | null; products: BusinessProduct[]; productCount?: number };
 
@@ -24,9 +24,17 @@ export default function BusinessDashboardPage() {
   const [loadError, setLoadError] = useState("");
   const [orderError, setOrderError] = useState("");
   const [form, setForm] = useState({ name: "", description: "", price: "", stock: "1" });
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [tab, setTab] = useState<"overview" | "products" | "orders">("overview");
   const [productSearch, setProductSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
+
+  useEffect(() => {
+    const urls = imageFiles.map(file => URL.createObjectURL(file));
+    setImagePreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [imageFiles]);
 
   const load = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -68,11 +76,31 @@ export default function BusinessDashboardPage() {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
-    const r = await api("/business/products", { body: { name: form.name.trim(), description: form.description.trim(), price: Number(form.price), stock: Number(form.stock) } });
+    const uploadedImages: string[] = [];
+    for (const file of imageFiles) {
+      const data = new FormData();
+      data.append("file", file);
+      try {
+        const response = await fetch("/api/business/upload", { method: "POST", body: data, credentials: "same-origin" });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || typeof result.url !== "string") {
+          setSaving(false);
+          toast(response.status === 403 ? "اعتبار حساب تجاری شما پایان یافته است." : "بارگذاری یکی از عکس‌ها انجام نشد. دوباره تلاش کنید.");
+          return;
+        }
+        uploadedImages.push(result.url);
+      } catch {
+        setSaving(false);
+        toast("اتصال اینترنت برای بارگذاری عکس لازم است.");
+        return;
+      }
+    }
+    const r = await api("/business/products", { body: { name: form.name.trim(), description: form.description.trim(), price: Number(form.price), stock: Number(form.stock), images: uploadedImages } });
     setSaving(false);
     if (!r.ok) { toast(r.error === "BUSINESS_SUBSCRIPTION_EXPIRED" ? "اعتبار حساب تجاری شما پایان یافته است." : r.error === "LOGIN_REQUIRED" ? "لطفاً دوباره وارد حساب شوید." : "ثبت محصول انجام نشد. اطلاعات را بررسی کنید."); return; }
     setForm({ name: "", description: "", price: "", stock: "1" });
-    toast("محصول با موفقیت ثبت شد.");
+    setImageFiles([]);
+    toast("محصول با موفقیت ثبت شد و عکس آن در فروشگاه نمایش داده می‌شود.");
     await load(true);
   }
 
@@ -153,12 +181,16 @@ export default function BusinessDashboardPage() {
           <form onSubmit={addProduct} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-5"><p className="text-xs font-bold text-amber-600">فهرست کالاها</p><h2 className="mt-1 text-xl font-black">افزودن محصول تازه</h2><p className="mt-1 text-xs text-slate-500">محصول پس از ثبت در فروشگاه نمایش داده می‌شود.</p></div>
             <label className="mb-1 block text-sm font-bold">نام محصول</label><input required minLength={2} maxLength={200} className="field mb-4" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="مثلاً پیراهن افغانی"/>
+            <label className="mb-1 block text-sm font-bold">عکس‌های محصول (حداکثر ۸ عکس)</label>
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="field mb-2" onChange={e => setImageFiles(Array.from(e.target.files ?? []).slice(0, 8).filter(file => file.size <= 8 * 1024 * 1024))} />
+            <p className="mb-3 text-xs leading-6 text-slate-500">عکس‌های JPG، PNG یا WEBP؛ هر عکس حداکثر ۸ مگابایت.</p>
+            {imagePreviews.length > 0 && <div className="mb-4 grid grid-cols-4 gap-2">{imagePreviews.map((src, index) => <img key={src} src={src} alt={`پیش‌نمایش عکس ${index + 1}`} className="aspect-square w-full rounded-xl border border-slate-200 object-cover" />)}</div>}
             <label className="mb-1 block text-sm font-bold">توضیحات</label><textarea maxLength={3000} className="field mb-4 min-h-24" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="ویژگی‌ها و توضیحات محصول"/>
             <div className="grid grid-cols-2 gap-3"><div><label className="mb-1 block text-sm font-bold">قیمت (افغانی)</label><input required type="number" min="1" className="field" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/></div><div><label className="mb-1 block text-sm font-bold">موجودی</label><input required type="number" min="0" className="field" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})}/></div></div>
             <button disabled={saving} className="mt-5 w-full rounded-xl bg-slate-950 py-3 font-black text-white disabled:opacity-50">{saving ? "در حال ثبت محصول…" : "＋ ثبت محصول"}</button>
           </form>
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">محصولات فروشگاه من</h2><p className="mt-1 text-xs text-slate-500">{n(products.length)} محصول ثبت شده</p></div><input value={productSearch} onChange={e=>setProductSearch(e.target.value)} className="field max-w-xs" placeholder="جستجوی محصول…"/></div>
-            <div className="mt-4 divide-y divide-slate-100">{filteredProducts.map(p=><div key={p.id} className="flex items-center justify-between gap-3 py-4"><div className="min-w-0"><p className="truncate font-bold text-slate-900">{p.name}</p><p className="mt-1 text-xs text-slate-400">شناسه: {p.id}{p.stock !== undefined ? ` · موجودی: ${n(p.stock)}` : ""}</p></div><div className="shrink-0 text-left"><p className="font-black">{price(money(p.price))}</p><p className={p.active?"mt-1 text-xs font-bold text-emerald-600":"mt-1 text-xs text-slate-400"}>{p.active?"فعال":"غیرفعال"}</p></div></div>)}
+            <div className="mt-4 divide-y divide-slate-100">{filteredProducts.map(p=><div key={p.id} className="flex items-center justify-between gap-3 py-4">{p.images?.[0] && <img src={p.images[0]} alt={p.name} className="h-16 w-16 shrink-0 rounded-xl border border-slate-200 object-cover"/>}<div className="min-w-0 flex-1"><p className="truncate font-bold text-slate-900">{p.name}</p><p className="mt-1 text-xs text-slate-400">شناسه: {p.id}{p.stock !== undefined ? ` · موجودی: ${n(p.stock)}` : ""}</p></div><div className="shrink-0 text-left"><p className="font-black">{price(money(p.price))}</p><p className={p.active?"mt-1 text-xs font-bold text-emerald-600":"mt-1 text-xs text-slate-400"}>{p.active?"فعال":"غیرفعال"}</p></div></div>)}
             {!filteredProducts.length && <p className="py-10 text-center text-sm text-slate-400">{products.length ? "محصولی با این نام پیدا نشد." : "هنوز محصولی ثبت نکرده‌اید."}</p>}</div>
           </section>
         </div>}
