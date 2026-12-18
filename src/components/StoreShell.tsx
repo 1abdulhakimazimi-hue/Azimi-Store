@@ -38,15 +38,15 @@ function Header() {
     { href: "/messages", label: "💬 پیام‌رسان" },
   ];
 
-  const iconBtn = "relative flex h-11 w-11 items-center justify-center rounded-full text-xl text-white transition hover:bg-white/10";
+  const iconBtn = "relative flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-700 transition hover:bg-orange-50 hover:text-[#e65b00]";
 
   return (
-    <header className="sticky top-0 z-40 shadow-lg">
-      <div className="hidden bg-navy-950 text-xs text-gold-200 md:block">
+    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white shadow-sm">
+      <div className="hidden bg-[#f7f7f7] text-xs text-gray-600 md:block">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5">
           <span>📍 {settings.address}</span>
           <span className="flex items-center gap-4">
-            <a href={whatsappLink(settings.whatsapp || "09908561971")} target="_blank" rel="noreferrer" className="hover:text-white">
+            <a href={whatsappLink(settings.whatsapp || "09908561971")} target="_blank" rel="noreferrer" className="hover:text-[#e65b00]">
               💬 {settings.whatsapp}
             </a>
             <a href={`mailto:${settings.email}`} className="hover:text-white" dir="ltr">
@@ -55,13 +55,13 @@ function Header() {
           </span>
         </div>
       </div>
-      <div className="bg-gradient-to-l from-navy-900 to-navy-800">
+      <div className="bg-white">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-2.5 sm:px-4">
-          <Logo light size={46} />
+          <Logo size={46} />
           <form onSubmit={submit} className="mx-2 hidden flex-1 md:flex">
-            <div className="flex w-full max-w-2xl overflow-hidden rounded-full bg-white shadow-inner ring-2 ring-gold-400/60 focus-within:ring-gold-400">
+            <div className="flex w-full max-w-2xl overflow-hidden rounded-full border-2 border-[#e65b00] bg-white shadow-sm focus-within:ring-2 focus-within:ring-orange-200">
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="flex-1 bg-transparent px-5 py-2.5 text-sm outline-none" />
-              <button className="btn-gold px-6 text-sm" aria-label="search">
+              <button className="bg-[#e65b00] px-6 text-sm font-bold text-white hover:bg-[#c84c00]" aria-label="search">
                 🔍
               </button>
             </div>
@@ -110,20 +110,20 @@ function Header() {
           </div>
         </div>
         <form onSubmit={submit} className="px-3 pb-2.5 md:hidden">
-          <div className="flex overflow-hidden rounded-full bg-white ring-2 ring-gold-400/60">
+          <div className="flex overflow-hidden rounded-full border-2 border-[#e65b00] bg-white">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm outline-none" />
-            <button className="btn-gold px-5" aria-label="search">
+            <button className="bg-[#e65b00] px-5 font-bold text-white" aria-label="search">
               🔍
             </button>
           </div>
         </form>
       </div>
-      <nav className="bg-navy-700/95 backdrop-blur">
+      <nav className="border-t border-gray-100 bg-white">
         <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 sm:px-4">
           {links.map((l) => {
             const active = l.href === "/" ? pathname === "/" : l.href === "/shop" ? pathname === "/shop" : l.href === "/track" ? pathname === "/track" : false;
             return (
-              <Link key={l.href} href={l.href} className={`shrink-0 px-3 py-2.5 text-xs font-semibold text-white/90 transition hover:text-gold-300 sm:px-4 sm:text-sm ${active ? "text-gold-300" : ""}`}>
+              <Link key={l.href} href={l.href} className={`shrink-0 px-3 py-2.5 text-xs font-semibold text-gray-700 transition hover:text-[#e65b00] sm:px-4 sm:text-sm ${active ? "font-black text-[#e65b00]" : ""}`}>
                 {l.label}
               </Link>
             );
@@ -138,17 +138,17 @@ function Footer() {
   const { t, settings } = useStore();
   const phone = settings.whatsapp || "09908561971";
   return (
-    <footer className="mt-16 bg-navy-950 text-white">
-      <div className="h-1 bg-gradient-to-r from-gold-600 via-gold-200 to-gold-600" />
+    <footer className="mt-16 bg-[#222] text-white">
+      <div className="h-1 bg-gradient-to-r from-[#e65b00] via-[#ff9a45] to-[#e65b00]" />
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-3">
         <div>
           <Logo light size={52} />
           <p className="mt-4 text-sm leading-7 text-white/70">{t("footer_about")}</p>
         </div>
         <div>
-          <h3 className="mb-3 font-bold text-gold-300">{t("quick_links")}</h3>
+          <h3 className="mb-3 font-bold text-orange-300">{t("quick_links")}</h3>
           <ul className="space-y-2 text-sm text-white/75">
-            <li><Link href="/shop" className="hover:text-gold-300">{t("shop")}</Link></li>
+            <li><Link href="/shop" className="hover:text-orange-300">{t("shop")}</Link></li>
             <li><Link href="/shop?sale=1" className="hover:text-gold-300">{t("offers")}</Link></li>
             <li><Link href="/track" className="hover:text-gold-300">{t("track")}</Link></li>
             <li><Link href="/account" className="hover:text-gold-300">{t("account")}</Link></li>
