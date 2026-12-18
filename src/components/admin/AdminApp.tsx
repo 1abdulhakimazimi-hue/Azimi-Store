@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CrownMark } from "@/components/ui";
 import { CategoriesAdmin, ProductsAdmin } from "./AdminCatalog";
-import { CouponsAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
+import { BusinessAdmin, CouponsAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
 import { ERR_FA, Field, ImageUploader, adm, faNum, money } from "./common";
 
 type Row = { label: string; orders: number; revenue: number };
@@ -275,7 +275,7 @@ export default function AdminApp() {
         {tab === "coupons" && <CouponsAdmin notify={notify} />}
         {tab === "reviews" && <ReviewsAdmin notify={notify} />}
         {tab === "customers" && <CustomersAdmin />}
-        {tab === "business" && <CustomersAdmin pendingOnly />}
+        {tab === "business" && <BusinessAdmin notify={notify} />}
         {tab === "sales" && <SalesAdmin notify={notify} />}
         {tab === "notifications" && <NotificationsAdmin notify={notify} />}
         {tab === "messages" && <MessagesAdmin notify={notify} />}
