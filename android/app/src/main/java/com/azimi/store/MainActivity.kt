@@ -1330,7 +1330,7 @@ class MainActivity : Activity() {
         worker.execute {
             try { api("auth/logout", "POST", JSONObject()) } catch (_: Exception) {}
             prefs.edit().remove("cookie").apply()
-            runOnUiThread { customer = null; accountOrders = JSONArray(); chatMetaLoaded = false; chatBusinessAvailable = false; chatRows = JSONArray(); chatSellers = JSONArray(); chatInbox = JSONArray(); chatThreadOpen = false; chatMode = "customer"; businessInfo = null; businessOrders = JSONArray(); render() }
+            runOnUiThread { customer = null; accountOrders = JSONArray(); chatMetaLoaded = false; chatBusinessAvailable = false; chatRows = JSONArray(); chatSellers = JSONArray(); chatInbox = JSONArray(); chatThreadOpen = false; chatMode = "customer"; chatLoading = false; chatLoadError = ""; chatDraft = ""; pendingMediaData = null; pendingMediaType = null; businessInfo = null; businessOrders = JSONArray(); render() }
         }
     }
 
@@ -1707,8 +1707,18 @@ class MainActivity : Activity() {
                 } else {
                     val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return
                     if (bytes.size > 1_800_000) { Toast.makeText(this, "حجم پیام صوتی باید کمتر از ۱.۸ مگابایت باشد.", Toast.LENGTH_LONG).show(); return }
+                    val detectedMime = (contentResolver.getType(uri) ?: "audio/mp4").lowercase().substringBefore(";")
+                    val mime = when (detectedMime) {
+                        "audio/x-m4a", "audio/m4a", "audio/aac" -> "audio/mp4"
+                        "audio/x-wav" -> "audio/wav"
+                        "audio/opus" -> "audio/ogg"
+                        else -> detectedMime
+                    }
+                    if (mime !in listOf("audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav")) {
+                        Toast.makeText(this, "این نوع فایل صوتی پشتیبانی نمی‌شود.", Toast.LENGTH_LONG).show(); return
+                    }
                     pendingMediaType = "audio"
-                    pendingMediaData = "data:audio/mp4;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    pendingMediaData = "data:$mime;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
                 }
                 if (screen == "messages") render()
             } catch (_: Exception) { Toast.makeText(this, "خواندن یا آماده‌سازی فایل انجام نشد", Toast.LENGTH_SHORT).show() }
