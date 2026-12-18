@@ -600,6 +600,12 @@ class MainActivity : Activity() {
         val spent = (0 until accountOrders.length()).sumOf { i -> val o = accountOrders.optJSONObject(i); if (o?.optString("status") == "cancelled") 0 else o?.optInt("total") ?: 0 }
         summary.addView(label("تعداد سفارش‌ها: ${accountOrders.length()}  |  مجموع خریدها: $spent افغانی", 14f, navy, true))
         content.addView(summary)
+        addGap(content, 10)
+        sectionTitle("🏪 حساب تجاری و فروش محصولات")
+        content.addView(label("برای فروش محصولات خود، درخواست حساب تجاری بدهید. پرداخت را مستقیم به مدیر فروشگاه انجام دهید؛ مدیر پس از تأیید، حساب را فعال می‌کند.", 12f, Color.GRAY))
+        content.addView(actionButton("درخواست حساب تجاری یک هفته · ۱۵۰ افغانی") { requestBusiness("week") })
+        content.addView(actionButton("درخواست حساب تجاری یک ماه · ۵۰۰ افغانی") { requestBusiness("month") })
+        content.addView(actionButton("مشاهده وضعیت حساب و محصولات من") { loadBusinessAccount() })
         sectionTitle(tr("سفارش‌های من", "Buyurtmalarim"))
         if (accountOrders.length() == 0) content.addView(label(tr("هنوز سفارشی ثبت نکرده‌ای.", "Hali buyurtma bermagansiz.")))
         for (i in 0 until accountOrders.length()) {
@@ -786,6 +792,52 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun requestBusiness(plan: String) {
+        worker.execute {
+            try {
+                api("business/me", "POST", JSONObject().put("plan", plan))
+                runOnUiThread {
+                    Toast.makeText(this, "درخواست ثبت شد؛ حالا پیام پرداخت برای مدیر فروشگاه باز می‌شود.", Toast.LENGTH_LONG).show()
+                    val amount = if (plan == "week") "۱۵۰ افغانی برای یک هفته" else "۵۰۰ افغانی برای یک ماه"
+                    val raw = storeSettings.optString("whatsapp", "09908561971").filter { it.isDigit() }
+                    val phone = if (raw.startsWith("0")) "93" + raw.drop(1) else raw
+                    val text = URLEncoder.encode("سلام، من ${customer?.optString("name", "")} هستم. برای حساب تجاری فروشگاه عظیمی درخواست ${amount} دارم. لطفاً روش پرداخت را بفرستید.", "UTF-8")
+                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phone?text=$text"))) } catch (_: Exception) {}
+                }
+            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ثبت درخواست ناموفق بود", Toast.LENGTH_LONG).show() } }
+        }
+    }
+
+    private fun loadBusinessAccount() {
+        worker.execute {
+            try {
+                val data = JSONObject(api("business/me"))
+                runOnUiThread {
+                    val active = data.optBoolean("active")
+                    val statusText = if (active) "حساب تجاری فعال است تا: ${data.optString("businessExpiresAt").take(10)}" else when (data.optString("businessStatus")) { "pending" -> "درخواست شما در انتظار تأیید مدیر است."; "rejected" -> "درخواست حساب تجاری تأیید نشد."; else -> "حساب تجاری فعال نیست یا مدت آن پایان یافته است." }
+                    val list = data.optJSONArray("products") ?: JSONArray()
+                    val names = (0 until list.length()).mapNotNull { list.optJSONObject(it)?.optString("name") }.joinToString("\n")
+                    val message = statusText + if (names.isBlank()) "\n\nهنوز محصولی ثبت نکرده‌اید." else "\n\nمحصولات شما:\n" + names
+                    val dialog = android.app.AlertDialog.Builder(this).setTitle("حساب تجاری من").setMessage(message).setNegativeButton("بستن", null)
+                    if (active) dialog.setPositiveButton("افزودن محصول") { _, _ -> openBusinessProductForm() }
+                    dialog.show()
+                }
+            } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "دریافت حساب ناموفق بود", Toast.LENGTH_LONG).show() } }
+        }
+    }
+
+    private fun openBusinessProductForm() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+        val name = EditText(this).apply { hint = "نام محصول" }
+        val price = EditText(this).apply { hint = "قیمت به افغانی"; inputType = InputType.TYPE_CLASS_NUMBER }
+        val description = EditText(this).apply { hint = "توضیحات محصول"; minLines = 2 }
+        val stock = EditText(this).apply { hint = "تعداد موجودی"; inputType = InputType.TYPE_CLASS_NUMBER; setText("1") }
+        box.addView(name); box.addView(price); box.addView(description); box.addView(stock)
+        android.app.AlertDialog.Builder(this).setTitle("ثبت محصول تجاری").setView(box).setNegativeButton("لغو", null).setPositiveButton("ثبت محصول") { _, _ ->
+            val payload = JSONObject().put("name", name.text.toString()).put("price", price.text.toString().toIntOrNull() ?: 0).put("description", description.text.toString()).put("stock", stock.text.toString().toIntOrNull() ?: 1)
+            worker.execute { try { api("business/products", "POST", payload); runOnUiThread { Toast.makeText(this, "محصول ثبت شد و در فروشگاه نمایش داده می‌شود.", Toast.LENGTH_LONG).show() } } catch (e: Exception) { runOnUiThread { Toast.makeText(this, e.message ?: "ثبت محصول ناموفق بود", Toast.LENGTH_LONG).show() } } }
+        }.show()
+    }
     private fun renderSettings() {
         sectionTitle(tr("تنظیمات برنامه", "Ilova sozlamalari"))
         content.addView(label(tr("زبان برنامه", "Ilova tili"), 15f, navy, true))
