@@ -34,9 +34,12 @@
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+  font-size: 105%;
+  overflow-x: clip;
 }
 
 body {
+  min-width: 0;
   background: #f6f7fb;
   color: #0b1b43;
   font-family: var(--font-sans);
@@ -241,4 +244,20 @@ button:disabled,
 button:disabled,
 [role="button"][aria-disabled="true"] {
   display: none !important;
+}
+
+
+/* Keep the mobile store steady while making content a little easier to see. */
+@media (max-width: 640px) {
+  html { font-size: 105%; }
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  .btn-gold:active:not(:disabled),
+  .btn-navy:active:not(:disabled) {
+    transform: none !important;
+  }
+  .floaty,
+  .shine::after {
+    animation: none !important;
+  }
 }
