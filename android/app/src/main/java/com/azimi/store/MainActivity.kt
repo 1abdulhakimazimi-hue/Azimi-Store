@@ -1071,36 +1071,6 @@ class MainActivity : Activity() {
     }
 
     private fun loadBusinessAccount() {
-        worker.execute {
-            try {
-                val data = JSONObject(api("business/me"))
-                val active = data.optBoolean("active")
-                val sellerOrders = if (active) JSONArray(api("business/orders")) else JSONArray()
-                runOnUiThread {
-                    val statusText = if (active) "حساب تجاری فعال است تا: ${data.optString("businessExpiresAt").take(10)}" else when (data.optString("businessStatus")) {
-                        "pending" -> "درخواست شما در انتظار تأیید مدیر است."
-                        "rejected" -> "درخواست حساب تجاری تأیید نشد."
-                        else -> "حساب تجاری فعال نیست یا مدت آن پایان یافته است."
-                    }
-                    val list = data.optJSONArray("products") ?: JSONArray()
-                    val names = (0 until list.length()).mapNotNull { list.optJSONObject(it)?.optString("name") }.joinToString("\n")
-                    val message = statusText + "\n\nتعداد محصولات: " + list.length() + "\nتعداد سفارش‌ها: " + sellerOrders.length() +
-                        if (names.isBlank()) "\n\nهنوز محصولی ثبت نکرده‌اید." else "\n\nمحصولات شما:\n" + names
-                    val dialog = android.app.AlertDialog.Builder(this).setTitle("پنل مدیریت فروشنده").setMessage(message).setNegativeButton("بستن", null)
-                    if (active) {
-                        dialog.setNeutralButton("مدیریت سفارش‌ها") { _, _ -> showSellerOrders(sellerOrders) }
-                        dialog.setPositiveButton("افزودن محصول") { _, _ -> openBusinessProductForm() }
-                    }
-                    dialog.show()
-                }
-            } catch (e: Exception) {
-                runOnUiThread { Toast.makeText(this, e.message ?: "دریافت پنل فروشنده ناموفق بود", Toast.LENGTH_LONG).show() }
-            }
-        }
-    }
-
-
-    private fun loadBusinessAccount() {
         if (customer == null) {
             Toast.makeText(this, "برای ورود به پنل فروشنده ابتدا وارد حساب شوید.", Toast.LENGTH_LONG).show()
             screen = "account"; render(); return
@@ -1205,7 +1175,7 @@ class MainActivity : Activity() {
                 val p = products.optJSONObject(i) ?: continue
                 val item = card()
                 item.addView(label(p.optString("name", "محصول بدون نام"), 15f, navy, true))
-                item.addView(label("قیمت: \${p.optInt("price")} افغانی  |  موجودی: \${p.optInt("stock", 0)}", 12f, Color.DKGRAY))
+                item.addView(label("قیمت: ${p.optInt("price")} افغانی  |  موجودی: ${p.optInt("stock", 0)}", 12f, Color.DKGRAY))
                 item.addView(label(if (p.optBoolean("active", true)) "● فعال در فروشگاه" else "○ غیرفعال", 11f, if (p.optBoolean("active", true)) Color.rgb(20,130,70) else Color.GRAY))
                 content.addView(item); addGap(content, 6)
             }
@@ -1216,13 +1186,13 @@ class MainActivity : Activity() {
             for (i in 0 until orders.length()) {
                 val o = orders.optJSONObject(i) ?: continue
                 val item = card()
-                item.addView(label("سفارش \${o.optString("code")}", 15f, navy, true))
-                item.addView(label("\${o.optString("name")}  ·  \${o.optString("phone")}", 12f, Color.DKGRAY))
-                item.addView(label("مبلغ: \${o.optInt("total")} افغانی  |  \${statusFa(o.optString("status"))}", 12f, Color.rgb(25,112,70), true))
+                item.addView(label("سفارش ${o.optString("code")}", 15f, navy, true))
+                item.addView(label("${o.optString("name")}  ·  ${o.optString("phone")}", 12f, Color.DKGRAY))
+                item.addView(label("مبلغ: ${o.optInt("total")} افغانی  |  ${statusFa(o.optString("status"))}", 12f, Color.rgb(25,112,70), true))
                 val its = o.optJSONArray("items") ?: JSONArray()
                 for (j in 0 until its.length()) {
                     val line = its.optJSONObject(j) ?: continue
-                    item.addView(label("\${line.optString("name")} × \${line.optInt("qty")}", 11f, Color.GRAY))
+                    item.addView(label("${line.optString("name")} × ${line.optInt("qty")}", 11f, Color.GRAY))
                 }
                 item.addView(actionButton("مدیریت وضعیت سفارش") { manageSellerOrder(o) })
                 content.addView(item); addGap(content, 7)
@@ -1236,11 +1206,11 @@ class MainActivity : Activity() {
     private fun manageSellerOrder(order: JSONObject) {
         val labels = arrayOf("تأیید و آماده‌سازی", "ارسال شد", "تحویل داده شد", "لغو سفارش")
         val values = arrayOf("preparing", "shipped", "delivered", "cancelled")
-        android.app.AlertDialog.Builder(this).setTitle("مدیریت سفارش \${order.optString("code")}")
+        android.app.AlertDialog.Builder(this).setTitle("مدیریت سفارش ${order.optString("code")}")
             .setItems(labels) { _, selected ->
                 worker.execute {
                     try {
-                        api("business/orders/\${order.optInt("id")}", "PATCH", JSONObject().put("status", values[selected]))
+                        api("business/orders/${order.optInt("id")}", "PATCH", JSONObject().put("status", values[selected]))
                         runOnUiThread { Toast.makeText(this, "وضعیت سفارش به‌روز شد.", Toast.LENGTH_SHORT).show(); loadBusinessAccount() }
                     } catch (e: Exception) {
                         runOnUiThread { Toast.makeText(this, e.message ?: "تغییر وضعیت ناموفق بود", Toast.LENGTH_LONG).show() }
