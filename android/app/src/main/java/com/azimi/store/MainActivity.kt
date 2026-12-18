@@ -134,8 +134,16 @@ class MainActivity : Activity() {
 
     private fun openExternalIfNeeded(uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return false
+        if (scheme == "whatsapp") {
+            webView.loadUrl(homeUrl + "messages")
+            return true
+        }
         if (scheme == "http" || scheme == "https") {
             val host = uri.host?.lowercase().orEmpty()
+            if (host == "wa.me" || host == "api.whatsapp.com" || host == "web.whatsapp.com") {
+                webView.loadUrl(homeUrl + "messages")
+                return true
+            }
             if (host == "azimi-store-5mu8.vercel.app" || host.endsWith(".azimi-store-5mu8.vercel.app")) return false
         }
         return try {
