@@ -42,3 +42,10 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+      - name: انتشار لینک مستقیم APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.3-build32
+          name: AZIMI STORE نسخه ۱.۳
+          generate_release_notes: false
+          files: android/app/build/outputs/apk/release/app-release.apk
