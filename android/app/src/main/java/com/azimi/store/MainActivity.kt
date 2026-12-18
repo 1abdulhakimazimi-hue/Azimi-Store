@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private var voiceRecorder: MediaRecorder? = null
     private var voiceFile: File? = null
     private var isRecordingVoice = false
+    private var isSendingMessage = false
     private lateinit var headerLogo: ImageView
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
@@ -295,6 +296,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showFullScreenImage(source: android.graphics.drawable.Drawable?) {
+        if (source == null) return
+        val image = ImageView(this).apply {
+            setImageDrawable(source.constantState?.newDrawable()?.mutate() ?: source)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+        }
+        val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        dialog.setContentView(image, ViewGroup.LayoutParams(-1, -1))
+        image.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.black)
+    }
+
     private fun clear() = content.removeAllViews()
     private fun sectionTitle(s: String) {
         content.addView(label(s, 19f, navy, true).apply { setPadding(dp(2), dp(12), dp(2), dp(9)) })
@@ -342,6 +357,7 @@ class MainActivity : Activity() {
             clipToOutline = true
             contentDescription = "تصویر اصلی فروشگاه عظیمی"
         }
+        heroBanner.setOnClickListener { showFullScreenImage(heroBanner.drawable) }
         hero.addView(heroBanner, LinearLayout.LayoutParams(-1, dp(310)))
         hero.addView(label("فروشگاه", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
         hero.addView(label("عظیمی", 32f, gold, true).apply { gravity = Gravity.CENTER })
@@ -406,6 +422,7 @@ class MainActivity : Activity() {
                 setImageResource(android.R.drawable.ic_menu_gallery)
                 contentDescription = "تصویر $name"
             }
+            photo.setOnClickListener { showFullScreenImage(photo.drawable) }
             box.addView(photo, LinearLayout.LayoutParams(-1, dp(280)))
             val imagePath = p.optJSONArray("images")?.optString(0)
             if (!imagePath.isNullOrBlank() && imagePath != "null") loadProductImage(imagePath, photo)
@@ -850,6 +867,7 @@ class MainActivity : Activity() {
                                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                                 if (bitmap != null) bubble.addView(ImageView(this).apply {
                                     setImageBitmap(bitmap); adjustViewBounds = true; maxHeight = dp(230)
+                                    setOnClickListener { showFullScreenImage(drawable) }
                                 })
                             } catch (_: Exception) {}
                         } else if (media.startsWith("data:audio/")) {
@@ -1029,9 +1047,9 @@ class MainActivity : Activity() {
         worker.execute {
             try {
                 val data = JSONObject(api("business/me"))
-                val sellerOrders = JSONArray(api("business/orders"))
+                val active = data.optBoolean("active")
+                val sellerOrders = if (active) JSONArray(api("business/orders")) else JSONArray()
                 runOnUiThread {
-                    val active = data.optBoolean("active")
                     val statusText = if (active) "حساب تجاری فعال است تا: ${data.optString("businessExpiresAt").take(10)}" else when (data.optString("businessStatus")) {
                         "pending" -> "درخواست شما در انتظار تأیید مدیر است."
                         "rejected" -> "درخواست حساب تجاری تأیید نشد."
@@ -1130,6 +1148,11 @@ class MainActivity : Activity() {
         languages.addView(actionButton("English") { setLanguage("en") })
         languages.addView(actionButton("اوزبیکی افغانستان") { setLanguage("uz") })
         content.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(languages) })
+        val versionInfo = packageManager.getPackageInfo(packageName, 0)
+        val versionCard = card()
+        versionCard.addView(label("نسخه نصب‌شده: ${versionInfo.versionName}  (کد ${versionInfo.longVersionCode})", 13f, navy, true))
+        versionCard.addView(label("برای دریافت آخرین امکانات، دکمه بررسی به‌روزرسانی را بزنید.", 11f, Color.GRAY))
+        content.addView(versionCard)
         val info = card()
         info.addView(label("📍 مزارشریف، نوآباد، کوچه یکه‌باغ، فروشگاه عظیمی", 13f, navy, true))
         info.addView(label("✉ 1AbdulHakimAzimi@gmail.com", 13f, Color.DKGRAY))
@@ -1155,6 +1178,9 @@ class MainActivity : Activity() {
         about.addView(label("اولین اپلیکیشن خرید آنلاین افغانستان با تمام امکانات؛ ساخته شده توسط تیم عظیمی.", 15f, Color.DKGRAY, true))
         about.addView(label("فروشگاه آنلاین برای خرید آسان لوازم کودکانه، پوشاک و لوازم آرایشی و زیبایی.", 14f, Color.DKGRAY))
         about.addView(label("هدف ما فراهم‌کردن خرید مطمئن، قیمت مناسب، تخفیف‌های روشن و ارسال سفارش به سراسر افغانستان است.", 13f, Color.GRAY))
+        about.addView(label("امکانات برنامه: مرور و جست‌وجوی محصولات، دسته‌بندی‌ها، علاقه‌مندی‌ها، سبد خرید، ثبت و پیگیری سفارش، حساب مشتری، امتیاز خرید، پیام‌رسان متنی و تصویری و صوتی، اعلان‌ها و حساب تجاری فروشندگان.", 13f, Color.DKGRAY))
+        about.addView(label("حساب تجاری برای فروشندگان امکان ثبت محصول و مدیریت سفارش‌ها را فراهم می‌کند. فعال‌سازی اشتراک‌های پولی پس از تأیید مدیر انجام می‌شود.", 13f, Color.DKGRAY))
+        about.addView(label("نسخه نصب‌شده: ${packageManager.getPackageInfo(packageName, 0).versionName}  |  کد نسخه: ${packageManager.getPackageInfo(packageName, 0).longVersionCode}", 13f, navy, true))
         about.addView(label("پشتیبانی: 1AbdulHakimAzimi@gmail.com", 13f, Color.DKGRAY))
         content.addView(about)
         content.addView(actionButton("بازگشت به تنظیمات") { screen = "settings"; render() })
