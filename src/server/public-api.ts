@@ -120,8 +120,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
             : sort === "discount"
               ? desc(sql`(${products.price} - ${eff})::float / ${products.price}`)
               : desc(products.createdAt);
-      const limit = Math.min(Math.max(num(url.searchParams.get("limit") || 60, 60), 1), 500);
-      const rows = await db.select().from(products).where(and(...conds)).orderBy(order, desc(products.id)).limit(limit);
+      // دریافت تمام محصولات فعال؛ بدون سقف ثابت تعداد
+      const rows = await db.select().from(products).where(and(...conds)).orderBy(order, desc(products.id));
       return json((await withRatings(rows)).map(hideProductCost));
     }
 
