@@ -366,8 +366,9 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        searchBarView.visibility = if (screen == "messages") View.GONE else View.VISIBLE
-        status.visibility = if (screen == "messages") View.GONE else View.VISIBLE
+        val compactHeaderScreens = screen in setOf("messages", "login", "register")
+        searchBarView.visibility = if (compactHeaderScreens) View.GONE else View.VISIBLE
+        status.visibility = if (compactHeaderScreens) View.GONE else View.VISIBLE
         clear()
         when (screen) {
             "shop" -> renderShop()
