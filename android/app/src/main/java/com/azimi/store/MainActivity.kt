@@ -391,7 +391,7 @@ class MainActivity : Activity() {
                 (searchText.isBlank() || productName.contains(searchText, true))
         }
         shown = filteredProducts.size
-        val pageItems = filteredProducts.drop(productPage * 6).take(6)
+        val pageItems = filteredProducts.drop(productPage * 10).take(10)
         for (p in pageItems) {
             val name = p.optString("name")
             val price = p.optInt("price")
@@ -458,11 +458,11 @@ class MainActivity : Activity() {
         }
         if (gridColumn == 1) gridRow?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (shown == 0) content.addView(label(if (screen == "favorites") "هنوز محصولی را قلب نکرده‌ای." else if (products.length() == 0) "محصولی برای نمایش موجود نیست." else "محصولی پیدا نشد."))
-        if (shown > 6) {
+        if (shown > 10) {
             val pager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
             if (productPage > 0) pager.addView(actionButton("صفحه قبلی") { productPage--; render() }, LinearLayout.LayoutParams(0, -2, 1f))
-            pager.addView(label("صفحه " + (productPage + 1) + " از " + ((shown + 5) / 6), 12f, navy, true).apply { gravity = Gravity.CENTER })
-            if ((productPage + 1) * 6 < shown) pager.addView(actionButton("محصولات بعدی") { productPage++; render() }, LinearLayout.LayoutParams(0, -2, 1f))
+            pager.addView(label("صفحه " + (productPage + 1) + " از " + ((shown + 9) / 10), 12f, navy, true).apply { gravity = Gravity.CENTER })
+            if ((productPage + 1) * 10 < shown) pager.addView(actionButton("محصولات بعدی") { productPage++; render() }, LinearLayout.LayoutParams(0, -2, 1f))
             content.addView(pager)
         }
     }
