@@ -37,6 +37,7 @@ function Header() {
     { href: "/customers", label: "👥 مشتریان" },
     { href: "/messages", label: "💬 پیام‌رسان" },
     { href: "/business/dashboard", label: "🏪 حساب تجاری" },
+    { href: "/admin", label: "🔐 پنل مدیریت" },
   ];
 
   const iconBtn = "relative flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-700 transition hover:bg-orange-50 hover:text-[#e65b00]";
