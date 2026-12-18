@@ -413,6 +413,21 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       }
     }
 
+    if (a === "business" && b === "upload" && m === "POST") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+      if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+      const form = await req.formData();
+      const file = form.get("file");
+      if (!(file instanceof File)) return fail("NO_FILE");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return fail("BAD_TYPE");
+      if (file.size > 8 * 1024 * 1024) return fail("TOO_BIG");
+      const data = Buffer.from(await file.arrayBuffer());
+      const [img] = await db.insert(images).values({ mime: file.type, data }).returning({ id: images.id });
+      return json({ url: "/api/images/" + img.id });
+    }
+
     if (a === "business" && b === "products" && m === "POST") {
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
