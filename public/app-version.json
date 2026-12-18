@@ -1,6 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "1.1.9",
-  "downloadUrl": "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.1.9/app-release.apk",
-  "notes": "ضبط پیام صوتی، بازگشت امن و بهبود تنظیمات و حساب تجاری."
+  "versionCode": 21,
+  "versionName": "1.2.0",
+  "downloadUrl": "https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.0/app-release.apk",
+  "notes": "بازطراحی پیام‌رسان، وضعیت دیده‌شدن پیام‌ها، مرتب‌سازی منو و جلوگیری از ثبت ایمیل تکراری."
 }
