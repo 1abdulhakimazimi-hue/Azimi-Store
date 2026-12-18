@@ -11,7 +11,7 @@ android {
         applicationId = "com.azimi.store"
         minSdk = 23
         targetSdk = 35
-        versionCode = 31
+        versionCode = 32
         versionName = "1.3"
     }
 
