@@ -287,19 +287,13 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const phone = normPhone(d.phone);
       const password = typeof d.password === "string" ? d.password : "";
       if (name.length < 2) return fail("NAME_REQUIRED");
-      if (!/^\\+937\\d{8}$/.test(phone)) return fail("PHONE_INVALID");
+      if (!/^\+937\d{8}$/.test(phone)) return fail("PHONE_INVALID");
       const birthDate = str(d.birthDate, 10);
       if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthDate) || Number.isNaN(Date.parse(`${birthDate}T00:00:00Z`)) || new Date(`${birthDate}T00:00:00Z`) >= new Date() || new Date().getUTCFullYear() - new Date(`${birthDate}T00:00:00Z`).getUTCFullYear() > 120) return fail("BIRTH_DATE_INVALID");
       if (password.length < 6 || password.length > 100) return fail("PASSWORD_SHORT");
       if (!rateLimit(`reg:${clientIp(req)}`, 10, 60 * 60 * 1000)) return fail("TOO_MANY", 429);
-      const email = str(d.email, 120).trim().toLowerCase();
       const [exists] = await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, phone));
       if (exists) return fail("PHONE_EXISTS", 409);
-      if (email) {
-        const [emailExists] = await db.select({ id: customers.id }).from(customers)
-          .where(sql`lower(${customers.email}) = ${email}`).limit(1);
-        if (emailExists) return fail("EMAIL_EXISTS", 409);
-      }
       const [cu] = await db
         .insert(customers)
         .values({ name, phone, birthDate, email: null, passwordHash: hashPassword(password), points: 20 })
