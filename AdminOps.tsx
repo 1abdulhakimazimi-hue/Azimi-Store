@@ -284,3 +284,67 @@ export function NotificationsAdmin({ notify }: { notify: (m: string) => void }) 
     </div>
   );
 }
+
+
+type BusinessRow = {
+  id: number; name: string; phone: string; businessStatus: string;
+  businessRequestedAt: string | null; businessExpiresAt: string | null;
+  businessTrialUsed: boolean; createdAt: string;
+};
+
+export function BusinessAdmin({ notify }: { notify: (m: string) => void }) {
+  const [list, setList] = useState<BusinessRow[]>([]);
+  const [busy, setBusy] = useState<number | null>(null);
+  const load = useCallback(async () => {
+    const r = await adm<BusinessRow[]>("/business");
+    if (Array.isArray(r.data)) setList(r.data);
+    else notify("بارگذاری حساب‌های تجاری ناموفق بود");
+  }, [notify]);
+  useEffect(() => { load(); }, [load]);
+  const change = async (id: number, action: "approve" | "reject", days?: number) => {
+    if (action === "reject" && !confirm("درخواست این مشتری رد شود؟")) return;
+    if (action === "approve" && !confirm(`حساب تجاری برای ${faNum(days ?? 0)} روز فعال شود؟`)) return;
+    setBusy(id);
+    const r = await adm(`/business/${id}`, { method: "PATCH", body: { action, days } });
+    setBusy(null);
+    if (!r.ok) { notify("عملیات انجام نشد؛ دوباره تلاش کن"); return; }
+    notify(action === "approve" ? "حساب تجاری فعال شد ✔" : "درخواست رد شد");
+    load();
+  };
+  const statusLabel = (s: string) => s === "active" ? "فعال" : s === "requested" ? "در انتظار بررسی" : s === "rejected" ? "رد شده" : s;
+  const remaining = (v: string | null) => {
+    if (!v) return "—";
+    const n = Math.ceil((new Date(v).getTime() - Date.now()) / 86400000);
+    return n > 0 ? `${faNum(n)} روز باقی‌مانده` : "منقضی شده";
+  };
+  return <div className="space-y-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {[
+        ["کل درخواست‌ها", list.length],
+        ["در انتظار", list.filter(x => x.businessStatus === "requested").length],
+        ["فعال", list.filter(x => x.businessStatus === "active" && !!x.businessExpiresAt && new Date(x.businessExpiresAt) > new Date()).length],
+        ["رد شده", list.filter(x => x.businessStatus === "rejected").length],
+      ].map(([label, value]) => <div key={String(label)} className="card p-4"><div className="text-xs text-navy-400">{label}</div><div className="mt-1 text-xl font-black">{faNum(Number(value))}</div></div>)}
+    </div>
+    <div className="flex items-center justify-between gap-2"><h2 className="font-extrabold">🏪 درخواست‌ها و حساب‌های تجاری</h2><button onClick={load} className="rounded-xl bg-white px-4 py-2 text-sm shadow">↻ تازه‌سازی</button></div>
+    {list.map(c => <div key={c.id} className="card space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><b>{c.name}</b><div className="text-sm text-navy-500" dir="ltr">{c.phone}</div></div>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${c.businessStatus === "active" ? "bg-emerald-100 text-emerald-700" : c.businessStatus === "requested" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-600"}`}>{statusLabel(c.businessStatus)}</span>
+      </div>
+      <div className="grid gap-2 text-sm sm:grid-cols-2">
+        <div>📨 تاریخ درخواست: {c.businessRequestedAt ? faDate(c.businessRequestedAt) : "ثبت نشده"}</div>
+        <div>⏳ پایان اشتراک: {c.businessExpiresAt ? faDate(c.businessExpiresAt) : "—"}</div>
+        <div>📌 وضعیت زمان: {remaining(c.businessExpiresAt)}</div>
+        <div>🎁 استفاده از آزمایشی: {c.businessTrialUsed ? "بله" : "خیر"}</div>
+      </div>
+      <div className="flex flex-wrap gap-2 border-t border-navy-50 pt-3">
+        <button disabled={busy === c.id} onClick={() => change(c.id, "approve", 7)} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">فعال‌سازی ۷ روزه</button>
+        <button disabled={busy === c.id} onClick={() => change(c.id, "approve", 30)} className="rounded-xl bg-navy-900 px-4 py-2 text-sm font-bold text-gold-300 disabled:opacity-50">فعال‌سازی ۳۰ روزه</button>
+        {c.businessStatus === "requested" && <button disabled={busy === c.id} onClick={() => change(c.id, "reject")} className="rounded-xl bg-red-50 px-4 py-2 text-sm font-bold text-red-600 disabled:opacity-50">رد درخواست</button>}
+      </div>
+    </div>)}
+    {!list.length && <div className="card p-10 text-center text-navy-400">هنوز درخواست یا حساب تجاری ثبت نشده است.</div>}
+  </div>;
+}
+
