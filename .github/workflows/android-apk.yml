@@ -1,4 +1,4 @@
-name: Build AZIMI STORE Android APK (artifact only)
+name: Build AZIMI STORE Android APK
 
 on:
   workflow_dispatch:
@@ -35,10 +35,11 @@ jobs:
         env:
           AZIMI_KEYSTORE_PASSWORD: ${{ secrets.AZIMI_KEYSTORE_PASSWORD }}
         run: gradle -p android :app:assembleRelease
-      - name: بارگذاری APK رسمی
-        uses: actions/upload-artifact@v4
+      - name: انتشار نسخه 1.7.0 در GitHub Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: azimi-store-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: v1.7.0
+          name: AZIMI STORE 1.7.0
+          target_commitish: ${{ github.sha }}
+          files: android/app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true
