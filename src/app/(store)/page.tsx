@@ -83,10 +83,10 @@ export default function HomePage() {
             <div>
               <p className="text-xs font-bold text-orange-300">نسخه اندروید فروشگاه</p>
               <h2 className="mt-1 text-xl font-black sm:text-2xl">اپلیکیشن AZIMI STORE</h2>
-              <p className="mt-1 text-sm text-white/75">فروشگاه را همیشه در موبایل خود داشته باشید • نسخه ۱.۲.۶</p>
+              <p className="mt-1 text-sm text-white/75">فروشگاه را همیشه در موبایل خود داشته باشید • نسخه ۱.۷.۰</p>
             </div>
           </div>
-          <a href="https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.6/app-release.apk" download className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f59e0b] px-7 py-3.5 text-sm font-black text-[#172033] shadow-lg transition hover:-translate-y-0.5 hover:bg-amber-300 sm:w-auto">
+          <a href="https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.7.0/app-release.apk" download className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f59e0b] px-7 py-3.5 text-sm font-black text-[#172033] shadow-lg transition hover:-translate-y-0.5 hover:bg-amber-300 sm:w-auto">
             ⬇️ دانلود اپلیکیشن اندروید
           </a>
         </div>
