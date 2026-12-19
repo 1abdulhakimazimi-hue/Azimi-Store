@@ -11,8 +11,8 @@ android {
         applicationId = "com.azimi.store"
         minSdk = 23
         targetSdk = 35
-        versionCode = 35
-        versionName = "1.6"
+        versionCode = 36
+        versionName = "1.7.0"
     }
 
     signingConfigs {
