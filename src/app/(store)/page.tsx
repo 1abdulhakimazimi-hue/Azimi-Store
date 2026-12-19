@@ -77,6 +77,23 @@ export default function HomePage() {
       <HomeHero />
 
       <section className="mx-auto max-w-7xl px-3 pt-5 sm:px-4 sm:pt-7">
+        <div className="flex flex-col items-center justify-between gap-4 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-l from-[#111b35] via-[#172b50] to-[#263d68] p-5 text-center text-white shadow-md sm:flex-row sm:px-8 sm:py-6 sm:text-right">
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-4xl">📱</div>
+            <div>
+              <p className="text-xs font-bold text-orange-300">نسخه اندروید فروشگاه</p>
+              <h2 className="mt-1 text-xl font-black sm:text-2xl">اپلیکیشن AZIMI STORE</h2>
+              <p className="mt-1 text-sm text-white/75">فروشگاه را همیشه در موبایل خود داشته باشید • نسخه ۱.۲.۶</p>
+            </div>
+          </div>
+          <a href="https://github.com/1abdulhakimazimi-hue/Azimi-Store/releases/download/v1.2.6/app-release.apk" download className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#f59e0b] px-7 py-3.5 text-sm font-black text-[#172033] shadow-lg transition hover:-translate-y-0.5 hover:bg-amber-300 sm:w-auto">
+            ⬇️ دانلود اپلیکیشن اندروید
+          </a>
+        </div>
+        <p className="mt-2 text-center text-[11px] leading-5 text-gray-500">پس از دانلود، فایل APK را باز کنید. ممکن است اندروید اجازه نصب از این منبع را از شما بخواهد.</p>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-3 pt-5 sm:px-4 sm:pt-7">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[["🚚","ارسال و تحویل سفارش"],["🛡️","خرید مطمئن"],["💬","پشتیبانی مشتریان"],["💳","پرداخت آسان"]].map(([icon,label]) => (
             <div key={label} className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:gap-3 sm:p-4">
