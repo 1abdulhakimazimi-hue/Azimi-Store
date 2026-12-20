@@ -93,6 +93,13 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (!drawResult.length) return fail("RAFFLE_ALREADY_DRAWN", 409);
       return json({ winner: { name: winner.name, customerId: winner.customerId } });
     }
+    if (a === "raffle" && b === "ticket" && m === "GET") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
+      const records = row?.value ? JSON.parse(row.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string }> : {};
+      return json(records[String(cu.id)] ?? null);
+    }
     /* ---------- تنظیمات و دسته‌ها ---------- */
     if (a === "settings" && m === "GET") return json(await getSettings());
     if (a === "app-version" && m === "GET") {
