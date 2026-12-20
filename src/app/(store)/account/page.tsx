@@ -16,6 +16,7 @@ export default function AccountPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [open, setOpen] = useState<number | null>(null);
+  const [raffleTicket, setRaffleTicket] = useState<{ paid: boolean; ticketCode: string; updatedAt: string } | null>(null);
 
   useEffect(() => {
     if (!customer) return;
@@ -26,6 +27,7 @@ export default function AccountPage() {
     setName(customer.name);
     setEmail(customer.email ?? "");
     api<Order[]>("/account/orders").then((r) => setOrders(Array.isArray(r.data) ? r.data : []));
+    api<{ paid: boolean; ticketCode: string; updatedAt: string } | null>("/raffle/ticket").then((r) => setRaffleTicket(r.ok ? r.data : null));
   }, [customer, router]);
 
   if (!authLoaded) return <div className="p-16 text-center text-navy-400">{t("loading")}</div>;
@@ -66,6 +68,17 @@ export default function AccountPage() {
         </div>
 
         <div>
+          <div className="mb-5 rounded-2xl border border-gold-200 bg-gradient-to-l from-amber-50 to-white p-5">
+            <h2 className="font-black text-navy-900">🎟️ بلیت قرعه‌کشی</h2>
+            {raffleTicket?.paid && raffleTicket.ticketCode ? (
+              <div className="mt-3 rounded-xl border border-gold-300 bg-white p-4 text-center">
+                <p className="text-xs text-navy-500">پرداخت تأیید شد؛ شماره بلیت شما</p>
+                <p className="mt-2 text-2xl font-black tracking-wider text-gold-700" dir="ltr">{raffleTicket.ticketCode}</p>
+              </div>
+            ) : (
+              <p className="mt-2 text-sm leading-7 text-navy-500">پس از ثبت‌نام و تأیید پرداخت توسط مدیریت، کد یا شماره بلیت در همین بخش نمایش داده می‌شود.</p>
+            )}
+          </div>
           <h2 className="mb-3 text-lg font-extrabold">📦 {t("order_history")}</h2>
           {orders === null && <div className="card h-24 animate-pulse bg-navy-50" />}
           {orders?.length === 0 && <div className="card p-8 text-center text-navy-400">{t("no_orders")}</div>}
