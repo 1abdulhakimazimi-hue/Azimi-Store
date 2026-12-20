@@ -14,8 +14,6 @@ type RaffleState = {
 
 export default function RafflePage() {
   const [raffle, setRaffle] = useState<RaffleState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [loadError, setLoadError] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -30,25 +28,11 @@ export default function RafflePage() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function join() {
-    if (busy || raffle?.joined || (raffle?.count ?? 0) >= 1000) return;
-    setBusy(true);
-    setMessage("");
-    const result = await api<{ count: number }>("/raffle/join", { method: "POST", body: {} });
-    if (result.ok) setMessage("ثبت‌نام شما با موفقیت انجام شد. شماره اشتراک شما در فهرست ثبت گردید.");
-    else if (result.error === "LOGIN_REQUIRED") setMessage("برای اشتراک، ابتدا وارد حساب فروشگاه شوید.");
-    else if (result.error === "ALREADY_JOINED") setMessage("این حساب قبلاً ثبت‌نام شده است.");
-    else if (result.error === "RAFFLE_FULL") setMessage("ظرفیت این دوره تکمیل شده است.");
-    else setMessage("ثبت‌نام انجام نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.");
-    await refresh();
-    setBusy(false);
-  }
 
   const count = raffle?.count ?? 0;
   const phaseCapacity = 50;
   const percent = Math.min(100, count / phaseCapacity * 100);
   const full = count >= 1000;
-  const joined = !!raffle?.joined;
 
   return (
     <main dir="rtl" className="relative isolate min-h-[80vh] overflow-hidden bg-[#f4f6fa] px-3 py-7 sm:px-6 sm:py-12">
@@ -71,9 +55,9 @@ export default function RafflePage() {
                 قرعه‌کشی رسمی AZIMI STORE
               </div>
               <h1 className="mt-5 text-4xl font-black leading-tight tracking-tight sm:text-5xl">شانس بزرگ،<br /><span className="text-amber-300">جایزه ۵۰۰۰ افغانی</span></h1>
-              <p className="mt-4 max-w-lg text-sm leading-8 text-slate-300 sm:text-base">در قرعه‌کشی ویژه فروشگاه عظیمی اشتراک کنید. ظرفیت مرحلهٔ اول ۵۰ نفر است؛ ظرفیت کل قرعه‌کشی ۱۰۰۰ نفر می‌باشد و هر حساب کاربری یک فرصت اشتراک دارد.</p>
+              <p className="mt-4 max-w-lg text-sm leading-8 text-slate-300 sm:text-base">برای درخواست ثبت‌نام، از طریق واتساپ با مدیریت فروشگاه تماس بگیرید. ظرفیت مرحلهٔ اول ۵۰ نفر است؛ ظرفیت کل قرعه‌کشی ۱۰۰۰ نفر می‌باشد.</p>
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-bold">
-                <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🎟️ ثبت‌نام رایگان</span>
+                <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🎟️ ثبت‌نام از واتساپ</span>
                 <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🔐 یک اشتراک برای هر حساب</span>
                 <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🏆 یک برنده</span>
               </div>
@@ -120,24 +104,19 @@ export default function RafflePage() {
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-2xl">🎟️</div>
               <div><h2 className="font-black text-slate-900">اشتراک در قرعه‌کشی</h2><p className="mt-1 text-xs text-slate-500">ثبت‌نام امن با حساب فروشگاه</p></div>
             </div>
-            <p className="mt-4 text-sm leading-7 text-slate-600">برای ثبت‌نام، وارد حساب کاربری خود شوید و دکمه اشتراک را بزنید. پس از ثبت موفق، وضعیت اشتراک شما در همین صفحه نمایش داده می‌شود.</p>
-            <button onClick={join} disabled={busy || joined || full || loadError} className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#f4cf70] to-[#dca83c] px-5 py-4 text-sm font-black text-[#32230a] shadow-[0_8px_22px_rgba(192,139,35,.22)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-55">
-              {busy ? "در حال ثبت اشتراک…" : joined ? "✓ اشتراک شما ثبت شده است" : full ? "ظرفیت این دوره تکمیل شده" : "ثبت‌نام رایگان در قرعه‌کشی"}
-            </button>
-            {message && <div role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold leading-6 text-amber-900">{message}</div>}
+            <p className="mt-4 text-sm leading-7 text-slate-600">برای ثبت‌نام، دکمهٔ زیر را بزنید تا واتساپ باز شود. پیام درخواست ثبت‌نام آماده است؛ آن را ارسال کنید تا مدیریت برای تکمیل مراحل با شما هماهنگ کند.</p>
+            <a href="https://wa.me/989908561971?text=%D8%B3%D9%84%D8%A7%D9%85%D8%8C%20%D8%A8%D8%B1%D8%A7%DB%8C%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%DA%A9%20%D8%AF%D8%B1%20%D9%82%D8%B1%D8%B9%D9%87%E2%80%8C%DA%A9%D8%B4%DB%8C%20%D8%AC%D8%A7%DB%8C%D8%B2%D9%87%20%DB%B5%DB%B0%DB%B0%DB%B0%20%D8%A7%D9%81%D8%BA%D8%A7%D9%86%DB%8C%20%D9%85%DB%8C%E2%80%8C%D8%AE%D9%88%D8%A7%D9%87%D9%85%20%D8%AB%D8%A8%D8%AA%E2%80%8C%D9%86%D8%A7%D9%85%20%DA%A9%D9%86%D9%85.%20%D9%84%D8%B7%D%D9%81%D8%A7%D9%8B%20%D8%B1%D8%A7%D9%87%D9%86%D9%85%D8%A7%DB%8C%DB%8C%20%DA%A9%D9%86%DB%8C%D8%AF." target="_blank" rel="noopener noreferrer" className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[#f4cf70] to-[#dca83c] px-5 py-4 text-sm font-black text-[#32230a] shadow-[0_8px_22px_rgba(192,139,35,.22)] transition hover:brightness-105">ثبت‌نام از طریق واتساپ</a>
             {loadError && <div role="alert" className="mt-3 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">دریافت معلومات قرعه‌کشی ناموفق بود. لطفاً صفحه را تازه‌سازی کنید.</div>}
-            {!joined && <p className="mt-3 text-center text-xs text-slate-500">حساب ندارید؟ <Link href="/register" className="font-extrabold text-orange-700 underline underline-offset-4">ثبت‌نام در فروشگاه</Link> · <Link href="/login" className="font-extrabold text-orange-700 underline underline-offset-4">ورود</Link></p>}
-            {joined && <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-bold text-emerald-800">تبریک! نام شما در فهرست اشتراک‌کنندگان ثبت است.</div>}
           </section>
 
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <h2 className="font-black text-slate-900">قوانین اشتراک</h2>
             <div className="mt-4 space-y-4">
               {[
-                ["۰۱", "اشتراک رایگان است", "برای ثبت‌نام در این دوره هیچ مبلغی دریافت نمی‌شود."],
+                ["۰۱", "ثبت‌نام از واتساپ", "درخواست خود را در واتساپ برای مدیریت ارسال کنید."],
                 ["۰۲", "هر حساب یک‌بار", "هر حساب کاربری فقط یک اشتراک می‌تواند ثبت کند."],
                 ["۰۳", "ظرفیت مرحله‌ای", "مرحلهٔ اول ۵۰ نفر است؛ ثبت‌نام تا تکمیل ظرفیت کل ۱۰۰۰ نفر ادامه دارد."],
-                ["۰۴", "انتخاب برنده", "پس از تکمیل ظرفیت، مدیر فروشگاه قرعه‌کشی را اجرا می‌کند و نتیجه اعلام می‌شود."],
+                ["۰۴", "تأیید ثبت‌نام", "مدیریت پس از دریافت پیام، شرایط و مراحل ثبت‌نام را با شما هماهنگ می‌کند."],
               ].map(([number, title, detail]) => (
                 <div key={number} className="flex gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-black text-slate-500">{number}</span>
@@ -156,7 +135,7 @@ export default function RafflePage() {
             <p className="mt-1 text-xs text-slate-500">برنده جایزه ۵۰۰۰ افغانی</p>
           </section>
         )}
-        <p className="mx-auto mt-5 max-w-3xl text-center text-[11px] leading-6 text-slate-500">این دوره با ثبت‌نام رایگان برگزار می‌شود. زمان اجرای قرعه‌کشی و شیوه تحویل جایزه باید پیش از اعلام عمومی توسط مدیریت فروشگاه مشخص و منتشر شود.</p>
+        <p className="mx-auto mt-5 max-w-3xl text-center text-[11px] leading-6 text-slate-500">درخواست ثبت‌نام از طریق واتساپ انجام می‌شود. ارسال پیام به‌تنهایی به معنی تأیید نهایی اشتراک نیست؛ مدیریت باید ثبت‌نام را تأیید کند.</p>
       </div>
     </main>
   );
