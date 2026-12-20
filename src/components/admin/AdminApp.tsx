@@ -6,6 +6,7 @@ import { CrownMark } from "@/components/ui";
 import { CategoriesAdmin, ProductsAdmin } from "./AdminCatalog";
 import { BusinessAdmin, CouponsAdmin, CustomerPasswordAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
 import { ERR_FA, Field, ImageUploader, adm, faNum, money } from "./common";
+import { RafflePaymentsAdmin } from "./RafflePaymentsAdmin";
 
 type Row = { label: string; orders: number; revenue: number };
 type Stats = {
@@ -218,6 +219,7 @@ const TABS = [
   ["coupons", "🎁", "کد تخفیف"],
   ["reviews", "⭐", "نظرات"],
   ["customers", "👥", "مشتریان"],
+  ["raffle", "🎟️", "بلیت قرعه‌کشی"],
   ["password", "🔐", "تغییر رمز مشتری"],
   ["business", "🏪", "درخواست‌های تجاری"],
   ["sales", "💰", "حسابداری و فروش"],
@@ -276,6 +278,7 @@ export default function AdminApp() {
         {tab === "coupons" && <CouponsAdmin notify={notify} />}
         {tab === "reviews" && <ReviewsAdmin notify={notify} />}
         {tab === "customers" && <CustomersAdmin />}
+        {tab === "raffle" && <RafflePaymentsAdmin notify={notify} />}
         {tab === "password" && <CustomerPasswordAdmin notify={notify} />}
         {tab === "business" && <BusinessAdmin notify={notify} />}
         {tab === "sales" && <SalesAdmin notify={notify} />}
