@@ -33,6 +33,7 @@ function Header() {
     { href: "/", label: t("home") },
     { href: "/shop", label: t("shop") },
     { href: "/shop?sale=1", label: "🔥 " + t("offers") },
+    { href: "/raffle", label: "🎁 قرعه‌کشی بزرگ" },
     { href: "/track", label: t("track") },
     { href: "/customers", label: "👥 مشتریان" },
     { href: "/messages", label: "💬 پیام‌رسان" },
