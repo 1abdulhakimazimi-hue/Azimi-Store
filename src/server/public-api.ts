@@ -57,7 +57,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       await db.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
       const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
       const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string; createdAt: string }[];
-      return json({ capacity: 1000, prize: 5000, count: entries.length, joined: !!(await currentCustomer(req) && entries.some((x) => x.customerId === (await currentCustomer(req))?.id)), entries: entries.map((x, i) => ({ number: i + 1, name: x.name })) });
+      const viewer = await currentCustomer(req);
+      return json({ capacity: 1000, prize: 5000, count: entries.length, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), entries: entries.map((x, i) => ({ number: i + 1, name: x.name })) });
     }
     if (a === "raffle" && b === "join" && m === "POST") {
       const cu = await currentCustomer(req);
