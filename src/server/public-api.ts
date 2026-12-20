@@ -17,6 +17,7 @@ import {
   wishlist,
 } from "@/db/schema";
 import {
+  ADMIN_COOKIE,
   CUSTOMER_COOKIE,
   clearRate,
   cookieOpts,
@@ -26,6 +27,7 @@ import {
   hashPassword,
   rateLimit,
   verifyPassword,
+  verifyAdminToken,
 } from "./auth";
 import { body, clientIp, fail, json, normPhone, num, str } from "./http";
 import { ensureSeed } from "./seed";
@@ -50,6 +52,40 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
   const url = new URL(req.url);
 
   try {
+    /* ---------- قرعه‌کشی بزرگ فروشگاه ---------- */
+    if (a === "raffle" && !b && m === "GET") {
+      await db.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
+      const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
+      const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string; createdAt: string }[];
+      return json({ capacity: 1000, prize: 5000, count: entries.length, joined: !!(await currentCustomer(req) && entries.some((x) => x.customerId === (await currentCustomer(req))?.id)), entries: entries.map((x, i) => ({ number: i + 1, name: x.name })) });
+    }
+    if (a === "raffle" && b === "join" && m === "POST") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      await db.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
+      const added = await db.update(settings).set({
+        value: sql`(value::jsonb || jsonb_build_array(jsonb_build_object('customerId', ${cu.id}, 'name', ${cu.name}, 'createdAt', now()::text)))::text`,
+      }).where(and(
+        eq(settings.key, "raffle_entries"),
+        sql`jsonb_array_length(value::jsonb) < 1000`,
+        sql`not exists (select 1 from jsonb_array_elements(value::jsonb) e where (e->>'customerId')::int = ${cu.id})`,
+      )).returning({ value: settings.value });
+      if (!added.length) {
+        const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
+        const entries = JSON.parse(row?.value || "[]") as { customerId: number }[];
+        return fail(entries.some((x) => x.customerId === cu.id) ? "ALREADY_JOINED" : "RAFFLE_FULL", 409);
+      }
+      return json({ ok: true, count: (JSON.parse(added[0].value) as unknown[]).length });
+    }
+    if (a === "raffle" && b === "draw" && m === "POST") {
+      if (!verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) return fail("UNAUTHORIZED", 401);
+      const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
+      const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string }[];
+      if (entries.length !== 1000) return fail("RAFFLE_NOT_FULL", 409);
+      const winner = entries[Math.floor(Math.random() * entries.length)];
+      await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify({ ...winner, drawnAt: new Date().toISOString() }) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify({ ...winner, drawnAt: new Date().toISOString() }) } });
+      return json({ winner: { name: winner.name, customerId: winner.customerId } });
+    }
     /* ---------- تنظیمات و دسته‌ها ---------- */
     if (a === "settings" && m === "GET") return json(await getSettings());
     if (a === "app-version" && m === "GET") {
