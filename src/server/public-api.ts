@@ -89,7 +89,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string }[];
       if (entries.length !== 1000) return fail("RAFFLE_NOT_FULL", 409);
       const winner = entries[randomInt(entries.length)];
-      await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify({ ...winner, drawnAt: new Date().toISOString() }) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify({ ...winner, drawnAt: new Date().toISOString() }) } });
+      const drawResult = await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify({ ...winner, drawnAt: new Date().toISOString() }) }).onConflictDoNothing().returning({ value: settings.value });
+      if (!drawResult.length) return fail("RAFFLE_ALREADY_DRAWN", 409);
       return json({ winner: { name: winner.name, customerId: winner.customerId } });
     }
     /* ---------- تنظیمات و دسته‌ها ---------- */
