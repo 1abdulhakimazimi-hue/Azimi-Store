@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql, asc } from "drizzle-orm";
 import { db } from "@/db";
@@ -83,7 +84,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
       const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string }[];
       if (entries.length !== 1000) return fail("RAFFLE_NOT_FULL", 409);
-      const winner = entries[Math.floor(Math.random() * entries.length)];
+      const winner = entries[randomInt(entries.length)];
       await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify({ ...winner, drawnAt: new Date().toISOString() }) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify({ ...winner, drawnAt: new Date().toISOString() }) } });
       return json({ winner: { name: winner.name, customerId: winner.customerId } });
     }
