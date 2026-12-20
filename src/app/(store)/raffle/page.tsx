@@ -32,7 +32,7 @@ export default function RafflePage() {
   const count = raffle?.count ?? 0;
   const phaseCapacity = 50;
   const percent = Math.min(100, count / phaseCapacity * 100);
-  const full = count >= 1000;
+  const phaseFull = count >= phaseCapacity;
 
   return (
     <main dir="rtl" className="relative isolate min-h-[80vh] overflow-hidden bg-[#f4f6fa] px-3 py-7 sm:px-6 sm:py-12">
@@ -55,7 +55,7 @@ export default function RafflePage() {
                 قرعه‌کشی رسمی AZIMI STORE
               </div>
               <h1 className="mt-5 text-4xl font-black leading-tight tracking-tight sm:text-5xl">شانس بزرگ،<br /><span className="text-amber-300">جایزه ۵۰۰۰ افغانی</span></h1>
-              <p className="mt-4 max-w-lg text-sm leading-8 text-slate-300 sm:text-base">برای درخواست ثبت‌نام، از طریق واتساپ با مدیریت فروشگاه تماس بگیرید. ظرفیت مرحلهٔ اول ۵۰ نفر است؛ ظرفیت کل قرعه‌کشی ۱۰۰۰ نفر می‌باشد.</p>
+              <p className="mt-4 max-w-lg text-sm leading-8 text-slate-300 sm:text-base">برای درخواست ثبت‌نام، از طریق واتساپ با مدیریت فروشگاه تماس بگیرید. ظرفیت این مرحله ۵۰ نفر است.</p>
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-bold">
                 <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🎟️ ثبت‌نام از واتساپ</span>
                 <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🔐 یک اشتراک برای هر حساب</span>
@@ -72,7 +72,7 @@ export default function RafflePage() {
                   <div className="mt-1 text-5xl font-black tracking-tight text-[#ffdc78] sm:text-6xl">۵٬۰۰۰</div>
                   <p className="mt-2 text-lg font-extrabold text-white">افغانی</p>
                   <div className="mx-auto mt-5 h-px max-w-[190px] bg-gradient-to-l from-transparent via-amber-200/50 to-transparent" />
-                  <p className="mt-4 text-xs text-slate-300">مرحلهٔ اول: ۵۰ نفر • ظرفیت کل: ۱۰۰۰ نفر</p>
+                  <p className="mt-4 text-xs text-slate-300">ظرفیت این مرحله: ۵۰ نفر</p>
                 </div>
               </div>
             </div>
@@ -83,10 +83,10 @@ export default function RafflePage() {
               <div>
                 <p className="text-xs font-bold text-slate-400">وضعیت مرحلهٔ اول ثبت‌نام</p>
                 <p className="mt-1 text-2xl font-black text-white">{Math.min(count, phaseCapacity).toLocaleString("fa-AF")} <span className="text-sm font-semibold text-slate-400">از ۵۰ نفر در مرحلهٔ اول</span></p>
-                <p className="mt-1 text-xs text-slate-400">ثبت‌نام کل: {count.toLocaleString("fa-AF")} از ۱٬۰۰۰ نفر</p>
+                
               </div>
               <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${full ? "bg-rose-400/15 text-rose-200" : "bg-emerald-400/10 text-emerald-200"}`}>
-                {full ? "ظرفیت تکمیل شده" : "ثبت‌نام باز است"}
+                {phaseFull ? "ظرفیت این مرحله تکمیل شده" : "ثبت‌نام باز است"}
               </span>
             </div>
             <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10 p-[2px]">
@@ -115,7 +115,7 @@ export default function RafflePage() {
               {[
                 ["۰۱", "ثبت‌نام از واتساپ", "درخواست خود را در واتساپ برای مدیریت ارسال کنید."],
                 ["۰۲", "هر حساب یک‌بار", "هر حساب کاربری فقط یک اشتراک می‌تواند ثبت کند."],
-                ["۰۳", "ظرفیت مرحله‌ای", "مرحلهٔ اول ۵۰ نفر است؛ ثبت‌نام تا تکمیل ظرفیت کل ۱۰۰۰ نفر ادامه دارد."],
+                ["۰۳", "ظرفیت مرحله‌ای", "ظرفیت نمایش‌داده‌شده برای این مرحله ۵۰ نفر است."],
                 ["۰۴", "تأیید ثبت‌نام", "مدیریت پس از دریافت پیام، شرایط و مراحل ثبت‌نام را با شما هماهنگ می‌کند."],
               ].map(([number, title, detail]) => (
                 <div key={number} className="flex gap-3">
