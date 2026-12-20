@@ -110,6 +110,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         if (!customerId || d.paid !== true || !ticketCode) return fail("INVALID");
         const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
         if (!customer) return fail("NOT_FOUND", 404);
+        if (Object.entries(records).some(([id, record]) => id !== String(customerId) && record.ticketCode === ticketCode)) return fail("TICKET_CODE_EXISTS", 409);
         const photoUrl = str(d.photoUrl, 500);
         const next = { ...records, [String(customerId)]: { paid: true, ticketCode, photoUrl, updatedAt: new Date().toISOString() } };
         await db.insert(settings).values({ key: "raffle_payments", value: JSON.stringify(next) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(next) } });
