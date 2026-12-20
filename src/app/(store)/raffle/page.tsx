@@ -9,7 +9,7 @@ type RaffleState = {
   prize: number;
   count: number;
   joined: boolean;
-  winner?: { name: string; drawnAt: string } | null;
+  winner?: { name: string; phone?: string; ticketCode?: string; photoUrl?: string; drawnAt: string } | null;
 };
 
 export default function RafflePage() {
@@ -131,8 +131,13 @@ export default function RafflePage() {
           <section className="mt-5 rounded-3xl border border-amber-200 bg-gradient-to-l from-[#fff6db] to-white p-6 text-center shadow-sm">
             <div className="text-3xl">🎉</div>
             <h2 className="mt-2 text-xl font-black text-slate-900">برنده این دوره اعلام شد</h2>
-            <p className="mt-2 text-lg font-black text-amber-800">{raffle.winner.name}</p>
-            <p className="mt-1 text-xs text-slate-500">برنده جایزه ۵۰۰۰ افغانی</p>
+            <div className="mx-auto mt-4 flex max-w-md flex-col items-center gap-3 rounded-2xl border border-amber-200 bg-white/80 p-5">
+              {raffle.winner.photoUrl ? <img src={raffle.winner.photoUrl} alt="عکس برنده" className="h-24 w-24 rounded-full border-4 border-amber-300 object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-amber-300 bg-amber-50 text-4xl">👑</div>}
+              <p className="text-xl font-black text-amber-800">{raffle.winner.name}</p>
+              {raffle.winner.phone && <p className="text-sm text-slate-600" dir="ltr">{raffle.winner.phone}</p>}
+              {raffle.winner.ticketCode && <p className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-black tracking-widest text-amber-300" dir="ltr">بلیت: {raffle.winner.ticketCode}</p>}
+              <p className="text-xs text-slate-500">برنده جایزه ۵۰۰۰ افغانی</p>
+            </div>
           </section>
         )}
         <p className="mx-auto mt-5 max-w-3xl text-center text-[11px] leading-6 text-slate-500">درخواست ثبت‌نام از طریق واتساپ انجام می‌شود. ارسال پیام به‌تنهایی به معنی تأیید نهایی اشتراک نیست؛ مدیریت باید ثبت‌نام را تأیید کند.</p>
