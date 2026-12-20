@@ -98,10 +98,10 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
     /* ---------- پرداخت و بلیت قرعه‌کشی ---------- */
     if (a === "raffle-payments") {
       const [stored] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
-      const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string }> : {};
+      const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string }> : {};
       if (m === "GET") {
         const rows = await db.select({ id: customers.id, name: customers.name, phone: customers.phone, createdAt: customers.createdAt }).from(customers).orderBy(desc(customers.createdAt)).limit(500);
-        return json(rows.map((customer) => ({ ...customer, ...(records[String(customer.id)] ?? { paid: false, ticketCode: "", updatedAt: "" }) })));
+        return json(rows.map((customer) => ({ ...customer, ...(records[String(customer.id)] ?? { paid: false, ticketCode: "", updatedAt: "", photoUrl: "" }) })));
       }
       if (m === "POST") {
         const d = await body(req);
@@ -110,7 +110,8 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         if (!customerId || d.paid !== true || !ticketCode) return fail("INVALID");
         const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
         if (!customer) return fail("NOT_FOUND", 404);
-        const next = { ...records, [String(customerId)]: { paid: true, ticketCode, updatedAt: new Date().toISOString() } };
+        const photoUrl = str(d.photoUrl, 500);
+        const next = { ...records, [String(customerId)]: { paid: true, ticketCode, photoUrl, updatedAt: new Date().toISOString() } };
         await db.insert(settings).values({ key: "raffle_payments", value: JSON.stringify(next) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(next) } });
         return json({ ok: true, customerId, ticketCode });
       }
