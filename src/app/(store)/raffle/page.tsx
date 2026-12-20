@@ -45,7 +45,8 @@ export default function RafflePage() {
   }
 
   const count = raffle?.count ?? 0;
-  const percent = Math.min(100, count / 1000 * 100);
+  const phaseCapacity = 50;
+  const percent = Math.min(100, count / phaseCapacity * 100);
   const full = count >= 1000;
   const joined = !!raffle?.joined;
 
@@ -70,7 +71,7 @@ export default function RafflePage() {
                 قرعه‌کشی رسمی AZIMI STORE
               </div>
               <h1 className="mt-5 text-4xl font-black leading-tight tracking-tight sm:text-5xl">شانس بزرگ،<br /><span className="text-amber-300">جایزه ۵۰۰۰ افغانی</span></h1>
-              <p className="mt-4 max-w-lg text-sm leading-8 text-slate-300 sm:text-base">در قرعه‌کشی ویژه فروشگاه عظیمی اشتراک کنید. ظرفیت این دوره فقط ۱۰۰۰ نفر است و هر حساب کاربری یک فرصت اشتراک دارد.</p>
+              <p className="mt-4 max-w-lg text-sm leading-8 text-slate-300 sm:text-base">در قرعه‌کشی ویژه فروشگاه عظیمی اشتراک کنید. ظرفیت مرحلهٔ اول ۵۰ نفر است؛ ظرفیت کل قرعه‌کشی ۱۰۰۰ نفر می‌باشد و هر حساب کاربری یک فرصت اشتراک دارد.</p>
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-bold">
                 <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🎟️ ثبت‌نام رایگان</span>
                 <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🔐 یک اشتراک برای هر حساب</span>
@@ -87,7 +88,7 @@ export default function RafflePage() {
                   <div className="mt-1 text-5xl font-black tracking-tight text-[#ffdc78] sm:text-6xl">۵٬۰۰۰</div>
                   <p className="mt-2 text-lg font-extrabold text-white">افغانی</p>
                   <div className="mx-auto mt-5 h-px max-w-[190px] bg-gradient-to-l from-transparent via-amber-200/50 to-transparent" />
-                  <p className="mt-4 text-xs text-slate-300">۱۰۰۰ جایگاه اشتراک • یک برنده نهایی</p>
+                  <p className="mt-4 text-xs text-slate-300">مرحلهٔ اول: ۵۰ نفر • ظرفیت کل: ۱۰۰۰ نفر</p>
                 </div>
               </div>
             </div>
@@ -96,8 +97,9 @@ export default function RafflePage() {
           <div className="relative border-t border-white/10 bg-black/10 px-5 py-6 sm:px-10">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs font-bold text-slate-400">وضعیت ثبت‌نام این دوره</p>
-                <p className="mt-1 text-2xl font-black text-white">{count.toLocaleString("fa-AF")} <span className="text-sm font-semibold text-slate-400">از ۱٬۰۰۰ نفر</span></p>
+                <p className="text-xs font-bold text-slate-400">وضعیت مرحلهٔ اول ثبت‌نام</p>
+                <p className="mt-1 text-2xl font-black text-white">{Math.min(count, phaseCapacity).toLocaleString("fa-AF")} <span className="text-sm font-semibold text-slate-400">از ۵۰ نفر در مرحلهٔ اول</span></p>
+                <p className="mt-1 text-xs text-slate-400">ثبت‌نام کل: {count.toLocaleString("fa-AF")} از ۱٬۰۰۰ نفر</p>
               </div>
               <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${full ? "bg-rose-400/15 text-rose-200" : "bg-emerald-400/10 text-emerald-200"}`}>
                 {full ? "ظرفیت تکمیل شده" : "ثبت‌نام باز است"}
@@ -107,7 +109,7 @@ export default function RafflePage() {
               <div className="h-full rounded-full bg-gradient-to-l from-[#ffe49a] via-[#e8bd58] to-[#b77b20] transition-all duration-700" style={{ width: percent + "%" }} />
             </div>
             <div className="mt-2 flex justify-between text-[11px] text-slate-500">
-              <span>شروع ظرفیت</span><span>{Math.round(percent).toLocaleString("fa-AF")}٪ تکمیل</span><span>۱۰۰۰ نفر</span>
+              <span>شروع ظرفیت</span><span>{Math.round(percent).toLocaleString("fa-AF")}٪ تکمیل</span><span>۵۰ نفر در مرحلهٔ اول</span>
             </div>
           </div>
         </section>
@@ -134,7 +136,7 @@ export default function RafflePage() {
               {[
                 ["۰۱", "اشتراک رایگان است", "برای ثبت‌نام در این دوره هیچ مبلغی دریافت نمی‌شود."],
                 ["۰۲", "هر حساب یک‌بار", "هر حساب کاربری فقط یک اشتراک می‌تواند ثبت کند."],
-                ["۰۳", "ظرفیت محدود", "پس از ثبت نفر هزارم، ثبت‌نام به‌صورت خودکار بسته می‌شود."],
+                ["۰۳", "ظرفیت مرحله‌ای", "مرحلهٔ اول ۵۰ نفر است؛ ثبت‌نام تا تکمیل ظرفیت کل ۱۰۰۰ نفر ادامه دارد."],
                 ["۰۴", "انتخاب برنده", "پس از تکمیل ظرفیت، مدیر فروشگاه قرعه‌کشی را اجرا می‌کند و نتیجه اعلام می‌شود."],
               ].map(([number, title, detail]) => (
                 <div key={number} className="flex gap-3">
