@@ -187,7 +187,7 @@ export default function StoreShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen">
       <Header />
-      <main>{children}</main>
+      <main className="pb-20 md:pb-0">{children}</main>
       <Footer />
       <nav aria-label="دسترسی سریع موبایل" className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-100 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_28px_rgba(11,27,67,.12)] backdrop-blur-xl md:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
