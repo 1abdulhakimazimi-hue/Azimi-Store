@@ -379,14 +379,23 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const patch: Partial<typeof orders.$inferInsert> = {};
         if (typeof d.status === "string" && STATUSES.includes(d.status)) patch.status = d.status;
         if (d.paymentStatus === "paid" || d.paymentStatus === "unpaid") patch.paymentStatus = d.paymentStatus;
+        if (!Object.keys(patch).length) return fail("INVALID_UPDATE");
         await db.transaction(async (tx) => {
-          await tx.update(orders).set(patch).where(eq(orders.id, id));
-          // لغو سفارش: موجودی کالاها برگردانده می‌شود
-          if (patch.status === "cancelled" && old.status !== "cancelled") {
-            await tx.delete(manualSales).where(eq(manualSales.orderId, id));
-            for (const it of old.items) {
-              await tx.update(products).set({ stock: sql`${products.stock} + ${it.qty}` }).where(eq(products.id, it.productId));
+          if (patch.status === "cancelled") {
+            const [transition] = await tx.update(orders).set(patch)
+              .where(and(eq(orders.id, id), sql`${orders.status} <> 'cancelled'`))
+              .returning({ id: orders.id });
+            if (transition) {
+              // لغو سفارش: موجودی کالاها فقط یک‌بار برگردانده می‌شود.
+              await tx.delete(manualSales).where(eq(manualSales.orderId, id));
+              for (const it of old.items) {
+                await tx.update(products).set({ stock: sql`${products.stock} + ${it.qty}` }).where(eq(products.id, it.productId));
+              }
+            } else if (patch.paymentStatus) {
+              await tx.update(orders).set({ paymentStatus: patch.paymentStatus }).where(eq(orders.id, id));
             }
+          } else {
+            await tx.update(orders).set(patch).where(eq(orders.id, id));
           }
         });
         return json({ ok: true });
