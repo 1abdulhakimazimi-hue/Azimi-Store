@@ -79,7 +79,6 @@ export default function RafflePage() {
   const count = raffle?.count ?? 0;
   const phaseCapacity = 50;
   const percent = Math.min(100, count / phaseCapacity * 100);
-  const phaseFull = count >= phaseCapacity;
   const scheduleMs = raffle?.scheduledAt ? new Date(raffle.scheduledAt).getTime() : 0;
   const scheduleRemaining = scheduleMs > clock ? Math.ceil((scheduleMs - clock) / 1000) : 0;
   const countdownDays = Math.floor(scheduleRemaining / 86400);
@@ -138,9 +137,7 @@ export default function RafflePage() {
                 <p className="mt-1 text-2xl font-black text-white">{Math.min(count, phaseCapacity).toLocaleString("fa-AF")} <span className="text-sm font-semibold text-slate-400">از ۵۰ نفر در مرحلهٔ اول</span></p>
                 
               </div>
-              <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${phaseFull ? "bg-rose-400/15 text-rose-200" : "bg-emerald-400/10 text-emerald-200"}` }>
-                {phaseFull ? "ظرفیت این مرحله تکمیل شده" : "ثبت‌نام باز است"}
-              </span>
+
             </div>
             <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10 p-[2px]">
               <div className="h-full rounded-full bg-gradient-to-l from-[#ffe49a] via-[#e8bd58] to-[#b77b20] transition-all duration-700" style={{ width: percent + "%" }} />
