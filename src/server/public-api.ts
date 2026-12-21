@@ -64,9 +64,10 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const scheduledAt = scheduleRow?.value || "";
       const [winnerRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
       const storedWinner = winnerRow?.value ? JSON.parse(winnerRow.value) as { name?: string; ticketCode?: string; photoUrl?: string; drawnAt?: string; drawEndsAt?: string } : null;
+      const drawFinished = !!storedWinner && (!storedWinner.drawEndsAt || Date.now() >= new Date(storedWinner.drawEndsAt).getTime());
       const winner = storedWinner ? {
         name: storedWinner.name || "برندهٔ قرعه‌کشی",
-        ticketCode: storedWinner.ticketCode || "",
+        ...(drawFinished ? { ticketCode: storedWinner.ticketCode || "" } : {}),
         photoUrl: storedWinner.photoUrl || "",
         drawnAt: storedWinner.drawnAt || "",
         drawEndsAt: storedWinner.drawEndsAt || "",
