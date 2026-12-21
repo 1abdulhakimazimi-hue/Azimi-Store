@@ -2,11 +2,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { adm, faNum } from "./common";
 import { ImageUploader } from "./common";
-type Entry = { id: number; name: string; phone: string; paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string };
+type Entry = { id: number; name: string; phone: string; paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string };
 export function RafflePaymentsAdmin({ notify }: { notify: (message: string) => void }) {
   const [rows, setRows] = useState<Entry[]>([]);
   const [codes, setCodes] = useState<Record<number, string>>({});
   const [photos, setPhotos] = useState<Record<number, string>>({});
+  const [firstNames, setFirstNames] = useState<Record<number, string>>({});
+  const [lastNames, setLastNames] = useState<Record<number, string>>({});
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
   const load = async () => { const r = await adm<Entry[]>("/raffle-payments"); if (r.ok && Array.isArray(r.data)) setRows(r.data); else notify("دریافت فهرست مشتریان ناموفق بود"); };
@@ -14,19 +16,23 @@ export function RafflePaymentsAdmin({ notify }: { notify: (message: string) => v
   const filtered = useMemo(() => rows.filter((x) => (x.name + " " + x.phone + " " + x.id).toLowerCase().includes(query.toLowerCase())), [rows, query]);
   const save = async (row: Entry) => {
     const ticketCode = (codes[row.id] ?? row.ticketCode).trim();
-    if (!ticketCode) { notify("اول شماره یا کد بلیت را وارد کن"); return; }
+    const firstName = (firstNames[row.id] ?? row.firstName ?? row.name.split(" ")[0] ?? "").trim();
+    const lastName = (lastNames[row.id] ?? row.lastName ?? row.name.split(" ").slice(1).join(" ") ?? "").trim();
+    if (!/^\\d{8}$/.test(ticketCode)) { notify("شماره بلیت باید دقیقاً ۸ رقم باشد"); return; }
+    if (!firstName || !lastName) { notify("نام و نام خانوادگی را وارد کن"); return; }
     setBusy(row.id);
-    const r = await adm("/raffle-payments", { method: "POST", body: { customerId: row.id, paid: true, ticketCode, photoUrl: photos[row.id] ?? row.photoUrl ?? "" } });
+    const r = await adm("/raffle-payments", { method: "POST", body: { customerId: row.id, paid: true, ticketCode, firstName, lastName, photoUrl: photos[row.id] ?? row.photoUrl ?? "" } });
     setBusy(null);
-    if (r.ok) { notify("پرداخت و مشخصات بلیت ذخیره شد ✔"); await load(); } else notify("ذخیره ناموفق بود؛ دوباره تلاش کن");
+    if (r.ok) { notify("پرداخت و مشخصات بلیت ذخیره شد ✔"); await load(); } else if (r.error === "TICKET_CODE_EXISTS") notify("این بلیت موجود است؛ یک شمارهٔ دیگر وارد کن"); else if (r.error === "INVALID_TICKET_DETAILS") notify("نام، نام خانوادگی و کد ۸ رقمی را درست وارد کن"); else notify("ذخیره ناموفق بود؛ دوباره تلاش کن");
   };
   return <section className="space-y-4">
     <div className="card p-5"><h2 className="text-lg font-black">🎟️ مدیریت پرداخت و بلیت قرعه‌کشی</h2><p className="mt-2 text-sm leading-7 text-navy-500">پس از بررسی پرداخت ۵۰ افغانی، مشتری را پیدا کن، شماره بلیت را وارد کن و عکس صاحب بلیت را بارگذاری کن. سپس پرداخت را تأیید کن.</p><div className="mt-3 flex flex-wrap gap-2 text-xs font-bold"><span className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">ظرفیت مرحلهٔ نمایشی: ۵۰ نفر</span><span className="rounded-lg bg-slate-900 px-3 py-2 text-white">ظرفیت کل مدیریت: ۱٬۰۰۰ نفر</span></div><input className="field mt-4" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="جستجو با نام، شماره تماس یا شناسه مشتری" /></div>
     <div className="space-y-3">{filtered.map((row) => <div key={row.id} className="card space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="font-black">{row.name}</div><div className="text-xs text-navy-500" dir="ltr">{row.phone} · شناسه {faNum(row.id)}</div></div><span className={row.paid ? "rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700" : "rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700"}>{row.paid ? "پرداخت تأیید شده" : "در انتظار بررسی پرداخت"}</span></div>
       {row.photoUrl && <img src={photos[row.id] ?? row.photoUrl} alt={row.name} className="h-20 w-20 rounded-full border-2 border-amber-300 object-cover" />}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><input className="field" value={firstNames[row.id] ?? row.firstName ?? row.name.split(" ")[0] ?? ""} onChange={(e) => setFirstNames((old) => ({ ...old, [row.id]: e.target.value }))} placeholder="نام" /><input className="field" value={lastNames[row.id] ?? row.lastName ?? row.name.split(" ").slice(1).join(" ") ?? ""} onChange={(e) => setLastNames((old) => ({ ...old, [row.id]: e.target.value }))} placeholder="نام خانوادگی" /></div>
       <div className="flex flex-wrap items-center gap-2"><ImageUploader label="بارگذاری عکس مشتری" max={1600} onUploaded={(urls) => setPhotos((old) => ({ ...old, [row.id]: urls[0] }))} /><span className="text-xs text-navy-400">{photos[row.id] ? "عکس تازه انتخاب شد" : "عکس روی بلیت و نتیجه برنده نمایش داده می‌شود"}</span></div>
-      <input className="field" value={codes[row.id] ?? row.ticketCode} onChange={(e) => setCodes((old) => ({ ...old, [row.id]: e.target.value }))} placeholder="شماره بلیت یکتا" />
+      <input className="field" value={codes[row.id] ?? row.ticketCode} onChange={(e) => setCodes((old) => ({ ...old, [row.id]: e.target.value }))} placeholder="شماره بلیت ۸ رقمی" inputMode="numeric" maxLength={8} />
       <button disabled={busy === row.id} onClick={() => void save(row)} className="btn-gold w-full rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-50">{busy === row.id ? "در حال ذخیره..." : "تأیید پرداخت و ذخیره بلیت"}</button>
     </div>)}{filtered.length === 0 && <div className="card p-8 text-center text-sm text-navy-400">مشتری پیدا نشد.</div>}</div>
   </section>;
