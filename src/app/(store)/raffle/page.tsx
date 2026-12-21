@@ -77,7 +77,7 @@ export default function RafflePage() {
       }
       return;
     }
-    if (remaining > 0 || playedDrawRef.current === endAt) return;
+    if (remaining > 0 || !winner.ticketCode || playedDrawRef.current === endAt) return;
     playedDrawRef.current = endAt;
     const audio = audioRef.current;
     if (audio) {
