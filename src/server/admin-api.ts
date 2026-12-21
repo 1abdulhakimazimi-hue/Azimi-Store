@@ -380,6 +380,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         if (typeof d.status === "string" && STATUSES.includes(d.status)) patch.status = d.status;
         if (d.paymentStatus === "paid" || d.paymentStatus === "unpaid") patch.paymentStatus = d.paymentStatus;
         if (!Object.keys(patch).length) return fail("INVALID_UPDATE");
+        if (old.status === "cancelled" && patch.status && patch.status !== "cancelled") return fail("ORDER_CANCELLED", 409);
         await db.transaction(async (tx) => {
           if (patch.status === "cancelled") {
             const [transition] = await tx.update(orders).set(patch)
