@@ -11,7 +11,7 @@ type RaffleState = {
   scheduledAt?: string;
   joined: boolean;
   participants?: { name: string; photoUrl?: string }[];
-  winner?: { name: string; phone?: string; ticketCode?: string; photoUrl?: string; drawnAt: string; drawEndsAt?: string } | null;
+  winner?: { name: string; ticketCode?: string; photoUrl?: string; drawnAt: string; drawEndsAt?: string } | null;
 };
 
 type MyRaffleTicket = { paid?: boolean; ticketCode?: string; firstName?: string; lastName?: string; name?: string; photoUrl?: string } | null;
@@ -331,7 +331,6 @@ export default function RafflePage() {
                 <div className="mx-auto mt-4 flex max-w-md flex-col items-center gap-3 rounded-2xl border border-amber-200 bg-white/80 p-5">
                   {raffle.winner.photoUrl ? <img src={raffle.winner.photoUrl} alt="عکس برنده" className="h-24 w-24 rounded-full border-4 border-amber-300 object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-amber-300 bg-amber-50 text-4xl">👑</div>}
                   <p className="text-xl font-black text-amber-800">{raffle.winner.name}</p>
-                  {raffle.winner.phone && <p className="text-sm text-slate-600" dir="ltr">{raffle.winner.phone}</p>}
                   {raffle.winner.ticketCode && <p className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-black tracking-widest text-amber-300" dir="ltr">بلیت: {raffle.winner.ticketCode}</p>}
                   <p className="text-xs text-slate-500">برنده جایزه ۵۰۰۰ افغانی</p>
                 </div>
