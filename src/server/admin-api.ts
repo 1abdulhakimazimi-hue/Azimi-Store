@@ -96,6 +96,21 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
     if (!verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) return fail("UNAUTHORIZED", 401);
     await ensureSeed();
 
+    if (a === "raffle-control") {
+      if (m === "GET") {
+        const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_active")).limit(1);
+        return json({ active: row?.value !== "false" });
+      }
+      if (m === "PUT") {
+        const d = await body(req);
+        if (typeof d.active !== "boolean") return fail("INVALID_VALUE", 400);
+        const [winnerRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
+        if (winnerRow?.value && d.active) return fail("RAFFLE_ALREADY_DRAWN", 409);
+        await db.insert(settings).values({ key: "raffle_active", value: String(d.active) }).onConflictDoUpdate({ target: settings.key, set: { value: String(d.active) } });
+        return json({ ok: true, active: d.active });
+      }
+    }
+
     if (a === "raffle-schedule") {
       if (m === "GET") {
         const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_scheduled_at")).limit(1);
@@ -164,6 +179,26 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         if (result === "DUPLICATE") return fail("TICKET_CODE_EXISTS", 409);
         return json({ ok: true, customerId, ticketCode, raffleRegistered: true });
       }
+    }
+
+    if (a === "raffle-payments" && m === "DELETE") {
+      const customerId = num(new URL(req.url).searchParams.get("customerId"));
+      if (!customerId) return fail("INVALID_CUSTOMER", 400);
+      const result = await db.transaction(async (tx) => {
+        await tx.insert(settings).values([{ key: "raffle_winner", value: "" }, { key: "raffle_payments", value: "{}" }, { key: "raffle_entries", value: "[]" }]).onConflictDoNothing();
+        const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
+        if (winnerRow?.value) return "CLOSED" as const;
+        const [paymentRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).for("update");
+        const [entryRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).for("update");
+        const records = paymentRow?.value ? JSON.parse(paymentRow.value) as Record<string, unknown> : {};
+        const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number }[] : [];
+        delete records[String(customerId)];
+        await tx.update(settings).set({ value: JSON.stringify(records) }).where(eq(settings.key, "raffle_payments"));
+        await tx.update(settings).set({ value: JSON.stringify(entries.filter((entry) => entry.customerId !== customerId)) }).where(eq(settings.key, "raffle_entries"));
+        return "DELETED" as const;
+      });
+      if (result === "CLOSED") return fail("RAFFLE_CLOSED", 409);
+      return json({ ok: true, customerId });
     }
 
     /* ---------- آغاز قرعه‌کشی از پنل مدیر ---------- */
