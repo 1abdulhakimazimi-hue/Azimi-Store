@@ -555,6 +555,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         if (!["preparing", "shipped", "delivered", "cancelled"].includes(status)) return fail("INVALID_STATUS");
         const [old] = await db.select().from(orders).where(and(eq(orders.id, id), eq(orders.sellerCustomerId, cu.id))).limit(1);
         if (!old) return fail("NOT_FOUND", 404);
+        if (old.status === "cancelled" && status !== "cancelled") return fail("ORDER_CANCELLED", 409);
         await db.transaction(async (tx) => {
           if (status === "cancelled") {
             const [transition] = await tx.update(orders).set({ status })
