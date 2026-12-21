@@ -8,6 +8,7 @@ type RaffleState = {
   capacity: number;
   prize: number;
   count: number;
+  scheduledAt?: string;
   joined: boolean;
   participants?: { name: string; photoUrl?: string }[];
   winner?: { name: string; phone?: string; ticketCode?: string; photoUrl?: string; drawnAt: string; drawEndsAt?: string } | null;
