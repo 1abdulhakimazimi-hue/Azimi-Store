@@ -121,7 +121,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       if (m === "POST") {
         const d = await body(req);
         const customerId = num(d.customerId);
-        const ticketCode = str(d.ticketCode, 8).trim();
+        const ticketCode = str(d.ticketCode, 16).replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
         const firstName = str(d.firstName, 60).trim();
         const lastName = str(d.lastName, 60).trim();
         if (!customerId || d.paid !== true || !/^[0-9]{8}$/.test(ticketCode) || !firstName || !lastName) return fail("INVALID_TICKET_DETAILS");
