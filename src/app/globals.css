@@ -261,3 +261,21 @@ button:disabled,
     animation: none !important;
   }
 }
+
+/* Prevent selecting and copying visible store text; keep form fields usable. */
+body,
+body * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable="true"],
+[contenteditable="true"] * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
