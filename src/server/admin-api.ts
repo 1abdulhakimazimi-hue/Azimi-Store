@@ -115,7 +115,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       const [stored] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
       const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string; name?: string }> : {};
       if (m === "GET") {
-        const rows = await db.select({ id: customers.id, name: customers.name, phone: customers.phone, createdAt: customers.createdAt }).from(customers).orderBy(desc(customers.createdAt)).limit(500);
+        const rows = await db.select({ id: customers.id, name: customers.name, phone: customers.phone, createdAt: customers.createdAt }).from(customers).orderBy(desc(customers.createdAt));
         return json(rows.map((customer) => ({ ...customer, ...(records[String(customer.id)] ?? { paid: false, ticketCode: "", updatedAt: "", photoUrl: "" }) })));
       }
       if (m === "POST") {
