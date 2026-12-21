@@ -105,7 +105,9 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const [customer] = await db.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
       if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
       const payment = payments[String(picked.customerId)];
-      const winner = { customerId: picked.customerId, name: payment.name || customer.name, phone: customer.phone, ticketCode: payment.ticketCode, photoUrl: payment.photoUrl || "", drawnAt: new Date().toISOString() };
+      const startedAt = new Date();
+      const endsAt = new Date(startedAt.getTime() + 10000);
+      const winner = { customerId: picked.customerId, name: payment.name || customer.name, phone: customer.phone, ticketCode: payment.ticketCode, photoUrl: payment.photoUrl || "", drawnAt: startedAt.toISOString(), drawEndsAt: endsAt.toISOString() };
       const drawResult = await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify(winner) }).onConflictDoNothing().returning({ value: settings.value });
       if (!drawResult.length) return fail("RAFFLE_ALREADY_DRAWN", 409);
       return json({ winner });
