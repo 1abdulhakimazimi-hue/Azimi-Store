@@ -62,6 +62,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const viewer = await currentCustomer(req);
       const [scheduleRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_scheduled_at")).limit(1);
       const scheduledAt = scheduleRow?.value || "";
+      const [activeRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_active")).limit(1);
+      const active = activeRow?.value !== "false";
       const [winnerRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
       const storedWinner = winnerRow?.value ? JSON.parse(winnerRow.value) as { name?: string; ticketCode?: string; photoUrl?: string; drawnAt?: string; drawEndsAt?: string } : null;
       const drawFinished = !!storedWinner && (!storedWinner.drawEndsAt || Date.now() >= new Date(storedWinner.drawEndsAt).getTime());
@@ -79,7 +81,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         return payment?.paid ? { name: payment.name || entry.name || "اشتراک‌کننده", photoUrl: payment.photoUrl || "" } : null;
       }).filter((entry): entry is { name: string; photoUrl: string } => !!entry);
       const publicParticipants = participants.slice(0, 50);
-      return json({ capacity: 50, prize: 5000, count: Math.min(participants.length, 50), scheduledAt, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), winner, participants: publicParticipants, entries: publicParticipants.map((_, i) => ({ number: i + 1 })) });
+      return json({ active, capacity: 50, prize: 5000, count: Math.min(participants.length, 50), scheduledAt, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), winner, participants: publicParticipants, entries: publicParticipants.map((_, i) => ({ number: i + 1 })) });
     }
     if (a === "raffle" && b === "join" && m === "POST") {
       const cu = await currentCustomer(req);
@@ -88,6 +90,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         await tx.insert(settings).values({ key: "raffle_winner", value: "" }).onConflictDoNothing();
         const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
         if (winnerRow?.value) return "CLOSED" as const;
+        const [activeRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_active")).limit(1);
+        if (activeRow?.value === "false") return "DISABLED" as const;
         await tx.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
         const [entryRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).for("update");
         const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number; name: string; createdAt: string; ticketCode?: string }[] : [];
@@ -97,6 +101,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         return "JOINED" as const;
       });
       if (result === "CLOSED") return fail("RAFFLE_CLOSED", 409);
+      if (result === "DISABLED") return fail("RAFFLE_DISABLED", 409);
       if (result === "ALREADY_JOINED") return fail("ALREADY_JOINED", 409);
       return json({ ok: true, joined: true });
     }
