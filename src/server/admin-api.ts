@@ -27,7 +27,7 @@ import {
   rateLimit,
   verifyAdminToken,
 } from "./auth";
-import { body, clientIp, fail, json, num, str } from "./http";
+import { body, clientIp, fail, json, normPhone, num, str } from "./http";
 import { DEFAULT_SETTINGS, ensureSeed } from "./seed";
 
 const STATUSES = ["new", "preparing", "shipped", "delivered", "cancelled"];
@@ -130,7 +130,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const ticketCode = str(d.ticketCode, 16).replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
         const firstName = str(d.firstName, 60);
         const lastName = str(d.lastName, 60);
-        const phone = str(d.phone, 30);
+        const phone = normPhone(d.phone);
         if (!customerId || d.paid !== true || !/^[0-9]{8}$/.test(ticketCode) || !firstName || !lastName || phone.replace(/\D/g, "").length < 8) return fail("INVALID_TICKET_DETAILS");
         const [customer] = await db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, customerId)).limit(1);
         if (!customer) return fail("NOT_FOUND", 404);
