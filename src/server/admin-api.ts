@@ -131,7 +131,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const firstName = str(d.firstName, 60).trim();
         const lastName = str(d.lastName, 60).trim();
         const phone = str(d.phone, 30).trim();
-        if (!customerId || d.paid !== true || !/^[0-9]{8}$/.test(ticketCode) || !firstName || !lastName || phone.replace(/\\D/g, "").length < 8) return fail("INVALID_TICKET_DETAILS");
+        if (!customerId || d.paid !== true || !/^[0-9]{8}$/.test(ticketCode) || !firstName || !lastName || phone.replace(/\D/g, "").length < 8) return fail("INVALID_TICKET_DETAILS");
         const [closedRaffle] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
         if (closedRaffle?.value) return fail("RAFFLE_CLOSED", 409);
         const [customer] = await db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, customerId)).limit(1);
