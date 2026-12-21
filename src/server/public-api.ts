@@ -84,21 +84,21 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
     if (a === "raffle" && b === "join" && m === "POST") {
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
-      const [closedRaffle] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
-      if (closedRaffle?.value) return fail("RAFFLE_CLOSED", 409);
-      await db.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
-      const added = await db.update(settings).set({
-        value: sql`(value::jsonb || jsonb_build_array(jsonb_build_object('customerId', ${cu.id}, 'name', ${cu.name}, 'createdAt', now()::text)))::text`,
-      }).where(and(
-        eq(settings.key, "raffle_entries"),
-        sql`not exists (select 1 from jsonb_array_elements(value::jsonb) e where (e->>'customerId')::int = ${cu.id})`,
-      )).returning({ value: settings.value });
-      if (!added.length) {
-        const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
-        const entries = JSON.parse(row?.value || "[]") as { customerId: number }[];
-        return fail("ALREADY_JOINED", 409);
-      }
-      return json({ ok: true, count: (JSON.parse(added[0].value) as unknown[]).length });
+      const result = await db.transaction(async (tx) => {
+        await tx.insert(settings).values({ key: "raffle_winner", value: "" }).onConflictDoNothing();
+        const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
+        if (winnerRow?.value) return "CLOSED" as const;
+        await tx.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
+        const [entryRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).for("update");
+        const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number; name: string; createdAt: string; ticketCode?: string }[] : [];
+        if (entries.some((entry) => entry.customerId === cu.id)) return "ALREADY_JOINED" as const;
+        entries.push({ customerId: cu.id, name: cu.name, createdAt: new Date().toISOString() });
+        await tx.update(settings).set({ value: JSON.stringify(entries) }).where(eq(settings.key, "raffle_entries"));
+        return "JOINED" as const;
+      });
+      if (result === "CLOSED") return fail("RAFFLE_CLOSED", 409);
+      if (result === "ALREADY_JOINED") return fail("ALREADY_JOINED", 409);
+      return json({ ok: true, joined: true });
     }
     if (a === "raffle" && b === "draw" && m === "POST") {
       if (!verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) return fail("UNAUTHORIZED", 401);
