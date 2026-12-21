@@ -160,9 +160,11 @@ export default function RafflePage() {
           <section className="mt-5 rounded-3xl border border-amber-300 bg-gradient-to-l from-[#fff6db] to-white p-6 text-center shadow-sm">
             {clock < new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime() ? (
               <>
-                <div className="mx-auto flex h-24 w-24 animate-spin items-center justify-center rounded-full border-4 border-dashed border-amber-500 bg-amber-100 text-5xl">🎟️</div>
+                <div className="mx-auto flex min-h-36 max-w-sm items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-amber-300 bg-slate-950 px-5 py-7 shadow-inner">
+                  {["🎱","🟡","🔵","🔴","🟢","🟣","🎱"].map((ball, index) => <span key={index} style={{ animationDelay: `${index * 120}ms` }} className="inline-flex h-10 w-10 animate-bounce items-center justify-center rounded-full border-2 border-white/60 bg-gradient-to-br from-amber-200 to-amber-500 text-xl shadow-lg">{ball}</span>)}
+                </div>
                 <h2 className="mt-4 text-xl font-black text-slate-900">قرعه‌کشی زنده در جریان است!</h2>
-                <p className="mt-2 text-sm text-slate-600">همهٔ کاربران آنلاین همین جریان را می‌بینند؛ لطفاً منتظر اعلام برنده باشید.</p>
+                <p className="mt-2 text-sm text-slate-600">توپ‌ها در حال چرخیدن و بالا و پایین پریدن هستند؛ همهٔ کاربران آنلاین همین نمایش را می‌بینند.</p>
                 <p className="mt-3 text-2xl font-black text-amber-700 tabular-nums">{Math.max(0, Math.ceil((new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime() - clock) / 1000)).toLocaleString("fa-AF")} ثانیه</p>
               </>
             ) : (
