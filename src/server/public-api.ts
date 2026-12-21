@@ -312,7 +312,13 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
             .where(and(eq(coupons.code, q.couponCode), or(eq(coupons.maxUses, 0), sql`${coupons.used} < ${coupons.maxUses}`))).returning({ id: coupons.id });
           if (!changed.length) throw new ShopError("COUPON_USED_UP");
         }
-        if (cu) await tx.update(customers).set({ points: sql`${customers.points} - ${q.pointsUsed} + ${q.pointsEarned}` }).where(eq(customers.id, cu.id));
+        if (cu) {
+          const pointsUpdated = await tx.update(customers)
+            .set({ points: sql`${customers.points} - ${q.pointsUsed} + ${q.pointsEarned}` })
+            .where(and(eq(customers.id, cu.id), sql`${customers.points} >= ${q.pointsUsed}`))
+            .returning({ id: customers.id });
+          if (!pointsUpdated.length) throw new ShopError("POINTS_CHANGED", 409);
+        }
         const infoRows = await tx.select({ id: products.id, sellerCustomerId: products.sellerCustomerId, purchaseCost: products.purchaseCost })
           .from(products).where(inArray(products.id, q.lines.map((line) => line.productId)));
         const info = new Map(infoRows.map((row) => [row.id, row]));
@@ -329,8 +335,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
           const [key, lines] = groups[index];
           const subtotal = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
           const last = index === groups.length - 1;
-          const discount = last ? q.discount - discountUsed : Math.round(q.discount * subtotal / Math.max(1, q.subtotal));
-          const points = last ? q.pointsUsed - pointsUsed : Math.round(q.pointsUsed * subtotal / Math.max(1, q.subtotal));
+          const discount = last ? q.discount - discountUsed : Math.floor(q.discount * subtotal / Math.max(1, q.subtotal));
+          const points = last ? q.pointsUsed - pointsUsed : Math.floor(q.pointsUsed * subtotal / Math.max(1, q.subtotal));
           discountUsed += discount; pointsUsed += points;
           let saved: typeof orders.$inferSelect | undefined;
           for (let attempt = 0; attempt < 5; attempt++) {
@@ -550,11 +556,17 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         const [old] = await db.select().from(orders).where(and(eq(orders.id, id), eq(orders.sellerCustomerId, cu.id))).limit(1);
         if (!old) return fail("NOT_FOUND", 404);
         await db.transaction(async (tx) => {
-          await tx.update(orders).set({ status }).where(eq(orders.id, id));
-          if (status === "cancelled" && old.status !== "cancelled") {
-            await tx.delete(manualSales).where(eq(manualSales.orderId, id));
-            for (const item of old.items) await tx.update(products).set({ stock: sql`${products.stock} + ${item.qty}` })
-              .where(and(eq(products.id, item.productId), eq(products.sellerCustomerId, cu.id)));
+          if (status === "cancelled") {
+            const [transition] = await tx.update(orders).set({ status })
+              .where(and(eq(orders.id, id), eq(orders.sellerCustomerId, cu.id), sql`${orders.status} <> 'cancelled'`))
+              .returning({ id: orders.id });
+            if (transition) {
+              await tx.delete(manualSales).where(eq(manualSales.orderId, id));
+              for (const item of old.items) await tx.update(products).set({ stock: sql`${products.stock} + ${item.qty}` })
+                .where(and(eq(products.id, item.productId), eq(products.sellerCustomerId, cu.id)));
+            }
+          } else {
+            await tx.update(orders).set({ status }).where(and(eq(orders.id, id), eq(orders.sellerCustomerId, cu.id)));
           }
         });
         return json({ ok: true });
