@@ -52,7 +52,11 @@ export default function SettingsPage() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem("azimi_store_preferences");
-      if (saved) setPrefs({ ...DEFAULTS, ...JSON.parse(saved) });
+      if (saved) {
+        const next = { ...DEFAULTS, ...JSON.parse(saved) } as Preferences;
+        setPrefs(next);
+        document.documentElement.dataset.compact = next.compact ? "true" : "false";
+      }
     } catch {
       // Keep safe defaults if local preferences cannot be read.
     }
@@ -64,9 +68,13 @@ export default function SettingsPage() {
   };
 
   const save = () => {
-    localStorage.setItem("azimi_store_preferences", JSON.stringify(prefs));
-    document.documentElement.dataset.compact = prefs.compact ? "true" : "false";
-    toast("تنظیمات این دستگاه ذخیره شد ✓");
+    try {
+      localStorage.setItem("azimi_store_preferences", JSON.stringify(prefs));
+      document.documentElement.dataset.compact = prefs.compact ? "true" : "false";
+      toast("تنظیمات این دستگاه ذخیره شد ✓");
+    } catch {
+      toast("ذخیره تنظیمات ممکن نشد؛ فضای مرورگر را بررسی کن.");
+    }
   };
 
   if (!loaded || !authLoaded) {
