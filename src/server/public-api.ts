@@ -31,7 +31,7 @@ import {
   verifyAdminToken,
 } from "./auth";
 import { body, clientIp, fail, json, normPhone, num, str } from "./http";
-import { ensureSeed } from "./seed";
+import { DEFAULT_SETTINGS, ensureSeed } from "./seed";
 import { ShopError, calcOrder, genOrderCode, withRatings } from "./shop";
 
 function hideProductCost<T extends { purchaseCost?: number }>(p: T) { const { purchaseCost: _privateCost, ...safe } = p; return safe; }
@@ -42,8 +42,9 @@ async function currentCustomer(req: NextRequest) {
 }
 
 export async function getSettings() {
+  const publicKeys = new Set(Object.keys(DEFAULT_SETTINGS));
   const rows = await db.select().from(settings);
-  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return Object.fromEntries(rows.filter((row) => publicKeys.has(row.key)).map((row) => [row.key, row.value]));
 }
 
 export async function handlePublic(req: NextRequest, seg: string[]): Promise<NextResponse> {
@@ -62,7 +63,14 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const [scheduleRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_scheduled_at")).limit(1);
       const scheduledAt = scheduleRow?.value || "";
       const [winnerRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
-      const winner = winnerRow?.value ? JSON.parse(winnerRow.value) : null;
+      const storedWinner = winnerRow?.value ? JSON.parse(winnerRow.value) as { name?: string; ticketCode?: string; photoUrl?: string; drawnAt?: string; drawEndsAt?: string } : null;
+      const winner = storedWinner ? {
+        name: storedWinner.name || "برندهٔ قرعه‌کشی",
+        ticketCode: storedWinner.ticketCode || "",
+        photoUrl: storedWinner.photoUrl || "",
+        drawnAt: storedWinner.drawnAt || "",
+        drawEndsAt: storedWinner.drawEndsAt || "",
+      } : null;
       const [paidRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
       const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid?: boolean; name?: string; photoUrl?: string }> : {};
       const participants = entries.map((entry) => {
