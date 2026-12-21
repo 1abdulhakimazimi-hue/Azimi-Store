@@ -240,11 +240,11 @@ export default function RafflePage() {
           <div className="relative mx-auto mt-5 flex h-64 max-w-xl items-center justify-center overflow-hidden rounded-[48%] border-[7px] border-white/35 bg-gradient-to-br from-white/20 via-sky-100/10 to-white/5 shadow-[inset_0_0_35px_rgba(255,255,255,.2),0_18px_45px_rgba(0,0,0,.35)] backdrop-blur-md">
             <div className="pointer-events-none absolute inset-3 rounded-[48%] border border-white/20" />
             <div className="pointer-events-none absolute left-[14%] top-5 h-20 w-10 rotate-12 rounded-full bg-white/15 blur-md" />
-            {Array.from({ length: Math.min(count, 60) }, (_, index) => {
+            {(raffle?.participants ?? []).slice(0, 60).map((person, index) => {
               const colors = ["from-amber-100 to-amber-500", "from-sky-100 to-sky-500", "from-rose-100 to-rose-500", "from-emerald-100 to-emerald-500", "from-violet-100 to-violet-500"];
               const left = 8 + ((index * 37) % 84);
               const top = 12 + ((index * 53) % 72);
-              return <span key={index} aria-hidden="true" className={"absolute h-7 w-7 rounded-full border border-white/70 bg-gradient-to-br " + colors[index % colors.length] + " shadow-[0_3px_8px_rgba(0,0,0,.35)] " + (raffle?.winner ? "animate-bounce" : "animate-pulse")} style={{ left: String(left) + "%", top: String(top) + "%", animationDelay: String((index % 12) * 90) + "ms" }} />;
+              return <span key={index} title={person.name} className={"absolute flex h-12 min-w-12 max-w-24 items-center justify-center rounded-full border border-white/80 bg-gradient-to-br px-2 text-center text-[9px] font-black leading-tight text-slate-900 shadow-[0_3px_8px_rgba(0,0,0,.35)] " + colors[index % colors.length] + " " + (raffle?.winner ? "animate-bounce" : "animate-pulse")} style={{ left: String(left) + "%", top: String(top) + "%", animationDelay: String((index % 12) * 90) + "ms" }}>{person.name}</span>;
             })}
             {count === 0 && <span className="text-sm font-bold text-white/70">منتظر ثبت اولین بلیت...</span>}
             <div className="pointer-events-none absolute bottom-3 left-1/2 h-3 w-36 -translate-x-1/2 rounded-full bg-white/10 blur-sm" />
