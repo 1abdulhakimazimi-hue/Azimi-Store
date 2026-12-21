@@ -118,9 +118,9 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
 
     /* ---------- پرداخت و بلیت قرعه‌کشی ---------- */
     if (a === "raffle-payments") {
-      const [stored] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
-      const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string; name?: string; phone?: string }> : {};
       if (m === "GET") {
+        const [stored] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
+        const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string; name?: string; phone?: string }> : {};
         const rows = await db.select({ id: customers.id, name: customers.name, phone: customers.phone, createdAt: customers.createdAt }).from(customers).orderBy(desc(customers.createdAt));
         return json(rows.map((customer) => ({ ...customer, ...(records[String(customer.id)] ?? { paid: false, ticketCode: "", updatedAt: "", photoUrl: "" }) })));
       }
@@ -128,67 +128,75 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const d = await body(req);
         const customerId = num(d.customerId);
         const ticketCode = str(d.ticketCode, 16).replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
-        const firstName = str(d.firstName, 60).trim();
-        const lastName = str(d.lastName, 60).trim();
-        const phone = str(d.phone, 30).trim();
+        const firstName = str(d.firstName, 60);
+        const lastName = str(d.lastName, 60);
+        const phone = str(d.phone, 30);
         if (!customerId || d.paid !== true || !/^[0-9]{8}$/.test(ticketCode) || !firstName || !lastName || phone.replace(/\D/g, "").length < 8) return fail("INVALID_TICKET_DETAILS");
-        const [closedRaffle] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
-        if (closedRaffle?.value) return fail("RAFFLE_CLOSED", 409);
         const [customer] = await db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, customerId)).limit(1);
         if (!customer) return fail("NOT_FOUND", 404);
-        if (Object.entries(records).some(([id, record]) => id !== String(customerId) && record.ticketCode === ticketCode)) return fail("TICKET_CODE_EXISTS", 409);
         const photoUrl = str(d.photoUrl, 500);
         const fullName = `${firstName} ${lastName}`.trim();
-        const next = { ...records, [String(customerId)]: { paid: true, ticketCode, firstName, lastName, name: fullName, phone, photoUrl, updatedAt: new Date().toISOString() } };
-        await db.insert(settings).values({ key: "raffle_payments", value: JSON.stringify(next) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(next) } });
+        const result = await db.transaction(async (tx) => {
+          await tx.insert(settings).values({ key: "raffle_winner", value: "" }).onConflictDoNothing();
+          const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
+          if (winnerRow?.value) return "CLOSED" as const;
 
-        // ثبت همان شماره بلیت در فهرست اصلی قرعه‌کشی
-        await db.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
-        const [entryRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
-        const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number; name: string; createdAt: string; ticketCode?: string }[] : [];
-        const existingEntry = entries.find((entry) => entry.customerId === customerId);
-        if (existingEntry) {
-          existingEntry.name = customer.name;
-          existingEntry.ticketCode = ticketCode;
-        } else {
-          entries.push({ customerId, name: fullName, createdAt: new Date().toISOString(), ticketCode });
-        }
-        await db.insert(settings).values({ key: "raffle_entries", value: JSON.stringify(entries) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(entries) } });
+          await tx.insert(settings).values([{ key: "raffle_payments", value: "{}" }, { key: "raffle_entries", value: "[]" }]).onConflictDoNothing();
+          const [paymentRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).for("update");
+          const [entryRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).for("update");
+          const records = paymentRow?.value ? JSON.parse(paymentRow.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string; name?: string; phone?: string }> : {};
+          if (Object.entries(records).some(([id, record]) => id !== String(customerId) && record.ticketCode === ticketCode)) return "DUPLICATE" as const;
+
+          const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number; name: string; createdAt: string; ticketCode?: string }[] : [];
+          const nextRecords = { ...records, [String(customerId)]: { paid: true, ticketCode, firstName, lastName, name: fullName, phone, photoUrl, updatedAt: new Date().toISOString() } };
+          const existingEntry = entries.find((entry) => entry.customerId === customerId);
+          if (existingEntry) {
+            existingEntry.name = fullName;
+            existingEntry.ticketCode = ticketCode;
+          } else {
+            entries.push({ customerId, name: fullName, createdAt: new Date().toISOString(), ticketCode });
+          }
+          await tx.update(settings).set({ value: JSON.stringify(nextRecords) }).where(eq(settings.key, "raffle_payments"));
+          await tx.update(settings).set({ value: JSON.stringify(entries) }).where(eq(settings.key, "raffle_entries"));
+          return "SAVED" as const;
+        });
+        if (result === "CLOSED") return fail("RAFFLE_CLOSED", 409);
+        if (result === "DUPLICATE") return fail("TICKET_CODE_EXISTS", 409);
         return json({ ok: true, customerId, ticketCode, raffleRegistered: true });
       }
     }
 
     /* ---------- آغاز قرعه‌کشی از پنل مدیر ---------- */
     if (a === "raffle" && b === "draw" && m === "POST") {
-      const [existingWinner] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
-      if (existingWinner?.value) return fail("RAFFLE_ALREADY_DRAWN", 409);
-      const [entryRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
-      const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number; name: string; ticketCode?: string }[] : [];
-      const [paidRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
-      const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; name?: string; photoUrl?: string }> : {};
-      const eligible = entries.filter((entry) => {
-        const payment = payments[String(entry.customerId)];
-        return !!payment?.paid && !!entry.ticketCode && entry.ticketCode === payment.ticketCode;
+      const result = await db.transaction(async (tx) => {
+        await tx.insert(settings).values({ key: "raffle_winner", value: "" }).onConflictDoNothing();
+        const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
+        if (winnerRow?.value) return { error: "RAFFLE_ALREADY_DRAWN" as const };
+
+        const [entryRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
+        const [paidRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
+        const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number; name: string; ticketCode?: string }[] : [];
+        const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; name?: string; phone?: string; photoUrl?: string }> : {};
+        const uniqueEligible = new Map<number, { customerId: number; ticketCode: string }>();
+        for (const entry of entries) {
+          const payment = payments[String(entry.customerId)];
+          if (payment?.paid && /^\d{8}$/.test(payment.ticketCode || "") && entry.ticketCode === payment.ticketCode) {
+            uniqueEligible.set(entry.customerId, { customerId: entry.customerId, ticketCode: payment.ticketCode });
+          }
+        }
+        const eligible = [...uniqueEligible.values()];
+        if (!eligible.length) return { error: "NO_PAID_TICKETS" as const };
+        const picked = eligible[randomInt(eligible.length)];
+        const [customer] = await tx.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
+        if (!customer) return { error: "CUSTOMER_NOT_FOUND" as const };
+        const payment = payments[String(picked.customerId)];
+        const startedAt = new Date();
+        const winner = { customerId: picked.customerId, name: payment.name || customer.name, phone: payment.phone || customer.phone, ticketCode: payment.ticketCode, photoUrl: payment.photoUrl || "", drawnAt: startedAt.toISOString(), drawEndsAt: new Date(startedAt.getTime() + 60000).toISOString() };
+        await tx.update(settings).set({ value: JSON.stringify(winner) }).where(eq(settings.key, "raffle_winner"));
+        return { winner };
       });
-      if (eligible.length === 0) return fail("NO_PAID_TICKETS", 409);
-      const picked = eligible[randomInt(eligible.length)];
-      const [customer] = await db.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
-      if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
-      const payment = payments[String(picked.customerId)];
-      const startedAt = new Date();
-      const endsAt = new Date(startedAt.getTime() + 60000);
-      const winner = {
-        customerId: picked.customerId,
-        name: payment.name || customer.name,
-        phone: payment.phone || customer.phone,
-        ticketCode: payment.ticketCode,
-        photoUrl: payment.photoUrl || "",
-        drawnAt: startedAt.toISOString(),
-        drawEndsAt: endsAt.toISOString(),
-      };
-      const saved = await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify(winner) }).onConflictDoNothing().returning({ value: settings.value });
-      if (!saved.length) return fail("RAFFLE_ALREADY_DRAWN", 409);
-      return json({ winner });
+      if ("error" in result) return fail(result.error, result.error === "RAFFLE_ALREADY_DRAWN" ? 409 : result.error === "NO_PAID_TICKETS" ? 409 : 404);
+      return json({ winner: result.winner });
     }
 
     /* ---------- آمار و گزارش ---------- */
