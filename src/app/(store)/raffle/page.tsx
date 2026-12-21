@@ -230,6 +230,31 @@ export default function RafflePage() {
           </section>
         )}
 
+
+        <section className="mt-5 overflow-hidden rounded-3xl border border-slate-700 bg-gradient-to-br from-[#0c172b] via-[#172b49] to-[#08111f] p-5 text-white shadow-xl sm:p-7">
+          <div className="text-center">
+            <p className="text-xs font-black tracking-[0.2em] text-amber-300">AZIMI STORE • LIVE DRAW</p>
+            <h2 className="mt-2 text-xl font-black text-white">جعبهٔ شیشه‌ای قرعه‌کشی</h2>
+            <p className="mt-2 text-xs leading-6 text-slate-300">هر بلیت تأییدشده در سیستم قرعه‌کشی به یک توپ اختصاص دارد؛ شماره‌ها محرمانه می‌مانند و فقط شمارهٔ توپ برنده آشکار می‌شود.</p>
+          </div>
+          <div className="relative mx-auto mt-5 flex h-64 max-w-xl items-center justify-center overflow-hidden rounded-[48%] border-[7px] border-white/35 bg-gradient-to-br from-white/20 via-sky-100/10 to-white/5 shadow-[inset_0_0_35px_rgba(255,255,255,.2),0_18px_45px_rgba(0,0,0,.35)] backdrop-blur-md">
+            <div className="pointer-events-none absolute inset-3 rounded-[48%] border border-white/20" />
+            <div className="pointer-events-none absolute left-[14%] top-5 h-20 w-10 rotate-12 rounded-full bg-white/15 blur-md" />
+            {Array.from({ length: Math.min(count, 60) }, (_, index) => {
+              const colors = ["from-amber-100 to-amber-500", "from-sky-100 to-sky-500", "from-rose-100 to-rose-500", "from-emerald-100 to-emerald-500", "from-violet-100 to-violet-500"];
+              const left = 8 + ((index * 37) % 84);
+              const top = 12 + ((index * 53) % 72);
+              return <span key={index} aria-hidden="true" className={"absolute h-7 w-7 rounded-full border border-white/70 bg-gradient-to-br " + colors[index % colors.length] + " shadow-[0_3px_8px_rgba(0,0,0,.35)] " + (raffle?.winner ? "animate-bounce" : "animate-pulse")} style={{ left: String(left) + "%", top: String(top) + "%", animationDelay: String((index % 12) * 90) + "ms" }} />;
+            })}
+            {count === 0 && <span className="text-sm font-bold text-white/70">منتظر ثبت اولین بلیت...</span>}
+            <div className="pointer-events-none absolute bottom-3 left-1/2 h-3 w-36 -translate-x-1/2 rounded-full bg-white/10 blur-sm" />
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-center">
+            <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-sm font-black text-amber-200">{count.toLocaleString("fa-AF")} توپ ثبت‌شده</span>
+            <span className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-slate-300">شمارهٔ بلیت‌ها خصوصی است</span>
+          </div>
+        </section>
+
         <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
