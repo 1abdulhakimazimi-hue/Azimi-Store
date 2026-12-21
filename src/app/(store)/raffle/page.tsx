@@ -14,7 +14,7 @@ type RaffleState = {
   winner?: { name: string; phone?: string; ticketCode?: string; photoUrl?: string; drawnAt: string; drawEndsAt?: string } | null;
 };
 
-type MyRaffleTicket = { paid?: boolean; ticketCode?: string; firstName?: string; lastName?: string; name?: string } | null;
+type MyRaffleTicket = { paid?: boolean; ticketCode?: string; firstName?: string; lastName?: string; name?: string; photoUrl?: string } | null;
 
 export default function RafflePage() {
   const [raffle, setRaffle] = useState<RaffleState | null>(null);
@@ -241,9 +241,20 @@ export default function RafflePage() {
           {(raffle?.participants?.length ?? 0) > 0 ? (
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {raffle!.participants!.map((person, index) => (
-                <div key={index} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3">
-                  {person.photoUrl ? <img src={person.photoUrl} alt={person.name} className="h-12 w-12 shrink-0 rounded-full border-2 border-amber-200 object-cover" /> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xl">👤</div>}
-                  <p className="min-w-0 break-words text-sm font-extrabold text-slate-800">{person.name}</p>
+                <div key={index} className="relative min-w-0 overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-br from-[#fffaf0] to-white p-3 shadow-sm">
+                  <div className="mb-2 flex items-center justify-between border-b border-dashed border-amber-200 pb-2">
+                    <span className="text-[10px] font-black tracking-wider text-amber-800">AZIMI STORE</span>
+                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">بلیت تأییدشده</span>
+                  </div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    {person.photoUrl ? <img src={person.photoUrl} alt={person.name} className="h-14 w-14 shrink-0 rounded-xl border-2 border-amber-200 object-cover" /> : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-2xl">👤</div>}
+                    <div className="min-w-0">
+                      <p className="text-[10px] text-slate-500">صاحب بلیت</p>
+                      <p className="min-w-0 break-words text-sm font-black text-slate-900">{person.name}</p>
+                      <p className="mt-1 text-[10px] font-bold text-slate-500">اشتراک: ۵۰ افغانی</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 rounded-lg bg-slate-900 px-2 py-2 text-center text-[10px] font-bold text-amber-200">شمارهٔ بلیت محرمانه است</div>
                 </div>
               ))}
             </div>
