@@ -111,10 +111,15 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       }
     }
 
+    if (a === "raffle-winner" && m === "GET") {
+      const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
+      return json({ winner: row?.value ? JSON.parse(row.value) : null });
+    }
+
     /* ---------- پرداخت و بلیت قرعه‌کشی ---------- */
     if (a === "raffle-payments") {
       const [stored] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
-      const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string; name?: string }> : {};
+      const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string; name?: string; phone?: string }> : {};
       if (m === "GET") {
         const rows = await db.select({ id: customers.id, name: customers.name, phone: customers.phone, createdAt: customers.createdAt }).from(customers).orderBy(desc(customers.createdAt));
         return json(rows.map((customer) => ({ ...customer, ...(records[String(customer.id)] ?? { paid: false, ticketCode: "", updatedAt: "", photoUrl: "" }) })));
@@ -125,7 +130,8 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const ticketCode = str(d.ticketCode, 16).replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
         const firstName = str(d.firstName, 60).trim();
         const lastName = str(d.lastName, 60).trim();
-        if (!customerId || d.paid !== true || !/^[0-9]{8}$/.test(ticketCode) || !firstName || !lastName) return fail("INVALID_TICKET_DETAILS");
+        const phone = str(d.phone, 30).trim();
+        if (!customerId || d.paid !== true || !/^[0-9]{8}$/.test(ticketCode) || !firstName || !lastName || phone.replace(/\\D/g, "").length < 8) return fail("INVALID_TICKET_DETAILS");
         const [closedRaffle] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
         if (closedRaffle?.value) return fail("RAFFLE_CLOSED", 409);
         const [customer] = await db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, customerId)).limit(1);
@@ -133,7 +139,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         if (Object.entries(records).some(([id, record]) => id !== String(customerId) && record.ticketCode === ticketCode)) return fail("TICKET_CODE_EXISTS", 409);
         const photoUrl = str(d.photoUrl, 500);
         const fullName = `${firstName} ${lastName}`.trim();
-        const next = { ...records, [String(customerId)]: { paid: true, ticketCode, firstName, lastName, name: fullName, photoUrl, updatedAt: new Date().toISOString() } };
+        const next = { ...records, [String(customerId)]: { paid: true, ticketCode, firstName, lastName, name: fullName, phone, photoUrl, updatedAt: new Date().toISOString() } };
         await db.insert(settings).values({ key: "raffle_payments", value: JSON.stringify(next) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(next) } });
 
         // ثبت همان شماره بلیت در فهرست اصلی قرعه‌کشی
@@ -174,7 +180,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       const winner = {
         customerId: picked.customerId,
         name: payment.name || customer.name,
-        phone: customer.phone,
+        phone: payment.phone || customer.phone,
         ticketCode: payment.ticketCode,
         photoUrl: payment.photoUrl || "",
         drawnAt: startedAt.toISOString(),
