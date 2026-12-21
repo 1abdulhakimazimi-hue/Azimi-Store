@@ -14,8 +14,11 @@ type RaffleState = {
   winner?: { name: string; phone?: string; ticketCode?: string; photoUrl?: string; drawnAt: string; drawEndsAt?: string } | null;
 };
 
+type MyRaffleTicket = { paid?: boolean; ticketCode?: string; firstName?: string; lastName?: string; name?: string } | null;
+
 export default function RafflePage() {
   const [raffle, setRaffle] = useState<RaffleState | null>(null);
+  const [myTicket, setMyTicket] = useState<MyRaffleTicket>(null);
   const [loadError, setLoadError] = useState(false);
   const [clock, setClock] = useState(Date.now());
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -30,6 +33,9 @@ export default function RafflePage() {
     } else {
       setLoadError(true);
     }
+    const ticketResult = await api<MyRaffleTicket>("/raffle/ticket");
+    if (ticketResult.ok) setMyTicket(ticketResult.data);
+    else setMyTicket(null);
   }, []);
 
   useEffect(() => {
@@ -189,6 +195,14 @@ export default function RafflePage() {
             </div>
           </section>
         </div>
+
+        {myTicket?.paid && myTicket.ticketCode && (
+          <section className="mt-5 rounded-3xl border border-emerald-200 bg-white p-5 text-center shadow-sm sm:p-7">
+            <h2 className="font-black text-slate-900">شمارهٔ بلیت شخصی شما</h2>
+            <p className="mt-2 text-xs leading-6 text-slate-500">این شماره فقط برای حساب کاربری شما نمایش داده می‌شود و تا پیش از اعلام برنده برای دیگران قابل دیدن نیست.</p>
+            <p className="mx-auto mt-4 inline-flex rounded-2xl bg-slate-900 px-6 py-4 text-2xl font-black tracking-[0.25em] text-amber-300" dir="ltr">{myTicket.ticketCode}</p>
+          </section>
+        )}
 
         <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
