@@ -56,7 +56,84 @@ export default function RafflePage() {
     void refresh();
     const poll = window.setInterval(() => { void refresh(); }, 2000);
     const tick = window.setInterval(() => setClock(Date.now()), 250);
-    const people = (raffle?.participants ?? []).slice(0, 50);
+    return () => { window.clearInterval(poll); window.clearInterval(tick); };
+  }, [refresh]);
+
+  useEffect(() => {
+    const winner = raffle?.winner;
+    if (!winner || !soundEnabled) return;
+    const endAt = winner.drawEndsAt || winner.drawnAt;
+    const endMs = new Date(endAt).getTime();
+    const remaining = Math.ceil((endMs - clock) / 1000);
+    if (remaining > 0 && remaining <= 10) {
+      const key = endAt + ":" + remaining;
+      if (spokenDrawRef.current !== key && "speechSynthesis" in window) {
+        spokenDrawRef.current = key;
+        const voice = new SpeechSynthesisUtterance(String(remaining));
+        voice.lang = "fa-IR"; voice.rate = 0.82; voice.pitch = 1.15; voice.volume = 1;
+        const faVoice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("fa"));
+        if (faVoice) voice.voice = faVoice;
+        window.speechSynthesis.speak(voice);
+      }
+      return;
+    }
+    if (remaining > 0 || playedDrawRef.current === endAt) return;
+    playedDrawRef.current = endAt;
+    const audio = audioRef.current;
+    if (audio) {
+      void audio.resume();
+      const melody = [659.25,783.99,987.77,1318.51,1174.66,987.77,783.99,1046.5,1318.51,1567.98,1318.51,1046.5,783.99,987.77,1318.51,1760];
+      melody.forEach((frequency, index) => {
+        const startAt = audio.currentTime + index * 0.24;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = index % 4 === 0 ? "sine" : "triangle";
+        oscillator.frequency.setValueAtTime(frequency, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.exponentialRampToValueAtTime(0.13, startAt + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.32);
+        oscillator.connect(gain); gain.connect(audio.destination);
+        oscillator.start(startAt); oscillator.stop(startAt + 0.34);
+      });
+    }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const announcement = new SpeechSynthesisUtterance("برندهٔ قرعه‌کشی " + winner.name + " است. شمارهٔ بلیت برنده: " + (winner.ticketCode || "ثبت نشده") + ". تبریک می‌گوییم!");
+      announcement.lang = "fa-IR"; announcement.rate = 0.86; announcement.pitch = 1.12; announcement.volume = 1;
+      const faVoice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("fa"));
+      if (faVoice) announcement.voice = faVoice;
+      window.setTimeout(() => window.speechSynthesis.speak(announcement), 4300);
+    }
+  }, [clock, raffle?.winner, soundEnabled]);
+
+  const enableWinnerSound = async () => {
+    const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const audio = audioRef.current || new AudioContextClass();
+    audioRef.current = audio;
+    await audio.resume();
+    setSoundEnabled(true);
+  };
+
+  useEffect(() => {
+    if (!countdownVoiceEnabled || !raffle?.scheduledAt || raffle.winner) return;
+    if (scheduleRemaining < 0 || scheduleRemaining > 10) return;
+    const eventKey = raffle.scheduledAt + ":" + scheduleRemaining;
+    if (spokenCountdownRef.current === eventKey) return;
+    spokenCountdownRef.current = eventKey;
+    if (!("speechSynthesis" in window)) return;
+    const utterance = new SpeechSynthesisUtterance(scheduleRemaining === 0 ? "زمان قرعه‌کشی فرا رسید. منتظر آغاز مدیر باشید." : String(scheduleRemaining));
+    utterance.lang = "fa-IR";
+    utterance.rate = 0.88;
+    utterance.pitch = 1.25;
+    utterance.volume = 1;
+    const persianVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("fa"));
+    if (persianVoice) utterance.voice = persianVoice;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }, [clock, countdownVoiceEnabled, raffle?.scheduledAt, raffle?.winner, scheduleRemaining]);
+
+  const people = (raffle?.participants ?? []).slice(0, 50);
   const displayCount = Math.min(count, 50);
   const drawRunning = !!raffle?.winner && clock < new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime();
 
