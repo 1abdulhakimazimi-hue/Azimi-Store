@@ -99,7 +99,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const [customer] = await db.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
       if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
       const payment = payments[String(picked.customerId)];
-      const winner = { customerId: picked.customerId, name: customer.name, phone: customer.phone, ticketCode: payment.ticketCode, photoUrl: payment.photoUrl || "", drawnAt: new Date().toISOString() };
+      const winner = { customerId: picked.customerId, name: payment.name || customer.name, phone: customer.phone, ticketCode: payment.ticketCode, photoUrl: payment.photoUrl || "", drawnAt: new Date().toISOString() };
       const drawResult = await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify(winner) }).onConflictDoNothing().returning({ value: settings.value });
       if (!drawResult.length) return fail("RAFFLE_ALREADY_DRAWN", 409);
       return json({ winner });
@@ -108,9 +108,9 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
       const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
-      const records = row?.value ? JSON.parse(row.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string }> : {};
+      const records = row?.value ? JSON.parse(row.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; name?: string; firstName?: string; lastName?: string }> : {};
       const record = records[String(cu.id)];
-      return json(record ? { ...record, name: cu.name, phone: cu.phone, prize: 5000, fee: 50 } : null);
+      return json(record ? { ...record, name: record.name || cu.name, phone: cu.phone, prize: 5000, fee: 50 } : null);
     }
     /* ---------- تنظیمات و دسته‌ها ---------- */
     if (a === "settings" && m === "GET") return json(await getSettings());
