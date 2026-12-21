@@ -26,6 +26,7 @@ export default function RafflePage() {
   const audioRef = useRef<AudioContext | null>(null);
   const playedDrawRef = useRef<string | null>(null);
   const spokenCountdownRef = useRef<string>("");
+  const spokenDrawRef = useRef<string>("");
 
   const count = raffle?.count ?? 0;
   const phaseCapacity = 50;
@@ -63,28 +64,48 @@ export default function RafflePage() {
     const winner = raffle?.winner;
     if (!winner || !soundEnabled) return;
     const endAt = winner.drawEndsAt || winner.drawnAt;
-    if (clock < new Date(endAt).getTime() || playedDrawRef.current === endAt) return;
+    const endMs = new Date(endAt).getTime();
+    const remaining = Math.ceil((endMs - clock) / 1000);
+    if (remaining > 0 && remaining <= 10) {
+      const key = endAt + ":" + remaining;
+      if (spokenDrawRef.current !== key && "speechSynthesis" in window) {
+        spokenDrawRef.current = key;
+        const voice = new SpeechSynthesisUtterance(String(remaining));
+        voice.lang = "fa-IR"; voice.rate = 0.82; voice.pitch = 1.15; voice.volume = 1;
+        const faVoice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("fa"));
+        if (faVoice) voice.voice = faVoice;
+        window.speechSynthesis.speak(voice);
+      }
+      return;
+    }
+    if (remaining > 0 || playedDrawRef.current === endAt) return;
     playedDrawRef.current = endAt;
     const audio = audioRef.current;
-    if (!audio) return;
-    void audio.resume();
-    // Original celebratory plucked-string fanfare, generated in the browser.
-    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.51];
-    notes.forEach((frequency, index) => {
-      const start = audio.currentTime + index * 0.22;
-      const oscillator = audio.createOscillator();
-      const gain = audio.createGain();
-      oscillator.type = "triangle";
-      oscillator.frequency.setValueAtTime(frequency, start);
-      oscillator.frequency.exponentialRampToValueAtTime(frequency * 0.72, start + 0.18);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.48);
-      oscillator.connect(gain);
-      gain.connect(audio.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.5);
-    });
+    if (audio) {
+      void audio.resume();
+      // Original upbeat celebratory melody; generated locally, no copyrighted recording.
+      const melody = [659.25,783.99,987.77,1318.51,1174.66,987.77,783.99,1046.5,1318.51,1567.98,1318.51,1046.5,783.99,987.77,1318.51,1760];
+      melody.forEach((frequency, index) => {
+        const start = audio.currentTime + index * 0.24;
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        oscillator.type = index % 4 === 0 ? "sine" : "triangle";
+        oscillator.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.13, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.32);
+        oscillator.connect(gain); gain.connect(audio.destination);
+        oscillator.start(start); oscillator.stop(start + 0.34);
+      });
+    }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const announcement = new SpeechSynthesisUtterance("برندهٔ قرعه‌کشی " + winner.name + " است. شمارهٔ بلیت برنده: " + (winner.ticketCode || "ثبت نشده") + ". تبریک می‌گوییم!");
+      announcement.lang = "fa-IR"; announcement.rate = 0.86; announcement.pitch = 1.12; announcement.volume = 1;
+      const faVoice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("fa"));
+      if (faVoice) announcement.voice = faVoice;
+      window.setTimeout(() => window.speechSynthesis.speak(announcement), 4300);
+    }
   }, [clock, raffle?.winner, soundEnabled]);
 
   const enableWinnerSound = async () => {
@@ -254,27 +275,34 @@ export default function RafflePage() {
         )}
 
 
-        <section className="mt-5 overflow-hidden rounded-3xl border border-slate-700 bg-gradient-to-br from-[#0c172b] via-[#172b49] to-[#08111f] p-5 text-white shadow-xl sm:p-7">
-          <div className="text-center">
-            <p className="text-xs font-black tracking-[0.2em] text-amber-300">AZIMI STORE • LIVE DRAW</p>
-            <h2 className="mt-2 text-xl font-black text-white">جعبهٔ شیشه‌ای قرعه‌کشی</h2>
-            <p className="mt-2 text-xs leading-6 text-slate-300">برای هر اشتراک تأییدشده یک توپ با نام همان شخص در جعبه قرار می‌گیرد؛ شمارهٔ بلیت‌ها محرمانه می‌مانند.</p>
+        <section className="relative mt-5 overflow-hidden rounded-[30px] border border-amber-200/20 bg-[radial-gradient(ellipse_at_top,#31476d_0%,#14243e_42%,#07111f_100%)] p-5 text-white shadow-[0_24px_70px_rgba(7,17,31,.28)] sm:p-8">
+          <div className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full bg-amber-300/10 blur-3xl" />
+          <div className="pointer-events-none absolute -right-20 bottom-0 h-56 w-56 rounded-full bg-sky-300/10 blur-3xl" />
+          <div className="relative text-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-amber-200/25 bg-amber-200/10 px-4 py-2 text-[10px] font-black tracking-[.18em] text-amber-200">✦ AZIMI STORE • قرعه‌کشی زنده ✦</span>
+            <h2 className="mt-4 text-2xl font-black text-white sm:text-3xl">استدیوی انتخاب برنده</h2>
+            <p className="mx-auto mt-2 max-w-xl text-xs leading-6 text-slate-300">هر اشتراک تأییدشده یک توپ با نام صاحب آن دارد. توپ‌ها در محفظهٔ شیشه‌ای می‌چرخند؛ شمارهٔ بلیت‌ها تا اعلام برنده پنهان می‌ماند.</p>
           </div>
-          <div className="relative mx-auto mt-5 flex h-64 max-w-xl items-center justify-center overflow-hidden rounded-[48%] border-[7px] border-white/35 bg-gradient-to-br from-white/20 via-sky-100/10 to-white/5 shadow-[inset_0_0_35px_rgba(255,255,255,.2),0_18px_45px_rgba(0,0,0,.35)] backdrop-blur-md">
-            <div className="pointer-events-none absolute inset-3 rounded-[48%] border border-white/20" />
-            <div className="pointer-events-none absolute left-[14%] top-5 h-20 w-10 rotate-12 rounded-full bg-white/15 blur-md" />
-            {(raffle?.participants ?? []).map((person, index) => {
-              const colors = ["from-amber-100 to-amber-500", "from-sky-100 to-sky-500", "from-rose-100 to-rose-500", "from-emerald-100 to-emerald-500", "from-violet-100 to-violet-500"];
-              const left = 8 + ((index * 37) % 84);
-              const top = 12 + ((index * 53) % 72);
-              return <span key={index} title={person.name} className={"absolute flex h-12 min-w-12 max-w-24 items-center justify-center rounded-full border border-white/80 bg-gradient-to-br px-2 text-center text-[9px] font-black leading-tight text-slate-900 shadow-[0_3px_8px_rgba(0,0,0,.35)] " + colors[index % colors.length] + " " + (raffle?.winner ? "animate-bounce" : "animate-pulse")} style={{ left: String(left) + "%", top: String(top) + "%", animationDelay: String((index % 12) * 90) + "ms" }}>{person.name}</span>;
-            })}
-            {count === 0 && <span className="text-sm font-bold text-white/70">منتظر ثبت اولین بلیت...</span>}
-            <div className="pointer-events-none absolute bottom-3 left-1/2 h-3 w-36 -translate-x-1/2 rounded-full bg-white/10 blur-sm" />
+          <div className="relative mx-auto mt-7 max-w-2xl">
+            <div className="absolute inset-x-10 top-8 h-48 rounded-full bg-cyan-300/10 blur-3xl" />
+            <div className={"relative mx-auto flex h-72 max-w-xl items-center justify-center overflow-hidden rounded-[46%] border-[8px] border-white/35 bg-gradient-to-br from-white/20 via-sky-100/10 to-white/5 shadow-[inset_0_0_55px_rgba(255,255,255,.22),0_25px_55px_rgba(0,0,0,.42)] backdrop-blur-xl " + (raffle?.winner ? "ring-4 ring-amber-300/40" : "")}>
+              <div className="pointer-events-none absolute inset-3 rounded-[46%] border border-white/20" />
+              <div className="pointer-events-none absolute left-[13%] top-5 h-24 w-12 rotate-12 rounded-full bg-white/20 blur-md" />
+              {(raffle?.participants ?? []).slice(0, 50).map((person, index) => {
+                const colors = ["from-amber-100 to-amber-500", "from-sky-100 to-sky-500", "from-rose-100 to-rose-500", "from-emerald-100 to-emerald-500", "from-violet-100 to-violet-500", "from-fuchsia-100 to-fuchsia-500"];
+                const left = 7 + ((index * 37) % 86);
+                const top = 9 + ((index * 53) % 78);
+                return <span key={index} title={person.name} className={"absolute flex h-11 min-w-11 max-w-20 items-center justify-center rounded-full border-2 border-white/85 bg-gradient-to-br px-2 text-center text-[8px] font-black leading-tight text-slate-900 shadow-[0_5px_13px_rgba(0,0,0,.4)] " + colors[index % colors.length] + " " + (raffle?.winner ? "animate-bounce" : "animate-pulse")} style={{ left: String(left) + "%", top: String(top) + "%", animationDelay: String((index % 12) * 85) + "ms" }}>{person.name}</span>;
+              })}
+              {count === 0 && <span className="text-sm font-bold text-white/70">منتظر ثبت اولین اشتراک...</span>}
+              {raffle?.winner && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/10"><span className="rounded-full border border-amber-100/60 bg-slate-950/70 px-5 py-3 text-sm font-black text-amber-200 shadow-xl animate-pulse">🎱 در حال انتخاب برنده</span></div>}
+              <div className="pointer-events-none absolute bottom-3 left-1/2 h-3 w-40 -translate-x-1/2 rounded-full bg-white/15 blur-sm" />
+            </div>
+            <div className="mx-auto mt-[-2px] h-7 w-40 rounded-b-2xl border-x-4 border-b-4 border-white/35 bg-gradient-to-b from-slate-300/20 to-slate-900/80 shadow-xl" />
           </div>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-center">
-            <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-sm font-black text-amber-200">{count.toLocaleString("fa-AF")} توپ ثبت‌شده</span>
-            <span className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-slate-300">شمارهٔ بلیت‌ها خصوصی است</span>
+          <div className="relative mt-5 flex flex-wrap items-center justify-center gap-3 text-center">
+            <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-sm font-black text-amber-200">{count.toLocaleString("fa-AF")} توپ نمایشی</span>
+            <span className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-slate-300">هر توپ = یک بلیت تأییدشده</span>
           </div>
         </section>
 
@@ -312,25 +340,25 @@ export default function RafflePage() {
         </section>
 
         {raffle?.winner && (
-          <section className="mt-5 rounded-3xl border border-amber-300 bg-gradient-to-l from-[#fff6db] to-white p-6 text-center shadow-sm">
+          <section className="mt-5 overflow-hidden rounded-[30px] border border-amber-300/70 bg-[radial-gradient(ellipse_at_top,#fff8df_0%,#fff_58%,#fff4cf_100%)] p-6 text-center shadow-[0_18px_55px_rgba(168,121,35,.14)] sm:p-8">
             {clock < new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime() ? (
               <>
                 <div className="mx-auto flex min-h-36 max-w-sm items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-amber-300 bg-slate-950 px-5 py-7 shadow-inner">
                   {["🎱","🟡","🔵","🔴","🟢","🟣","🎱"].map((ball, index) => <span key={index} style={{ animationDelay: `${index * 120}ms` }} className="inline-flex h-10 w-10 animate-bounce items-center justify-center rounded-full border-2 border-white/60 bg-gradient-to-br from-amber-200 to-amber-500 text-xl shadow-lg">{ball}</span>)}
                 </div>
                 <button type="button" onClick={() => { void enableWinnerSound(); }} className="mt-4 rounded-full border border-amber-300 bg-amber-100 px-4 py-2 text-sm font-extrabold text-amber-900 shadow-sm">{soundEnabled ? "🔊 صدای اعلام برنده فعال است" : "🔔 برای شنیدن موسیقی، صدا را فعال کن"}</button>
-                <h2 className="mt-4 text-xl font-black text-slate-900">قرعه‌کشی زنده در جریان است!</h2>
-                <p className="mt-2 text-sm text-slate-600">توپ‌ها در حال چرخیدن و بالا و پایین پریدن هستند؛ همهٔ کاربران آنلاین همین نمایش را می‌بینند.</p>
+                <h2 className="mt-4 text-xl font-black text-slate-900">🎉 توپ‌ها در حال چرخش‌اند؛ برنده تا چند لحظه دیگر!</h2>
+                <p className="mt-2 text-sm text-slate-600">شمارش معکوس ده‌ثانیه‌ای با صدا اجرا می‌شود و سپس نام و شمارهٔ بلیت برنده اعلام خواهد شد.</p>
                 <p className="mt-3 text-2xl font-black text-amber-700 tabular-nums">{Math.max(0, Math.ceil((new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime() - clock) / 1000)).toLocaleString("fa-AF")} ثانیه</p>
               </>
             ) : (
               <>
                 <div className="text-3xl">🎉</div>
                 <h2 className="mt-2 text-xl font-black text-slate-900">برنده این دوره اعلام شد</h2>
-                <p className="mt-2 text-xs font-semibold text-emerald-700">{soundEnabled ? "🎶 موسیقی اعلام برنده پخش شد" : "برای شنیدن موسیقی، در زمان قرعه‌کشی صدا را فعال کنید."}</p>
-                <div className="mx-auto mt-4 flex max-w-md flex-col items-center gap-3 rounded-2xl border border-amber-200 bg-white/80 p-5">
-                  {raffle.winner.photoUrl ? <img src={raffle.winner.photoUrl} alt="عکس برنده" className="h-24 w-24 rounded-full border-4 border-amber-300 object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-amber-300 bg-amber-50 text-4xl">👑</div>}
-                  <p className="text-xl font-black text-amber-800">{raffle.winner.name}</p>
+                <p className="mt-2 text-xs font-semibold text-emerald-700">{soundEnabled ? "🎶 آهنگ شاد پخش و شمارهٔ بلیت اعلام می‌شود" : "برای شنیدن آهنگ و اعلام صوتی شماره، صدا را هنگام قرعه‌کشی فعال کنید."}</p>
+                <div className="mx-auto mt-5 flex max-w-md flex-col items-center gap-3 rounded-[26px] border-2 border-amber-300 bg-white/90 p-6 shadow-[0_12px_35px_rgba(168,121,35,.16)]">
+                  {raffle.winner.photoUrl ? <img src={raffle.winner.photoUrl} alt="عکس برنده" className="h-32 w-32 rounded-full border-[5px] border-amber-300 object-cover shadow-[0_8px_25px_rgba(168,121,35,.25)]" /> : <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-amber-300 bg-amber-50 text-4xl">👑</div>}
+                  <p className="text-2xl font-black text-amber-900">{raffle.winner.name}</p><span className="rounded-full bg-emerald-50 px-4 py-1.5 text-xs font-black text-emerald-700">🏆 برندهٔ خوش‌شانس</span>
                   {raffle.winner.ticketCode && <p className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-black tracking-widest text-amber-300" dir="ltr">بلیت: {raffle.winner.ticketCode}</p>}
                   <p className="text-xs text-slate-500">برنده جایزه ۵۰۰۰ افغانی</p>
                 </div>
