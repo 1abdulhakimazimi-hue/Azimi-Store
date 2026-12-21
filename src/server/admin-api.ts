@@ -176,7 +176,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
       const payment = payments[String(picked.customerId)];
       const startedAt = new Date();
-      const endsAt = new Date(startedAt.getTime() + 10000);
+      const endsAt = new Date(startedAt.getTime() + 60000);
       const winner = {
         customerId: picked.customerId,
         name: payment.name || customer.name,
