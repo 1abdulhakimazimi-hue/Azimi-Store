@@ -101,27 +101,34 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
     }
     if (a === "raffle" && b === "draw" && m === "POST") {
       if (!verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) return fail("UNAUTHORIZED", 401);
-      const [existingWinner] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
-      if (existingWinner?.value) return fail("RAFFLE_ALREADY_DRAWN", 409);
-      const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
-      const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string; ticketCode?: string }[];
-      const [paidRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
-      const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; name?: string; photoUrl?: string }> : {};
-      const eligible = entries.filter((entry) => {
-        const payment = payments[String(entry.customerId)];
-        return !!payment?.paid && !!entry.ticketCode && entry.ticketCode === payment.ticketCode;
+      const result = await db.transaction(async (tx) => {
+        await tx.insert(settings).values({ key: "raffle_winner", value: "" }).onConflictDoNothing();
+        const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
+        if (winnerRow?.value) return { error: "RAFFLE_ALREADY_DRAWN" as const };
+        const [row] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
+        const [paidRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
+        const entries = row?.value ? JSON.parse(row.value) as { customerId: number; ticketCode?: string }[] : [];
+        const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; name?: string; phone?: string; photoUrl?: string }> : {};
+        const uniqueEligible = new Map<number, { customerId: number; ticketCode: string }>();
+        for (const entry of entries) {
+          const payment = payments[String(entry.customerId)];
+          if (payment?.paid && /^\d{8}$/.test(payment.ticketCode || "") && entry.ticketCode === payment.ticketCode) {
+            uniqueEligible.set(entry.customerId, { customerId: entry.customerId, ticketCode: payment.ticketCode });
+          }
+        }
+        const eligible = [...uniqueEligible.values()];
+        if (!eligible.length) return { error: "NO_PAID_TICKETS" as const };
+        const picked = eligible[randomInt(eligible.length)];
+        const [customer] = await tx.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
+        if (!customer) return { error: "CUSTOMER_NOT_FOUND" as const };
+        const payment = payments[String(picked.customerId)];
+        const startedAt = new Date();
+        const winner = { customerId: picked.customerId, name: payment.name || customer.name, phone: payment.phone || customer.phone, ticketCode: payment.ticketCode, photoUrl: payment.photoUrl || "", drawnAt: startedAt.toISOString(), drawEndsAt: new Date(startedAt.getTime() + 60000).toISOString() };
+        await tx.update(settings).set({ value: JSON.stringify(winner) }).where(eq(settings.key, "raffle_winner"));
+        return { winner };
       });
-      if (eligible.length === 0) return fail("NO_PAID_TICKETS", 409);
-      const picked = eligible[randomInt(eligible.length)];
-      const [customer] = await db.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
-      if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
-      const payment = payments[String(picked.customerId)];
-      const startedAt = new Date();
-      const endsAt = new Date(startedAt.getTime() + 60000);
-      const winner = { customerId: picked.customerId, name: payment.name || customer.name, phone: customer.phone, ticketCode: payment.ticketCode, photoUrl: payment.photoUrl || "", drawnAt: startedAt.toISOString(), drawEndsAt: endsAt.toISOString() };
-      const drawResult = await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify(winner) }).onConflictDoNothing().returning({ value: settings.value });
-      if (!drawResult.length) return fail("RAFFLE_ALREADY_DRAWN", 409);
-      return json({ winner });
+      if ("error" in result) return fail(result.error, result.error === "RAFFLE_ALREADY_DRAWN" ? 409 : result.error === "NO_PAID_TICKETS" ? 409 : 404);
+      return json({ winner: result.winner });
     }
     if (a === "raffle" && b === "ticket" && m === "GET") {
       const cu = await currentCustomer(req);
