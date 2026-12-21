@@ -197,10 +197,36 @@ export default function RafflePage() {
         </div>
 
         {myTicket?.paid && myTicket.ticketCode && (
-          <section className="mt-5 rounded-3xl border border-emerald-200 bg-white p-5 text-center shadow-sm sm:p-7">
-            <h2 className="font-black text-slate-900">شمارهٔ بلیت شخصی شما</h2>
-            <p className="mt-2 text-xs leading-6 text-slate-500">این شماره فقط برای حساب کاربری شما نمایش داده می‌شود و تا پیش از اعلام برنده برای دیگران قابل دیدن نیست.</p>
-            <p className="mx-auto mt-4 inline-flex rounded-2xl bg-slate-900 px-6 py-4 text-2xl font-black tracking-[0.25em] text-amber-300" dir="ltr">{myTicket.ticketCode}</p>
+          <section className="mt-5 rounded-3xl border border-amber-300/70 bg-gradient-to-br from-[#fff9e9] via-white to-[#fff1c9] p-4 shadow-md sm:p-6">
+            <div className="mx-auto max-w-lg overflow-hidden rounded-3xl border-2 border-amber-300 bg-[#111d34] text-white shadow-xl">
+              <div className="border-b border-dashed border-amber-200/40 px-5 py-4 text-center">
+                <p className="text-xs font-bold tracking-widest text-amber-200">AZIMI STORE</p>
+                <h2 className="mt-2 text-xl font-black text-white">بلیت رسمی قرعه‌کشی</h2>
+                <p className="mt-1 text-xs text-slate-300">جایزهٔ بزرگ ۵٬۰۰۰ افغانی</p>
+              </div>
+              <div className="flex items-center gap-4 px-5 py-5">
+                {myTicket.photoUrl ? <img src={myTicket.photoUrl} alt="عکس صاحب بلیت" className="h-20 w-20 shrink-0 rounded-2xl border-2 border-amber-300 object-cover" /> : <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-amber-300 bg-amber-100/10 text-3xl">👤</div>}
+                <div className="min-w-0">
+                  <p className="text-xs text-amber-200">صاحب بلیت</p>
+                  <p className="mt-1 break-words text-lg font-black">{myTicket.firstName || myTicket.name || "مشتری"} {myTicket.lastName || ""}</p>
+                  <p className="mt-2 text-xs text-emerald-300">ثبت‌نام و پرداخت تأیید شده</p>
+                </div>
+              </div>
+              <div className="mx-5 border-t border-dashed border-amber-200/40" />
+              <div className="grid grid-cols-2 gap-3 px-5 py-5 text-center">
+                <div className="rounded-xl bg-white/10 p-3">
+                  <p className="text-[11px] text-slate-300">شمارهٔ بلیت</p>
+                  <p className="mt-2 text-xl font-black tracking-[0.2em] text-amber-300" dir="ltr">{myTicket.ticketCode}</p>
+                </div>
+                <div className="rounded-xl bg-white/10 p-3">
+                  <p className="text-[11px] text-slate-300">مبلغ اشتراک</p>
+                  <p className="mt-2 text-xl font-black text-white">۵۰ افغانی</p>
+                </div>
+              </div>
+              <div className="border-t border-amber-200/20 bg-black/20 px-5 py-3 text-center text-[11px] text-slate-300">
+                این بلیت شخصی است؛ فقط صاحب حساب آن را می‌بیند.
+              </div>
+            </div>
           </section>
         )}
 
