@@ -178,10 +178,12 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number; name: string; ticketCode?: string }[] : [];
         const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; name?: string; phone?: string; photoUrl?: string }> : {};
         const uniqueEligible = new Map<number, { customerId: number; ticketCode: string }>();
+        const seenTicketCodes = new Set<string>();
         for (const entry of entries) {
           const payment = payments[String(entry.customerId)];
-          if (payment?.paid && /^\d{8}$/.test(payment.ticketCode || "") && entry.ticketCode === payment.ticketCode) {
+          if (payment?.paid && /^\d{8}$/.test(payment.ticketCode || "") && entry.ticketCode === payment.ticketCode && !seenTicketCodes.has(payment.ticketCode)) {
             uniqueEligible.set(entry.customerId, { customerId: entry.customerId, ticketCode: payment.ticketCode });
+            seenTicketCodes.add(payment.ticketCode);
           }
         }
         const eligible = [...uniqueEligible.values()];
