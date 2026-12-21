@@ -135,7 +135,7 @@ export default function RafflePage() {
                 قرعه‌کشی رسمی AZIMI STORE
               </div>
               <h1 className="mt-5 text-4xl font-black leading-tight tracking-tight sm:text-5xl">شانس بزرگ،<br /><span className="text-amber-300">جایزه ۵۰۰۰ افغانی</span></h1>
-              <p className="mt-4 max-w-lg text-sm leading-8 text-slate-300 sm:text-base">برای درخواست ثبت‌نام، از طریق واتساپ با مدیریت فروشگاه تماس بگیرید. ظرفیت این مرحله ۵۰ نفر است.</p>
+              <p className="mt-4 max-w-lg text-sm leading-8 text-slate-300 sm:text-base">برای درخواست ثبت‌نام، از طریق واتساپ با مدیریت فروشگاه تماس بگیرید. ثبت‌نام محدودیت ندارد؛ عدد ۵۰ فقط برای نمایش پیشرفت مرحلهٔ نخست است.</p>
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-bold">
                 <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🎟️ ثبت‌نام از واتساپ</span>
                 <span className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">🔐 یک اشتراک برای هر حساب</span>
@@ -152,7 +152,7 @@ export default function RafflePage() {
                   <div className="mt-1 text-5xl font-black tracking-tight text-[#ffdc78] sm:text-6xl">۵٬۰۰۰</div>
                   <p className="mt-2 text-lg font-extrabold text-white">افغانی</p>
                   <div className="mx-auto mt-5 h-px max-w-[190px] bg-gradient-to-l from-transparent via-amber-200/50 to-transparent" />
-                  <p className="mt-4 text-xs text-slate-300">ظرفیت این مرحله: ۵۰ نفر</p>
+                  <p className="mt-4 text-xs text-slate-300">نمایش پیشرفت مرحلهٔ نخست: ۵۰ نفر</p>
                 </div>
               </div>
             </div>
@@ -162,7 +162,7 @@ export default function RafflePage() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-bold text-slate-400">وضعیت مرحلهٔ اول ثبت‌نام</p>
-                <p className="mt-1 text-2xl font-black text-white">{Math.min(count, phaseCapacity).toLocaleString("fa-AF")} <span className="text-sm font-semibold text-slate-400">از ۵۰ نفر در مرحلهٔ اول</span></p>
+                <p className="mt-1 text-2xl font-black text-white">{count.toLocaleString("fa-AF")} <span className="text-sm font-semibold text-slate-400">اشتراک تأییدشده؛ مقیاس نمایش ۵۰ نفر</span></p>
                 
               </div>
 
@@ -171,7 +171,7 @@ export default function RafflePage() {
               <div className="h-full rounded-full bg-gradient-to-l from-[#ffe49a] via-[#e8bd58] to-[#b77b20] transition-all duration-700" style={{ width: percent + "%" }} />
             </div>
             <div className="mt-2 flex justify-between text-[11px] text-slate-500">
-              <span>شروع ظرفیت</span><span>{Math.round(percent).toLocaleString("fa-AF")}٪ تکمیل</span><span>۵۰ نفر در مرحلهٔ اول</span>
+              <span>اشتراک‌های تأییدشده</span><span>{Math.round(percent).toLocaleString("fa-AF")}٪ از مقیاس نمایشی</span><span>ثبت‌نام بدون محدودیت</span>
             </div>
           </div>
         </section>
@@ -256,12 +256,12 @@ export default function RafflePage() {
           <div className="text-center">
             <p className="text-xs font-black tracking-[0.2em] text-amber-300">AZIMI STORE • LIVE DRAW</p>
             <h2 className="mt-2 text-xl font-black text-white">جعبهٔ شیشه‌ای قرعه‌کشی</h2>
-            <p className="mt-2 text-xs leading-6 text-slate-300">هر بلیت تأییدشده در سیستم قرعه‌کشی به یک توپ اختصاص دارد؛ شماره‌ها محرمانه می‌مانند و فقط شمارهٔ توپ برنده آشکار می‌شود.</p>
+            <p className="mt-2 text-xs leading-6 text-slate-300">برای هر اشتراک تأییدشده یک توپ با نام همان شخص در جعبه قرار می‌گیرد؛ شمارهٔ بلیت‌ها محرمانه می‌مانند.</p>
           </div>
           <div className="relative mx-auto mt-5 flex h-64 max-w-xl items-center justify-center overflow-hidden rounded-[48%] border-[7px] border-white/35 bg-gradient-to-br from-white/20 via-sky-100/10 to-white/5 shadow-[inset_0_0_35px_rgba(255,255,255,.2),0_18px_45px_rgba(0,0,0,.35)] backdrop-blur-md">
             <div className="pointer-events-none absolute inset-3 rounded-[48%] border border-white/20" />
             <div className="pointer-events-none absolute left-[14%] top-5 h-20 w-10 rotate-12 rounded-full bg-white/15 blur-md" />
-            {(raffle?.participants ?? []).slice(0, 60).map((person, index) => {
+            {(raffle?.participants ?? []).map((person, index) => {
               const colors = ["from-amber-100 to-amber-500", "from-sky-100 to-sky-500", "from-rose-100 to-rose-500", "from-emerald-100 to-emerald-500", "from-violet-100 to-violet-500"];
               const left = 8 + ((index * 37) % 84);
               const top = 12 + ((index * 53) % 72);
