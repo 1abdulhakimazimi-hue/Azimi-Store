@@ -85,7 +85,7 @@ export default function RafflePage() {
                 <p className="mt-1 text-2xl font-black text-white">{Math.min(count, phaseCapacity).toLocaleString("fa-AF")} <span className="text-sm font-semibold text-slate-400">از ۵۰ نفر در مرحلهٔ اول</span></p>
                 
               </div>
-              <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${full ? "bg-rose-400/15 text-rose-200" : "bg-emerald-400/10 text-emerald-200"}`}>
+              <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${phaseFull ? "bg-rose-400/15 text-rose-200" : "bg-emerald-400/10 text-emerald-200"}` }>
                 {phaseFull ? "ظرفیت این مرحله تکمیل شده" : "ثبت‌نام باز است"}
               </span>
             </div>
