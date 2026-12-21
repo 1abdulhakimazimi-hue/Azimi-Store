@@ -96,14 +96,13 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (existingWinner?.value) return fail("RAFFLE_ALREADY_DRAWN", 409);
       const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
       const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string; ticketCode?: string }[];
-      if (entries.length < 50) return fail("RAFFLE_NOT_FULL", 409);
       const [paidRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
       const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; photoUrl?: string }> : {};
       const eligible = entries.filter((entry) => {
         const payment = payments[String(entry.customerId)];
         return !!payment?.paid && !!entry.ticketCode && entry.ticketCode === payment.ticketCode;
       });
-      if (!eligible.length) return fail("NO_PAID_TICKETS", 409);
+      if (eligible.length < 50) return fail("RAFFLE_NOT_FULL", 409);
       const picked = eligible[randomInt(eligible.length)];
       const [customer] = await db.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
       if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
