@@ -77,7 +77,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         const payment = payments[String(entry.customerId)];
         return payment?.paid ? { name: payment.name || entry.name || "اشتراک‌کننده", photoUrl: payment.photoUrl || "" } : null;
       }).filter((entry): entry is { name: string; photoUrl: string } => !!entry);
-      return json({ capacity: 50, prize: 5000, count: participants.length, scheduledAt, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), winner, participants, entries: entries.map((_, i) => ({ number: i + 1 })) });
+      const publicParticipants = participants.slice(0, 50);
+      return json({ capacity: 50, prize: 5000, count: Math.min(participants.length, 50), scheduledAt, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), winner, participants: publicParticipants, entries: publicParticipants.map((_, i) => ({ number: i + 1 })) });
     }
     if (a === "raffle" && b === "join" && m === "POST") {
       const cu = await currentCustomer(req);
@@ -110,7 +111,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         const payment = payments[String(entry.customerId)];
         return !!payment?.paid && !!entry.ticketCode && entry.ticketCode === payment.ticketCode;
       });
-      if (eligible.length < 50) return fail("RAFFLE_NOT_FULL", 409);
+      if (eligible.length === 0) return fail("NO_PAID_TICKETS", 409);
       const picked = eligible[randomInt(eligible.length)];
       const [customer] = await db.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
       if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
