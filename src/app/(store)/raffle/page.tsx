@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 
 type RaffleState = {
@@ -17,6 +17,9 @@ export default function RafflePage() {
   const [raffle, setRaffle] = useState<RaffleState | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [clock, setClock] = useState(Date.now());
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioRef = useRef<AudioContext | null>(null);
+  const playedDrawRef = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     const result = await api<RaffleState>("/raffle");
@@ -35,6 +38,43 @@ export default function RafflePage() {
     return () => { window.clearInterval(poll); window.clearInterval(tick); };
   }, [refresh]);
 
+
+  useEffect(() => {
+    const winner = raffle?.winner;
+    if (!winner || !soundEnabled) return;
+    const endAt = winner.drawEndsAt || winner.drawnAt;
+    if (clock < new Date(endAt).getTime() || playedDrawRef.current === endAt) return;
+    playedDrawRef.current = endAt;
+    const audio = audioRef.current;
+    if (!audio) return;
+    void audio.resume();
+    // Original celebratory plucked-string fanfare, generated in the browser.
+    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.51];
+    notes.forEach((frequency, index) => {
+      const start = audio.currentTime + index * 0.22;
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = "triangle";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      oscillator.frequency.exponentialRampToValueAtTime(frequency * 0.72, start + 0.18);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.48);
+      oscillator.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.5);
+    });
+  }, [clock, raffle?.winner, soundEnabled]);
+
+  const enableWinnerSound = async () => {
+    const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const audio = audioRef.current || new AudioContextClass();
+    audioRef.current = audio;
+    await audio.resume();
+    setSoundEnabled(true);
+  };
 
   const count = raffle?.count ?? 0;
   const phaseCapacity = 50;
@@ -163,6 +203,7 @@ export default function RafflePage() {
                 <div className="mx-auto flex min-h-36 max-w-sm items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-amber-300 bg-slate-950 px-5 py-7 shadow-inner">
                   {["🎱","🟡","🔵","🔴","🟢","🟣","🎱"].map((ball, index) => <span key={index} style={{ animationDelay: `${index * 120}ms` }} className="inline-flex h-10 w-10 animate-bounce items-center justify-center rounded-full border-2 border-white/60 bg-gradient-to-br from-amber-200 to-amber-500 text-xl shadow-lg">{ball}</span>)}
                 </div>
+                <button type="button" onClick={() => { void enableWinnerSound(); }} className="mt-4 rounded-full border border-amber-300 bg-amber-100 px-4 py-2 text-sm font-extrabold text-amber-900 shadow-sm">{soundEnabled ? "🔊 صدای اعلام برنده فعال است" : "🔔 برای شنیدن موسیقی، صدا را فعال کن"}</button>
                 <h2 className="mt-4 text-xl font-black text-slate-900">قرعه‌کشی زنده در جریان است!</h2>
                 <p className="mt-2 text-sm text-slate-600">توپ‌ها در حال چرخیدن و بالا و پایین پریدن هستند؛ همهٔ کاربران آنلاین همین نمایش را می‌بینند.</p>
                 <p className="mt-3 text-2xl font-black text-amber-700 tabular-nums">{Math.max(0, Math.ceil((new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime() - clock) / 1000)).toLocaleString("fa-AF")} ثانیه</p>
@@ -171,6 +212,7 @@ export default function RafflePage() {
               <>
                 <div className="text-3xl">🎉</div>
                 <h2 className="mt-2 text-xl font-black text-slate-900">برنده این دوره اعلام شد</h2>
+                <p className="mt-2 text-xs font-semibold text-emerald-700">{soundEnabled ? "🎶 موسیقی اعلام برنده پخش شد" : "برای شنیدن موسیقی، در زمان قرعه‌کشی صدا را فعال کنید."}</p>
                 <div className="mx-auto mt-4 flex max-w-md flex-col items-center gap-3 rounded-2xl border border-amber-200 bg-white/80 p-5">
                   {raffle.winner.photoUrl ? <img src={raffle.winner.photoUrl} alt="عکس برنده" className="h-24 w-24 rounded-full border-4 border-amber-300 object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-amber-300 bg-amber-50 text-4xl">👑</div>}
                   <p className="text-xl font-black text-amber-800">{raffle.winner.name}</p>
