@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 
 type RaffleState = {
+  active?: boolean;
   capacity: number;
   prize: number;
   count: number;
@@ -222,7 +223,7 @@ export default function RafflePage() {
           </div>
 
           <div className="relative mx-auto mt-6 max-w-xl rounded-2xl border border-amber-300/60 bg-gradient-to-r from-[#6417a8] via-[#a21caf] to-[#4c1d95] p-1 shadow-[0_0_35px_rgba(192,38,211,.4)]">
-            <button type="button" onClick={() => void joinAndOpenWhatsApp()} disabled={joining || !!raffle?.winner} className="flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-b from-[#28104d] to-[#130727] px-4 py-4 text-xl font-black text-yellow-300 disabled:cursor-not-allowed disabled:opacity-60 sm:text-2xl"><span className="text-3xl">▶</span> {joining ? "در حال ثبت درخواست..." : raffle?.winner ? "ثبت‌نام این دوره بسته شد" : "ثبت‌نام در قرعه‌کشی"}</button>
+            <button type="button" onClick={() => void joinAndOpenWhatsApp()} disabled={joining || !!raffle?.winner || raffle?.active === false} className="flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-b from-[#28104d] to-[#130727] px-4 py-4 text-xl font-black text-yellow-300 disabled:cursor-not-allowed disabled:opacity-60 sm:text-2xl"><span className="text-3xl">▶</span> {joining ? "در حال ثبت درخواست..." : raffle?.winner ? "ثبت‌نام این دوره بسته شد" : raffle?.active === false ? "ثبت‌نام موقتاً غیرفعال است" : "ثبت‌نام در قرعه‌کشی"}</button>
           </div>
           <p className="relative mt-3 text-center text-[10px] text-white/55">هزینهٔ اشتراک: ۵۰ افغانی · تأیید نهایی توسط مدیریت</p>
         </section>
