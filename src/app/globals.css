@@ -304,13 +304,13 @@ button {
 
 /* Continuous tumbling and collisions for raffle balls during the 60-second draw */
 @keyframes raffle-ball-tumble {
-  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  16% { transform: translate3d(24px, -28px, 0) rotate(95deg) scale(1.06); }
-  34% { transform: translate3d(-29px, 19px, 0) rotate(190deg) scale(.96); }
-  52% { transform: translate3d(17px, 34px, 0) rotate(285deg) scale(1.08); }
-  70% { transform: translate3d(-22px, -23px, 0) rotate(365deg) scale(.94); }
-  86% { transform: translate3d(30px, 12px, 0) rotate(455deg) scale(1.04); }
-  100% { transform: translate3d(0, 0, 0) rotate(540deg) scale(1); }
+  0% { transform: translate(-50%, -50%) translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  16% { transform: translate(-50%, -50%) translate3d(24px, -28px, 0) rotate(95deg) scale(1.06); }
+  34% { transform: translate(-50%, -50%) translate3d(-29px, 19px, 0) rotate(190deg) scale(.96); }
+  52% { transform: translate(-50%, -50%) translate3d(17px, 34px, 0) rotate(285deg) scale(1.08); }
+  70% { transform: translate(-50%, -50%) translate3d(-22px, -23px, 0) rotate(365deg) scale(.94); }
+  86% { transform: translate(-50%, -50%) translate3d(30px, 12px, 0) rotate(455deg) scale(1.04); }
+  100% { transform: translate(-50%, -50%) translate3d(0, 0, 0) rotate(540deg) scale(1); }
 }
 .raffle-ball-tumble {
   will-change: transform;
