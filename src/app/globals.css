@@ -328,3 +328,11 @@ body {
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
+
+html[data-compact="true"] .card {
+  border-radius: .85rem;
+}
+html[data-compact="true"] .field {
+  padding-top: .55rem;
+  padding-bottom: .55rem;
+}
