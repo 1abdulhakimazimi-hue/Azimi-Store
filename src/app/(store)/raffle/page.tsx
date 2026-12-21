@@ -23,6 +23,7 @@ export default function RafflePage() {
   const [clock, setClock] = useState(Date.now());
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [countdownVoiceEnabled, setCountdownVoiceEnabled] = useState(false);
+  const [joining, setJoining] = useState(false);
   const audioRef = useRef<AudioContext | null>(null);
   const playedDrawRef = useRef<string | null>(null);
   const spokenCountdownRef = useRef<string>("");
@@ -133,6 +134,23 @@ export default function RafflePage() {
     window.speechSynthesis.speak(utterance);
   }, [clock, countdownVoiceEnabled, raffle?.scheduledAt, raffle?.winner, scheduleRemaining]);
 
+  const joinAndOpenWhatsApp = async () => {
+    if (joining) return;
+    setJoining(true);
+    const result = await api<{ joined?: boolean }>("/raffle/join", { method: "POST" });
+    setJoining(false);
+    if (!result.ok && result.error === "LOGIN_REQUIRED") {
+      window.location.href = "/login?next=%2Fraffle";
+      return;
+    }
+    if (!result.ok && result.error !== "ALREADY_JOINED") {
+      window.alert(result.error === "RAFFLE_CLOSED" ? "ثبت‌نام این دوره بسته شده است." : "ثبت درخواست ناموفق بود؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
+      return;
+    }
+    const message = "سلام، برای اشتراک در قرعه‌کشی جایزه بزرگ AZIMI STORE درخواست ثبت‌نام دارم. لطفاً پرداخت و مشخصات حسابم را بررسی کنید.";
+    window.location.href = "https://wa.me/989908561971?text=" + encodeURIComponent(message);
+  };
+
   const people = (raffle?.participants ?? []).slice(0, 50);
   const displayCount = Math.min(count, 50);
   const drawRunning = !!raffle?.winner && clock < new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime();
@@ -204,7 +222,7 @@ export default function RafflePage() {
           </div>
 
           <div className="relative mx-auto mt-6 max-w-xl rounded-2xl border border-amber-300/60 bg-gradient-to-r from-[#6417a8] via-[#a21caf] to-[#4c1d95] p-1 shadow-[0_0_35px_rgba(192,38,211,.4)]">
-            <a href="https://wa.me/989908561971?text=%D8%B3%D9%84%D8%A7%D9%85%D8%8C%20%D8%A8%D8%B1%D8%A7%DB%8C%20%D8%A7%D8%B4%D8%AA%D8%B1%D8%A7%DA%A9%20%D8%AF%D8%B1%20%D9%82%D8%B1%D8%B9%D9%87%E2%80%8C%DA%A9%D8%B4%DB%8C%20%D8%AC%D8%A7%DB%8C%D8%B2%D9%87%20%D9%85%DB%8C%E2%80%8C%D8%AE%D9%88%D8%A7%D9%87%D9%85%20%D8%AB%D8%A8%D8%AA%E2%80%8C%D9%86%D8%A7%D9%85%20%DA%A9%D9%86%D9%85." target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-3 rounded-xl bg-gradient-to-b from-[#28104d] to-[#130727] px-4 py-4 text-xl font-black text-yellow-300 sm:text-2xl"><span className="text-3xl">▶</span> ثبت‌نام در قرعه‌کشی</a>
+            <button type="button" onClick={() => void joinAndOpenWhatsApp()} disabled={joining || !!raffle?.winner} className="flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-b from-[#28104d] to-[#130727] px-4 py-4 text-xl font-black text-yellow-300 disabled:cursor-not-allowed disabled:opacity-60 sm:text-2xl"><span className="text-3xl">▶</span> {joining ? "در حال ثبت درخواست..." : raffle?.winner ? "ثبت‌نام این دوره بسته شد" : "ثبت‌نام در قرعه‌کشی"}</button>
           </div>
           <p className="relative mt-3 text-center text-[10px] text-white/55">هزینهٔ اشتراک: ۵۰ افغانی · تأیید نهایی توسط مدیریت</p>
         </section>
