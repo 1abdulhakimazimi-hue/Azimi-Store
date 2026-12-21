@@ -74,6 +74,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
     if (a === "raffle" && b === "join" && m === "POST") {
       const cu = await currentCustomer(req);
       if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const [closedRaffle] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
+      if (closedRaffle?.value) return fail("RAFFLE_CLOSED", 409);
       await db.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
       const added = await db.update(settings).set({
         value: sql`(value::jsonb || jsonb_build_array(jsonb_build_object('customerId', ${cu.id}, 'name', ${cu.name}, 'createdAt', now()::text)))::text`,
