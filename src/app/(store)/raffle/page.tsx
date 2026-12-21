@@ -61,7 +61,7 @@ export default function RafflePage() {
     void refresh();
     const poll = window.setInterval(() => { void refresh(); }, 2000);
     const tick = window.setInterval(() => setClock(Date.now()), 250);
-    return (
+  
     <main dir="rtl" className="relative isolate min-h-screen overflow-hidden bg-[#06132d] px-3 pb-12 pt-4 text-white sm:px-6 sm:pt-6">
       <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_-10%,rgba(59,130,246,.38),transparent_48%),radial-gradient(ellipse_at_0%_55%,rgba(14,165,233,.15),transparent_35%),linear-gradient(180deg,#071a3b_0%,#06132d_48%,#030b1d_100%)]" />
       <div className="pointer-events-none absolute inset-0 -z-10 opacity-[.12]" style={{backgroundImage:"linear-gradient(rgba(255,255,255,.15) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.15) 1px,transparent 1px)",backgroundSize:"42px 42px"}} />
@@ -86,6 +86,19 @@ export default function RafflePage() {
             <div className="mx-auto mt-3 inline-flex rounded-full border border-amber-200/40 bg-amber-300/10 px-5 py-2 text-xs font-black text-amber-100 shadow-lg sm:text-sm">قرعه‌کشی آنلاین و هیجان‌انگیز</div>
             <p className="mx-auto mt-4 max-w-lg text-xs leading-7 text-blue-100/65 sm:text-sm">هر اشتراک تأییدشده با عکس پروفایل صاحب حساب در محفظهٔ قرعه‌کشی نمایش داده می‌شود. انتخاب برنده به‌صورت تصادفی انجام می‌شود.</p>
           </div>
+
+          <section aria-label="قطار عکس اشتراک‌کنندگان" className="relative mt-6 overflow-hidden rounded-2xl border border-amber-200/25 bg-[#06152e]/75 p-3 shadow-xl">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-xs font-black text-amber-200 sm:text-sm">🚆 قطار اشتراک‌کنندگان</h2>
+              <span className="rounded-full bg-blue-400/10 px-2 py-1 text-[9px] font-bold text-blue-100/70">{people.length.toLocaleString("fa-AF")} عکس</span>
+            </div>
+            {people.length ? <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin] [scrollbar-color:#d6a83b_transparent]">{people.map((person,index)=><div key={person.name+"-"+index} title={person.name} className="flex shrink-0 flex-col items-center gap-1">
+              <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-amber-300/80 bg-gradient-to-br from-blue-500/30 to-[#07142e] p-1 shadow-[0_0_14px_rgba(250,204,21,.14)] sm:h-16 sm:w-16">
+                {person.photoUrl ? <img src={person.photoUrl} alt={person.name+"، عکس پروفایل"} loading="lazy" className="h-full w-full rounded-xl object-cover"/> : <span className="flex h-full w-full items-center justify-center rounded-xl bg-blue-950 text-xl">👤</span>}
+              </div>
+              <span className="max-w-16 truncate text-[9px] font-bold text-blue-100/75">{person.name}</span>
+            </div>)}</div> : <p className="py-4 text-center text-[10px] text-white/45">با ثبت اشتراک‌های تأییدشده، عکس‌ها در این قطار ظاهر می‌شوند.</p>}
+          </section>
 
           <div className="relative mt-7 grid items-start gap-5 lg:grid-cols-[.82fr_1.35fr_.82fr]">
             <aside className="order-2 rounded-2xl border border-blue-200/15 bg-[#06152e]/75 p-4 shadow-xl backdrop-blur lg:order-1">
