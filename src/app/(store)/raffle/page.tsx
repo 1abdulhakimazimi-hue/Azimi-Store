@@ -22,8 +22,10 @@ export default function RafflePage() {
   const [loadError, setLoadError] = useState(false);
   const [clock, setClock] = useState(Date.now());
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [countdownVoiceEnabled, setCountdownVoiceEnabled] = useState(false);
   const audioRef = useRef<AudioContext | null>(null);
   const playedDrawRef = useRef<string | null>(null);
+  const spokenCountdownRef = useRef<string>("");
 
   const refresh = useCallback(async () => {
     const result = await api<RaffleState>("/raffle");
@@ -82,6 +84,25 @@ export default function RafflePage() {
     await audio.resume();
     setSoundEnabled(true);
   };
+
+  useEffect(() => {
+    if (!countdownVoiceEnabled || !raffle?.scheduledAt || raffle.winner) return;
+    if (scheduleRemaining < 0 || scheduleRemaining > 10) return;
+    const eventKey = raffle.scheduledAt + ":" + scheduleRemaining;
+    if (spokenCountdownRef.current === eventKey) return;
+    spokenCountdownRef.current = eventKey;
+    if (!("speechSynthesis" in window)) return;
+    const utterance = new SpeechSynthesisUtterance(scheduleRemaining === 0 ? "زمان قرعه‌کشی فرا رسید. منتظر آغاز مدیر باشید." : String(scheduleRemaining));
+    utterance.lang = "fa-IR";
+    utterance.rate = 0.88;
+    utterance.pitch = 1.25;
+    utterance.volume = 1;
+    const voices = window.speechSynthesis.getVoices();
+    const persianVoice = voices.find((voice) => voice.lang.toLowerCase().startsWith("fa"));
+    if (persianVoice) utterance.voice = persianVoice;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }, [clock, countdownVoiceEnabled, raffle?.scheduledAt, raffle?.winner, scheduleRemaining]);
 
   const count = raffle?.count ?? 0;
   const phaseCapacity = 50;
@@ -160,7 +181,7 @@ export default function RafflePage() {
             <div className="text-2xl">⏳</div>
             <h2 className="mt-2 text-xl font-black text-amber-200">زمان قرعه‌کشی بزرگ</h2>
             <p className="mt-2 text-sm text-slate-300">{new Date(raffle.scheduledAt).toLocaleString("fa-AF", { dateStyle: "full", timeStyle: "short" })}</p>
-            {scheduleRemaining > 0 ? (
+            <button type="button" onClick={() => { if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); setCountdownVoiceEnabled(true); const test = new SpeechSynthesisUtterance("صدای شمارش معکوس فعال شد"); test.lang = "fa-IR"; test.pitch = 1.25; test.rate = 0.88; const voice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("fa")); if (voice) test.voice = voice; window.speechSynthesis.speak(test); } }} className="mt-4 rounded-full border border-amber-200/30 bg-amber-300/15 px-4 py-2 text-sm font-bold text-amber-100">{countdownVoiceEnabled ? "🔊 صدای شمارش معکوس فعال است" : "🔔 فعال‌کردن صدای شمارش معکوس"}</button>\n            {scheduleRemaining > 0 ? (
               <div className="mt-5 grid grid-cols-4 gap-2" dir="rtl">
                 {[[countdownDays,"روز"],[countdownHours,"ساعت"],[countdownMinutes,"دقیقه"],[countdownSeconds,"ثانیه"]].map(([value,label]) => <div key={String(label)} className="rounded-2xl border border-amber-200/20 bg-white/10 px-2 py-3"><div className="text-2xl font-black tabular-nums text-amber-300">{Number(value).toLocaleString("fa-AF",{minimumIntegerDigits:2})}</div><div className="mt-1 text-xs text-slate-300">{label}</div></div>)}
               </div>
