@@ -164,7 +164,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const payment = payments[String(entry.customerId)];
         return !!payment?.paid && !!entry.ticketCode && entry.ticketCode === payment.ticketCode;
       });
-      if (eligible.length < 50) return fail("RAFFLE_NOT_FULL", 409);
+      if (eligible.length === 0) return fail("NO_PAID_TICKETS", 409);
       const picked = eligible[randomInt(eligible.length)];
       const [customer] = await db.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
       if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
