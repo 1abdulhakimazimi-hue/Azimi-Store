@@ -115,7 +115,7 @@ export default function Providers({ initialLang, children }: { initialLang: Lang
       const el = target instanceof Element ? target : null;
       return !!el?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
     };
-n    const blockOutsideFields = (event: Event) => {
+    const blockOutsideFields = (event: Event) => {
       if (!isEditable(event.target)) event.preventDefault();
     };
     document.addEventListener("copy", blockOutsideFields, true);
