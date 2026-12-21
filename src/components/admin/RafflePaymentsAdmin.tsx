@@ -18,7 +18,7 @@ export function RafflePaymentsAdmin({ notify }: { notify: (message: string) => v
     const ticketCode = (codes[row.id] ?? row.ticketCode).trim();
     const firstName = (firstNames[row.id] ?? row.firstName ?? row.name.split(" ")[0] ?? "").trim();
     const lastName = (lastNames[row.id] ?? row.lastName ?? row.name.split(" ").slice(1).join(" ") ?? "").trim();
-    if (!/^\\d{8}$/.test(ticketCode)) { notify("شماره بلیت باید دقیقاً ۸ رقم باشد"); return; }
+    if (!/^[0-9]{8}$/.test(ticketCode)) { notify("شماره بلیت باید دقیقاً ۸ رقم باشد"); return; }
     if (!firstName || !lastName) { notify("نام و نام خانوادگی را وارد کن"); return; }
     setBusy(row.id);
     const r = await adm("/raffle-payments", { method: "POST", body: { customerId: row.id, paid: true, ticketCode, firstName, lastName, photoUrl: photos[row.id] ?? row.photoUrl ?? "" } });
