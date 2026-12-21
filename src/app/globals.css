@@ -240,12 +240,12 @@ button:disabled,
 }
 
 
-/* Hide unavailable actions instead of showing inactive buttons */
+/* Keep unavailable actions visible so users can understand why they are disabled. */
 button:disabled,
 [role="button"][aria-disabled="true"] {
-  display: none !important;
+  cursor: not-allowed;
+  opacity: .55;
 }
-
 
 /* Keep the mobile store steady while making content a little easier to see. */
 @media (max-width: 640px) {
