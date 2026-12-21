@@ -108,6 +108,28 @@ export default function Providers({ initialLang, children }: { initialLang: Lang
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   }, [refreshCustomer, refreshNotifications]);
 
+  // Block copying, cutting, text selection and long-press menus across the website/app.
+  // Keep normal editing and copying inside form fields available.
+  useEffect(() => {
+    const isEditable = (target: EventTarget | null) => {
+      const el = target instanceof Element ? target : null;
+      return !!el?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
+    };
+n    const blockOutsideFields = (event: Event) => {
+      if (!isEditable(event.target)) event.preventDefault();
+    };
+    document.addEventListener("copy", blockOutsideFields, true);
+    document.addEventListener("cut", blockOutsideFields, true);
+    document.addEventListener("contextmenu", blockOutsideFields, true);
+    document.addEventListener("selectstart", blockOutsideFields, true);
+    return () => {
+      document.removeEventListener("copy", blockOutsideFields, true);
+      document.removeEventListener("cut", blockOutsideFields, true);
+      document.removeEventListener("contextmenu", blockOutsideFields, true);
+      document.removeEventListener("selectstart", blockOutsideFields, true);
+    };
+  }, []);
+
   useEffect(() => {
     if (cartReady) localStorage.setItem(CART_KEY, JSON.stringify(cart));
   }, [cart, cartReady]);
