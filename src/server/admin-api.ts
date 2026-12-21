@@ -98,7 +98,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
     /* ---------- پرداخت و بلیت قرعه‌کشی ---------- */
     if (a === "raffle-payments") {
       const [stored] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
-      const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string }> : {};
+      const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string; name?: string }> : {};
       if (m === "GET") {
         const rows = await db.select({ id: customers.id, name: customers.name, phone: customers.phone, createdAt: customers.createdAt }).from(customers).orderBy(desc(customers.createdAt)).limit(500);
         return json(rows.map((customer) => ({ ...customer, ...(records[String(customer.id)] ?? { paid: false, ticketCode: "", updatedAt: "", photoUrl: "" }) })));
@@ -106,13 +106,16 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       if (m === "POST") {
         const d = await body(req);
         const customerId = num(d.customerId);
-        const ticketCode = str(d.ticketCode, 80).trim();
-        if (!customerId || d.paid !== true || !ticketCode) return fail("INVALID");
+        const ticketCode = str(d.ticketCode, 8).trim();
+        const firstName = str(d.firstName, 60).trim();
+        const lastName = str(d.lastName, 60).trim();
+        if (!customerId || d.paid !== true || !/^\\d{8}$/.test(ticketCode) || !firstName || !lastName) return fail("INVALID_TICKET_DETAILS");
         const [customer] = await db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, customerId)).limit(1);
         if (!customer) return fail("NOT_FOUND", 404);
         if (Object.entries(records).some(([id, record]) => id !== String(customerId) && record.ticketCode === ticketCode)) return fail("TICKET_CODE_EXISTS", 409);
         const photoUrl = str(d.photoUrl, 500);
-        const next = { ...records, [String(customerId)]: { paid: true, ticketCode, photoUrl, updatedAt: new Date().toISOString() } };
+        const fullName = `${firstName} ${lastName}`.trim();
+        const next = { ...records, [String(customerId)]: { paid: true, ticketCode, firstName, lastName, name: fullName, photoUrl, updatedAt: new Date().toISOString() } };
         await db.insert(settings).values({ key: "raffle_payments", value: JSON.stringify(next) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(next) } });
 
         // ثبت همان شماره بلیت در فهرست اصلی قرعه‌کشی
@@ -125,7 +128,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           existingEntry.ticketCode = ticketCode;
         } else {
           if (entries.length >= 1000) return fail("RAFFLE_FULL", 409);
-          entries.push({ customerId, name: customer.name, createdAt: new Date().toISOString(), ticketCode });
+          entries.push({ customerId, name: fullName, createdAt: new Date().toISOString(), ticketCode });
         }
         await db.insert(settings).values({ key: "raffle_entries", value: JSON.stringify(entries) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(entries) } });
         return json({ ok: true, customerId, ticketCode, raffleRegistered: true });
