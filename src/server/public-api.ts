@@ -59,6 +59,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
       const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string; createdAt: string }[];
       const viewer = await currentCustomer(req);
+      const [scheduleRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_scheduled_at")).limit(1);
+      const scheduledAt = scheduleRow?.value || "";
       const [winnerRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
       const winner = winnerRow?.value ? JSON.parse(winnerRow.value) : null;
       const [paidRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
@@ -67,7 +69,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         const payment = payments[String(entry.customerId)];
         return payment?.paid ? { name: payment.name || entry.name || "اشتراک‌کننده", photoUrl: payment.photoUrl || "" } : null;
       }).filter((entry): entry is { name: string; photoUrl: string } => !!entry);
-      return json({ capacity: 1000, prize: 5000, count: entries.length, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), winner, participants, entries: entries.map((_, i) => ({ number: i + 1 })) });
+      return json({ capacity: 1000, prize: 5000, count: entries.length, scheduledAt, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), winner, participants, entries: entries.map((_, i) => ({ number: i + 1 })) });
     }
     if (a === "raffle" && b === "join" && m === "POST") {
       const cu = await currentCustomer(req);
