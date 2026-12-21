@@ -30,4 +30,4 @@ jobs:
       - name: بررسی ESLint
         run: npm run lint
       - name: ساخت آزمایشی Next.js بدون تغییر پایگاه داده
-        run: npm run build --ignore-scripts
+        run: npm_config_ignore_scripts=true npm run build
