@@ -27,6 +27,17 @@ export default function RafflePage() {
   const playedDrawRef = useRef<string | null>(null);
   const spokenCountdownRef = useRef<string>("");
 
+  const count = raffle?.count ?? 0;
+  const phaseCapacity = 50;
+  const percent = Math.min(100, count / phaseCapacity * 100);
+  const scheduleMs = raffle?.scheduledAt ? new Date(raffle.scheduledAt).getTime() : 0;
+  const scheduleRemaining = scheduleMs > clock ? Math.ceil((scheduleMs - clock) / 1000) : 0;
+  const countdownDays = Math.floor(scheduleRemaining / 86400);
+  const countdownHours = Math.floor((scheduleRemaining % 86400) / 3600);
+  const countdownMinutes = Math.floor((scheduleRemaining % 3600) / 60);
+  const countdownSeconds = scheduleRemaining % 60;
+
+
   const refresh = useCallback(async () => {
     const result = await api<RaffleState>("/raffle");
     if (result.ok) {
@@ -103,16 +114,6 @@ export default function RafflePage() {
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   }, [clock, countdownVoiceEnabled, raffle?.scheduledAt, raffle?.winner, scheduleRemaining]);
-
-  const count = raffle?.count ?? 0;
-  const phaseCapacity = 50;
-  const percent = Math.min(100, count / phaseCapacity * 100);
-  const scheduleMs = raffle?.scheduledAt ? new Date(raffle.scheduledAt).getTime() : 0;
-  const scheduleRemaining = scheduleMs > clock ? Math.ceil((scheduleMs - clock) / 1000) : 0;
-  const countdownDays = Math.floor(scheduleRemaining / 86400);
-  const countdownHours = Math.floor((scheduleRemaining % 86400) / 3600);
-  const countdownMinutes = Math.floor((scheduleRemaining % 3600) / 60);
-  const countdownSeconds = scheduleRemaining % 60;
 
   return (
     <main dir="rtl" className="relative isolate min-h-[80vh] overflow-hidden bg-[#f4f6fa] px-3 py-7 sm:px-6 sm:py-12">
