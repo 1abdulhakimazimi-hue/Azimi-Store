@@ -114,7 +114,7 @@ export function clearRate(key: string) {
 export const cookieOpts = (maxAgeDays: number) => ({
   httpOnly: true,
   sameSite: "lax" as const,
-  secure: false, // پشت پروکسی HTTPS هم کار کند؛ در صورت نیاز true شود
+  secure: process.env.NODE_ENV === "production", // کوکی مدیر فقط از راه HTTPS در سایت زنده ارسال شود
   path: "/",
   maxAge: maxAgeDays * 24 * 60 * 60,
 });
