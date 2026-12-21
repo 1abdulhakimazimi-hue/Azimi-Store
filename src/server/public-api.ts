@@ -105,7 +105,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
       const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string; ticketCode?: string }[];
       const [paidRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
-      const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; photoUrl?: string }> : {};
+      const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; name?: string; photoUrl?: string }> : {};
       const eligible = entries.filter((entry) => {
         const payment = payments[String(entry.customerId)];
         return !!payment?.paid && !!entry.ticketCode && entry.ticketCode === payment.ticketCode;
