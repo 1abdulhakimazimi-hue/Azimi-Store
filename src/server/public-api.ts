@@ -69,7 +69,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         const payment = payments[String(entry.customerId)];
         return payment?.paid ? { name: payment.name || entry.name || "اشتراک‌کننده", photoUrl: payment.photoUrl || "" } : null;
       }).filter((entry): entry is { name: string; photoUrl: string } => !!entry);
-      return json({ capacity: 1000, prize: 5000, count: entries.length, scheduledAt, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), winner, participants, entries: entries.map((_, i) => ({ number: i + 1 })) });
+      return json({ capacity: 50, prize: 5000, count: participants.length, scheduledAt, joined: !!viewer && entries.some((x) => x.customerId === viewer.id), winner, participants, entries: entries.map((_, i) => ({ number: i + 1 })) });
     }
     if (a === "raffle" && b === "join" && m === "POST") {
       const cu = await currentCustomer(req);
@@ -79,13 +79,12 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         value: sql`(value::jsonb || jsonb_build_array(jsonb_build_object('customerId', ${cu.id}, 'name', ${cu.name}, 'createdAt', now()::text)))::text`,
       }).where(and(
         eq(settings.key, "raffle_entries"),
-        sql`jsonb_array_length(value::jsonb) < 1000`,
         sql`not exists (select 1 from jsonb_array_elements(value::jsonb) e where (e->>'customerId')::int = ${cu.id})`,
       )).returning({ value: settings.value });
       if (!added.length) {
         const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
         const entries = JSON.parse(row?.value || "[]") as { customerId: number }[];
-        return fail(entries.some((x) => x.customerId === cu.id) ? "ALREADY_JOINED" : "RAFFLE_FULL", 409);
+        return fail("ALREADY_JOINED", 409);
       }
       return json({ ok: true, count: (JSON.parse(added[0].value) as unknown[]).length });
     }
@@ -95,7 +94,7 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       if (existingWinner?.value) return fail("RAFFLE_ALREADY_DRAWN", 409);
       const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
       const entries = JSON.parse(row?.value || "[]") as { customerId: number; name: string; ticketCode?: string }[];
-      if (entries.length !== 1000) return fail("RAFFLE_NOT_FULL", 409);
+      if (entries.length < 50) return fail("RAFFLE_NOT_FULL", 409);
       const [paidRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
       const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; photoUrl?: string }> : {};
       const eligible = entries.filter((entry) => {
