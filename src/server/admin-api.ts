@@ -125,6 +125,8 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const firstName = str(d.firstName, 60).trim();
         const lastName = str(d.lastName, 60).trim();
         if (!customerId || d.paid !== true || !/^[0-9]{8}$/.test(ticketCode) || !firstName || !lastName) return fail("INVALID_TICKET_DETAILS");
+        const [closedRaffle] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
+        if (closedRaffle?.value) return fail("RAFFLE_CLOSED", 409);
         const [customer] = await db.select({ id: customers.id, name: customers.name }).from(customers).where(eq(customers.id, customerId)).limit(1);
         if (!customer) return fail("NOT_FOUND", 404);
         if (Object.entries(records).some(([id, record]) => id !== String(customerId) && record.ticketCode === ticketCode)) return fail("TICKET_CODE_EXISTS", 409);
