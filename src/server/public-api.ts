@@ -90,7 +90,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         await tx.insert(settings).values({ key: "raffle_winner", value: "" }).onConflictDoNothing();
         const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
         if (winnerRow?.value) return "CLOSED" as const;
-        const [activeRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_active")).limit(1);
+        await tx.insert(settings).values({ key: "raffle_active", value: "true" }).onConflictDoNothing();
+        const [activeRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_active")).for("update");
         if (activeRow?.value === "false") return "DISABLED" as const;
         await tx.insert(settings).values({ key: "raffle_entries", value: "[]" }).onConflictDoNothing();
         const [entryRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).for("update");

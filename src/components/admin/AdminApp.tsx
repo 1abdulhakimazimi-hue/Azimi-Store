@@ -232,6 +232,7 @@ export default function AdminApp() {
   const [state, setState] = useState<"loading" | "out" | "in">("loading");
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("dashboard");
   const [msg, setMsg] = useState("");
+  const activeTab = TABS.find(([key]) => key === tab);
 
   const check = useCallback(async () => {
     const r = await adm<{ admin: boolean }>("/session");
@@ -251,7 +252,7 @@ export default function AdminApp() {
 
   return (
     <div className="min-h-screen bg-[#f3f5fb]" dir="rtl" lang="fa">
-      <header className="sticky top-0 z-40 bg-gradient-to-l from-navy-900 to-navy-800 shadow-lg">
+      <header className="sticky top-0 z-40 border-b border-gold-300/20 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800 shadow-[0_12px_35px_-20px_rgba(6,15,42,.9)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
           <CrownMark size={40} />
           <div className="leading-tight">
@@ -265,13 +266,14 @@ export default function AdminApp() {
         </div>
         <div className="no-scrollbar mx-auto flex max-w-7xl gap-1 overflow-x-auto px-3">
           {TABS.map(([k, i, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={`shrink-0 border-b-4 px-4 py-2.5 text-sm font-semibold transition ${tab === k ? "border-gold-400 text-gold-300" : "border-transparent text-white/70 hover:text-white"}`}>
+            <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-t-xl border-b-4 px-4 py-2.5 text-sm font-semibold transition ${tab === k ? "border-gold-400 bg-white/10 text-gold-200" : "border-transparent text-white/70 hover:bg-white/5 hover:text-white"}`} aria-current={tab === k ? "page" : undefined}>
               {i} {l}
             </button>
           ))}
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-black tracking-[.22em] text-gold-600">AZIMI STORE · CONTROL CENTER</p><h1 className="mt-1 text-2xl font-black text-navy-950">{activeTab?.[1]} {activeTab?.[2] ?? "داشبورد"}</h1><p className="mt-1 text-xs text-navy-400">مدیریت یک‌پارچهٔ فروشگاه، مشتریان و خدمات</p></div><span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500"/> نشست مدیر فعال</span></div>
         {tab === "dashboard" && <Dashboard />}
         {tab === "products" && <ProductsAdmin notify={notify} />}
         {tab === "orders" && <OrdersAdmin notify={notify} />}

@@ -40,18 +40,18 @@ function Header() {
     { href: "/business/dashboard", label: "🏪 حساب تجاری" },
   ];
 
-  const iconBtn = "relative flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-700 transition hover:bg-orange-50 hover:text-[#e65b00]";
+  const iconBtn = "relative flex h-10 w-10 items-center justify-center rounded-full text-xl text-navy-700 transition hover:bg-gold-50 hover:text-navy-950";
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white shadow-sm">
-      <div className="hidden bg-[#f7f7f7] text-xs text-gray-600 md:block">
+      <div className="hidden bg-navy-950 text-xs text-white/70 md:block">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5">
           <span>📍 {settings.address}</span>
           <span className="flex items-center gap-4">
-            <a href={whatsappLink(settings.whatsapp || "09908561971")} target="_blank" rel="noreferrer" className="hover:text-[#e65b00]">
+            <a href={whatsappLink(settings.whatsapp || "09908561971")} target="_blank" rel="noreferrer" className="hover:text-gold-300">
               💬 {settings.whatsapp}
             </a>
-            <a href={`mailto:${settings.email}`} className="hover:text-white" dir="ltr">
+            <a href={`mailto:${settings.email}`} className="hover:text-gold-300" dir="ltr">
               ✉ {settings.email}
             </a>
           </span>
@@ -61,9 +61,9 @@ function Header() {
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-2.5 sm:px-4">
           <Logo size={46} />
           <form onSubmit={submit} className="mx-2 hidden flex-1 md:flex">
-            <div className="flex w-full max-w-2xl overflow-hidden rounded-full border-2 border-[#e65b00] bg-white shadow-sm focus-within:ring-2 focus-within:ring-orange-200">
+            <div className="flex w-full max-w-2xl overflow-hidden rounded-2xl border border-navy-100 bg-navy-50/60 shadow-inner focus-within:ring-2 focus-within:ring-gold-200">
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="flex-1 bg-transparent px-5 py-2.5 text-sm outline-none" />
-              <button className="bg-[#e65b00] px-6 text-sm font-bold text-white hover:bg-[#c84c00]" aria-label="search">
+              <button className="bg-navy-900 px-6 text-sm font-bold text-gold-200 hover:bg-navy-800" aria-label="search">
                 🔍
               </button>
             </div>
@@ -112,20 +112,21 @@ function Header() {
           </div>
         </div>
         <form onSubmit={submit} className="px-3 pb-2.5 md:hidden">
-          <div className="flex overflow-hidden rounded-full border-2 border-[#e65b00] bg-white">
+          <div className="flex overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-sm">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm outline-none" />
-            <button className="bg-[#e65b00] px-5 font-bold text-white" aria-label="search">
+            <button className="bg-navy-900 px-5 font-bold text-gold-200" aria-label="search">
               🔍
             </button>
           </div>
         </form>
       </div>
-      <nav className="border-t border-gray-100 bg-white">
+      <nav className="border-t border-white/10 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800">
         <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 sm:px-4">
           {links.map((l) => {
-            const active = l.href === "/" ? pathname === "/" : l.href === "/shop" ? pathname === "/shop" : l.href === "/track" ? pathname === "/track" : false;
+            const base = l.href.split("?")[0];
+            const active = pathname === base && !l.href.includes("sale=1");
             return (
-              <Link key={l.href} href={l.href} className={`shrink-0 px-3 py-2.5 text-xs font-semibold text-gray-700 transition hover:text-[#e65b00] sm:px-4 sm:text-sm ${active ? "font-black text-[#e65b00]" : ""}`}>
+              <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined} className={`shrink-0 border-b-2 px-3 py-2.5 text-xs font-semibold transition hover:text-gold-200 sm:px-4 sm:text-sm ${active ? "border-gold-400 font-black text-gold-300" : "border-transparent text-white/75"}`}>
                 {l.label}
               </Link>
             );
@@ -140,17 +141,17 @@ function Footer() {
   const { t, settings } = useStore();
   const phone = settings.whatsapp || "09908561971";
   return (
-    <footer className="mt-16 bg-[#222] text-white">
-      <div className="h-1 bg-gradient-to-r from-[#e65b00] via-[#ff9a45] to-[#e65b00]" />
+    <footer className="mt-16 bg-gradient-to-br from-navy-950 via-navy-900 to-[#101f43] text-white">
+      <div className="h-1 bg-gradient-to-r from-gold-700 via-gold-300 to-gold-600" />
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-3">
         <div>
           <Logo light size={52} />
           <p className="mt-4 text-sm leading-7 text-white/70">{t("footer_about")}</p>
         </div>
         <div>
-          <h3 className="mb-3 font-bold text-orange-300">{t("quick_links")}</h3>
+          <h3 className="mb-3 font-bold text-gold-300">{t("quick_links")}</h3>
           <ul className="space-y-2 text-sm text-white/75">
-            <li><Link href="/shop" className="hover:text-orange-300">{t("shop")}</Link></li>
+            <li><Link href="/shop" className="hover:text-gold-200">{t("shop")}</Link></li>
             <li><Link href="/shop?sale=1" className="hover:text-gold-300">{t("offers")}</Link></li>
             <li><Link href="/track" className="hover:text-gold-300">{t("track")}</Link></li>
             <li><Link href="/account" className="hover:text-gold-300">{t("account")}</Link></li>
@@ -175,19 +176,35 @@ function Footer() {
         </div>
       </div>
       <div className="border-t border-white/10 py-4 text-center text-xs text-white/50">
-        © {new Date().getFullYear()} {t("brand")} — Mazar-i-Sharif, Afghanistan
+        © {new Date().getFullYear()} {t("brand")} — Afghanistan
       </div>
     </footer>
   );
 }
 
 export default function StoreShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pb-20 md:pb-0">
       <Header />
       <main>{children}</main>
       <Footer />
-
+      <nav aria-label="دسترسی سریع موبایل" className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-100 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_28px_rgba(11,27,67,.12)] backdrop-blur-xl md:hidden">
+        <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
+          {[
+            { href: "/", icon: "⌂", label: "خانه" },
+            { href: "/shop", icon: "▦", label: "فروشگاه" },
+            { href: "/raffle", icon: "🎁", label: "قرعه‌کشی" },
+            { href: "/messages", icon: "💬", label: "پیام‌ها" },
+            { href: "/cart", icon: "🛒", label: "سبد خرید" },
+          ].map((item) => {
+            const active = pathname === item.href;
+            return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={"flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-bold transition " + (active ? "bg-gold-50 text-navy-950" : "text-navy-400 hover:bg-navy-50")}>
+              <span className="text-xl leading-5">{item.icon}</span><span className="truncate">{item.label}</span>
+            </Link>;
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

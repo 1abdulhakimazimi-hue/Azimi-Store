@@ -10,32 +10,33 @@ import { loc } from "@/lib/i18n";
 function SectionHead({ title, href }: { title: string; href: string }) {
   const { t } = useStore();
   return (
-    <div className="mb-5 flex items-center justify-between border-b border-orange-100 pb-3">
-      <h2 className="text-lg font-black text-[#222] sm:text-2xl">{title}</h2>
-      <Link href={href} className="text-sm font-bold text-[#e65b00] hover:text-[#bd4600]">{t("view_all")} ←</Link>
+    <div className="mb-5 flex items-center justify-between border-b border-gold-100 pb-3">
+      <h2 className="text-lg font-black text-navy-900 sm:text-2xl">{title}</h2>
+      <Link href={href} className="text-sm font-bold text-[#a97c10] hover:text-[#bd4600]">{t("view_all")} ←</Link>
     </div>
   );
 }
 
-function HomeHero() {
-  const { t, settings } = useStore();
+function HomeHero({ cats }: { cats: Category[] }) {
+  const { t, settings, lang } = useStore();
   const banner = settings.bannerImage;
   return (
     <section className="mx-auto max-w-7xl px-3 pt-4 sm:px-4 sm:pt-6">
       <div className="grid gap-3 lg:grid-cols-[250px_minmax(0,1fr)]">
         <aside className="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:block">
-          <h2 className="mb-3 text-base font-black text-[#222]">دسته‌بندی کالاها</h2>
+          <h2 className="mb-3 text-base font-black text-navy-900">دسته‌بندی کالاها</h2>
           <div className="space-y-1">
-            {["موبایل و لوازم جانبی","کمپیوتر و تکنالوژی","خانه و آشپزخانه","پوشاک و مد","زیبایی و صحت","ورزش و سرگرمی","ابزار و تجهیزات","سایر محصولات"].map((item, i) => (
-              <Link key={item} href="/shop" className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-gray-700 transition hover:bg-orange-50 hover:text-[#e65b00]">
-                <span>{["📱","💻","🏠","👕","✨","⚽","🛠️","🛍️"][i]}　{item}</span><span className="text-gray-400">‹</span>
+            {cats.slice(0, 8).map((item) => (
+              <Link key={item.id} href={`/shop?category=${item.id}`} className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-navy-700 transition hover:bg-gold-50 hover:text-navy-950">
+                <span className="flex min-w-0 items-center gap-2"><span className="text-lg">{item.icon}</span><span className="truncate">{loc(item, "name", lang)}</span></span><span className="text-navy-300">‹</span>
               </Link>
             ))}
+            {!cats.length && <p className="px-3 py-5 text-xs leading-6 text-navy-400">دسته‌بندی‌ها در حال بارگذاری هستند.</p>}
           </div>
-          <Link href="/shop" className="mt-3 block rounded-lg bg-orange-50 px-3 py-2 text-center text-sm font-bold text-[#e65b00]">دیدن تمام دسته‌بندی‌ها</Link>
+          <Link href="/shop" className="mt-3 block rounded-lg bg-gold-50 px-3 py-2 text-center text-sm font-bold text-[#a97c10]">دیدن تمام دسته‌بندی‌ها</Link>
         </aside>
 
-        <div className="relative min-h-[280px] overflow-hidden rounded-2xl bg-gradient-to-l from-[#a93200] via-[#e65b00] to-[#ff8a28] text-white shadow-sm sm:min-h-[350px]">
+        <div className="relative min-h-[280px] overflow-hidden rounded-2xl bg-gradient-to-br from-navy-950 via-navy-800 to-navy-600 text-white shadow-sm sm:min-h-[350px]">
           {banner ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={banner} alt={settings.bannerTitle || t("brand")} className="absolute inset-0 h-full w-full object-cover opacity-35" />
@@ -47,7 +48,7 @@ function HomeHero() {
             <h1 className="max-w-2xl text-3xl font-black leading-tight sm:text-5xl">{settings.bannerTitle || "هرآنچه نیاز دارید، یک‌جا پیدا کنید"}</h1>
             <p className="mt-3 max-w-xl text-sm leading-7 text-white/90 sm:text-base">{settings.bannerText || "محصولات متنوع را جست‌وجو کنید، قیمت‌ها را مقایسه کنید و آسان سفارش دهید."}</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/shop" className="rounded-full bg-white px-6 py-3 text-sm font-black text-[#d94f00] shadow-lg transition hover:-translate-y-0.5">همین حالا خرید کنید</Link>
+              <Link href="/shop" className="rounded-full bg-white px-6 py-3 text-sm font-black text-[#0b1b43] shadow-lg transition hover:-translate-y-0.5">همین حالا خرید کنید</Link>
               <Link href="/shop?sale=1" className="rounded-full border border-white/80 bg-white/10 px-6 py-3 text-sm font-bold text-white transition hover:bg-white/20">مشاهده تخفیف‌ها</Link>
             </div>
           </div>
@@ -73,15 +74,15 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f5f5f5] pb-8">
-      <HomeHero />
+    <div className="min-h-screen bg-navy-50/40 pb-8">
+      <HomeHero cats={cats} />
 
       <section className="mx-auto max-w-7xl px-3 pt-5 sm:px-4 sm:pt-7">
-        <div className="flex flex-col items-center justify-between gap-4 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-l from-[#111b35] via-[#172b50] to-[#263d68] p-5 text-center text-white shadow-md sm:flex-row sm:px-8 sm:py-6 sm:text-right">
+        <div className="flex flex-col items-center justify-between gap-4 overflow-hidden rounded-2xl border border-gold-200 bg-gradient-to-l from-[#111b35] via-[#172b50] to-[#263d68] p-5 text-center text-white shadow-md sm:flex-row sm:px-8 sm:py-6 sm:text-right">
           <div className="flex items-center gap-4">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-4xl">📱</div>
             <div>
-              <p className="text-xs font-bold text-orange-300">نسخه اندروید فروشگاه</p>
+              <p className="text-xs font-bold text-gold-300">نسخه اندروید فروشگاه</p>
               <h2 className="mt-1 text-xl font-black sm:text-2xl">اپلیکیشن AZIMI STORE</h2>
               <p className="mt-1 text-sm text-white/75">فروشگاه را همیشه در موبایل خود داشته باشید • نسخه ۱.۷.۰</p>
             </div>
@@ -97,7 +98,7 @@ export default function HomePage() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[["🚚","ارسال و تحویل سفارش"],["🛡️","خرید مطمئن"],["💬","پشتیبانی مشتریان"],["💳","پرداخت آسان"]].map(([icon,label]) => (
             <div key={label} className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:gap-3 sm:p-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-50 text-xl">{icon}</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-50 text-xl">{icon}</span>
               <span className="text-xs font-bold text-gray-700 sm:text-sm">{label}</span>
             </div>
           ))}
@@ -108,8 +109,8 @@ export default function HomePage() {
         <SectionHead title="دسته‌بندی‌های پرطرفدار" href="/shop" />
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-4 sm:gap-3 md:grid-cols-8">
           {cats.slice(0, 8).map((c) => (
-            <Link key={c.id} href={`/shop?category=${c.id}`} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-2.5 text-center shadow-sm transition hover:-translate-y-1 hover:border-orange-300 sm:p-4">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-orange-50 text-2xl transition group-hover:bg-orange-100 sm:h-14 sm:w-14">{c.icon}</span>
+            <Link key={c.id} href={`/shop?category=${c.id}`} className="group flex min-w-0 flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-2.5 text-center shadow-sm transition hover:-translate-y-1 hover:border-gold-300 sm:p-4">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-50 text-2xl transition group-hover:bg-gold-100 sm:h-14 sm:w-14">{c.icon}</span>
               <span className="line-clamp-2 text-[10px] font-bold leading-5 text-gray-700 sm:text-xs">{loc(c, "name", lang)}</span>
             </Link>
           ))}
@@ -118,10 +119,10 @@ export default function HomePage() {
 
       {(sale === null || sale.length > 0) && (
         <section className="mx-auto max-w-7xl px-3 pt-8 sm:px-4">
-          <div className="mb-4 rounded-xl bg-gradient-to-l from-[#b93400] to-[#f36a12] px-4 py-3 text-white">
+          <div className="mb-4 rounded-xl bg-gradient-to-l from-[#0b1b43] to-[#1d3873] px-4 py-3 text-white">
             <div className="flex items-center justify-between gap-3">
               <div><p className="text-xs font-bold text-white/80">فرصت‌های ویژه خرید</p><h2 className="mt-1 text-lg font-black sm:text-xl">🔥 {t("special_offers")}</h2></div>
-              <Link href="/shop?sale=1" className="rounded-full bg-white px-4 py-2 text-xs font-black text-[#d94f00]">همه تخفیف‌ها</Link>
+              <Link href="/shop?sale=1" className="rounded-full bg-white px-4 py-2 text-xs font-black text-[#0b1b43]">همه تخفیف‌ها</Link>
             </div>
           </div>
           <ProductGrid products={sale} />
@@ -141,12 +142,12 @@ export default function HomePage() {
       </section>
 
       <section className="mx-auto mt-10 max-w-7xl px-3 sm:px-4">
-        <div className="rounded-2xl border border-orange-100 bg-white p-6 text-center shadow-sm sm:p-9">
-          <h2 className="text-2xl font-black text-[#222]">{t("call_us")}</h2>
+        <div className="rounded-2xl border border-gold-100 bg-white p-6 text-center shadow-sm sm:p-9">
+          <h2 className="text-2xl font-black text-navy-900">{t("call_us")}</h2>
           <p className="mt-2 text-sm text-gray-500">📍 {settings.address}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <a href={`https://wa.me/${(settings.whatsapp || "09908561971").replace(/[^0-9]/g, "")}`} target="_blank" rel="noreferrer" className="rounded-full bg-[#20b866] px-6 py-3 font-bold text-white">💬 واتساپ</a>
-            <a href={`tel:${settings.phone || settings.whatsapp || "09908561971"}`} className="rounded-full bg-[#e65b00] px-6 py-3 font-bold text-white">📞 تماس با ما</a>
+            <a href={`tel:${settings.phone || settings.whatsapp || "09908561971"}`} className="rounded-full bg-[#a97c10] px-6 py-3 font-bold text-white">📞 تماس با ما</a>
           </div>
         </div>
       </section>

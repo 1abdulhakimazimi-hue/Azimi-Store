@@ -30,6 +30,8 @@ export default function MessagesPage() {
   const [loadingThread, setLoadingThread] = useState(false);
   const [sendingError, setSendingError] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
+  const nearBottom = useRef(true);
+  const threadRequest = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const loadS = useCallback(async () => {
@@ -45,8 +47,10 @@ export default function MessagesPage() {
     if (mode === "seller" && target) url = "/chat/thread?customerId=" + target.customerId;
     else if (mode === "customer" && seller) url = "/chat?sellerId=" + seller.id;
     else if (mode === "seller") return;
+    const requestId = ++threadRequest.current;
     if (!quiet) setLoadingThread(true);
     const r = await api<M[]>(url);
+    if (requestId !== threadRequest.current) return;
     if (r.ok && Array.isArray(r.data)) setRows(r.data);
     if (!quiet) setLoadingThread(false);
   }, [mode, target, seller]);
@@ -71,7 +75,7 @@ export default function MessagesPage() {
     return () => window.clearInterval(timer);
   }, [customer, mode, seller, target, load, loadI, loadS]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [rows]);
+  useEffect(() => { if (nearBottom.current) bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [rows]);
 
   const send = async () => {
     if ((!msg.trim() && !file) || busy) return;
@@ -102,6 +106,8 @@ export default function MessagesPage() {
   };
 
   const back = () => {
+    threadRequest.current += 1;
+    nearBottom.current = true;
     if (mode === "seller") setTarget(null);
     else { setSeller(null); setSupportOpen(false); }
     setRows([]);
@@ -159,10 +165,10 @@ export default function MessagesPage() {
           <div className="flex-1 overflow-y-auto p-2">
             {mode === "customer" && (
               <>
-                <button onClick={() => { setSeller(null); setSupportOpen(true); setRows([]); }} className={"mb-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition " + (supportOpen ? "border-amber-300 bg-amber-50" : "border-amber-100 bg-gradient-to-l from-amber-50/80 to-white hover:border-amber-300")}>
+                <button onClick={() => { nearBottom.current = true; setSeller(null); setSupportOpen(true); setRows([]); }} className={"mb-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition " + (supportOpen ? "border-amber-300 bg-amber-50" : "border-amber-100 bg-gradient-to-l from-amber-50/80 to-white hover:border-amber-300")}>
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-950 text-2xl text-amber-200 shadow">🎧</span><span className="min-w-0 flex-1"><b className="block text-sm text-slate-900">پشتیبانی فروشگاه عظیمی</b><small className="mt-1 block text-xs text-slate-500">راهنمایی و پاسخ‌گویی</small></span><span className="text-amber-600">←</span>
                 </button>
-                {filteredSellers.map(s => <button key={s.id} onClick={() => { setSeller(s); setSupportOpen(false); setRows([]); }} className={"mb-1 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition hover:border-amber-200 hover:bg-amber-50/50 " + (seller?.id === s.id ? "border-amber-300 bg-amber-50" : "border-transparent")}>
+                {filteredSellers.map(s => <button key={s.id} onClick={() => { nearBottom.current = true; setSeller(s); setSupportOpen(false); setRows([]); }} className={"mb-1 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition hover:border-amber-200 hover:bg-amber-50/50 " + (seller?.id === s.id ? "border-amber-300 bg-amber-50" : "border-transparent")}>
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-slate-700 to-slate-950 text-lg font-black text-amber-200">{initials(s.name)}</span><span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{s.name}</b><small className="mt-1 block text-xs text-slate-400" dir="ltr">{s.phone}</small><small className="mt-1 block text-[10px] font-bold text-emerald-600">حساب تجاری فعال</small></span><span className="text-slate-300">←</span>
                 </button>)}
                 {!filteredSellers.length && <div className="px-4 py-10 text-center"><div className="text-3xl">🏬</div><p className="mt-3 text-sm font-bold text-slate-700">{sellers.length ? "فروشنده‌ای پیدا نشد" : "فروشنده فعالی موجود نیست"}</p><p className="mt-1 text-xs leading-6 text-slate-400">فروشنده‌های دارای حساب تجاری فعال در این بخش نمایش داده می‌شوند.</p></div>}
@@ -170,7 +176,7 @@ export default function MessagesPage() {
             )}
             {mode === "seller" && (
               <>
-                {filteredInbox.map(i => <button key={i.customerId} onClick={() => setTarget(i)} className={"mb-1 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition hover:border-amber-200 hover:bg-amber-50/50 " + (target?.customerId === i.customerId ? "border-amber-300 bg-amber-50" : "border-transparent")}>
+                {filteredInbox.map(i => <button key={i.customerId} onClick={() => { nearBottom.current = true; setTarget(i); }} className={"mb-1 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition hover:border-amber-200 hover:bg-amber-50/50 " + (target?.customerId === i.customerId ? "border-amber-300 bg-amber-50" : "border-transparent")}>
                   <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-100 to-slate-200 text-lg font-black text-slate-700">{initials(i.customerName)}{i.unread > 0 && <i className="absolute -left-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-red-500"/>}</span><span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{i.customerName}</b><small className="mt-1 block truncate text-xs text-slate-500">{i.message || "عکس یا پیام چندرسانه‌ای"}</small><small className="mt-1 block text-[10px] text-slate-400" dir="ltr">{i.phone}</small></span><span className="text-left"><small className="block text-[10px] text-slate-400">{clock(i.createdAt)}</small>{i.unread > 0 && <b className="mt-1 inline-flex min-w-6 justify-center rounded-full bg-red-500 px-2 py-1 text-[10px] text-white">{i.unread}</b>}</span>
                 </button>)}
                 {!filteredInbox.length && <div className="px-4 py-12 text-center"><div className="text-4xl">📭</div><p className="mt-3 text-sm font-bold text-slate-700">{inbox.length ? "موردی پیدا نشد" : "صندوق پیام خالی است"}</p><p className="mt-1 text-xs leading-6 text-slate-400">وقتی مشتری به شما پیام بدهد، گفتگو در اینجا ظاهر می‌شود.</p></div>}
@@ -189,7 +195,7 @@ export default function MessagesPage() {
                 <span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{title}</b><small className="mt-1 flex items-center gap-1 text-[11px] text-emerald-600"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> گفتگوی اختصاصی</small></span>
                 <button onClick={() => void load()} aria-label="تازه‌سازی پیام‌ها" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-50 text-xl text-slate-500 transition hover:bg-amber-50 hover:text-amber-700">↻</button>
               </div>
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_#ffffff_0%,_#f6f8fc_58%,_#eef2f8_100%)] p-3 sm:p-6">
+              <div onScroll={(event) => { const el = event.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }} className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_#ffffff_0%,_#f6f8fc_58%,_#eef2f8_100%)] p-3 sm:p-6">
                 <div className="mx-auto mb-2 rounded-full border border-slate-200/80 bg-white/80 px-4 py-1.5 text-[10px] text-slate-400 shadow-sm">🔒 گفتگو فقط میان طرفین همین مکالمه است</div>
                 {loadingThread && !rows.length && <div className="space-y-3">{[1,2,3].map(x => <div key={x} className={"h-14 w-2/3 animate-pulse rounded-2xl bg-slate-200/70 " + (x % 2 ? "me-auto" : "ms-auto")}/>)}</div>}
                 {rows.map(r => {

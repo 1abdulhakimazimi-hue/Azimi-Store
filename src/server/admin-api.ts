@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   categories,
@@ -104,9 +104,15 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       if (m === "PUT") {
         const d = await body(req);
         if (typeof d.active !== "boolean") return fail("INVALID_VALUE", 400);
-        const [winnerRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
-        if (winnerRow?.value && d.active) return fail("RAFFLE_ALREADY_DRAWN", 409);
-        await db.insert(settings).values({ key: "raffle_active", value: String(d.active) }).onConflictDoUpdate({ target: settings.key, set: { value: String(d.active) } });
+        const result = await db.transaction(async (tx) => {
+          await tx.insert(settings).values([{ key: "raffle_winner", value: "" }, { key: "raffle_active", value: "true" }]).onConflictDoNothing();
+          const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
+          if (winnerRow?.value && d.active) return "CLOSED" as const;
+          await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_active")).for("update");
+          await tx.update(settings).set({ value: String(d.active) }).where(eq(settings.key, "raffle_active"));
+          return "SAVED" as const;
+        });
+        if (result === "CLOSED") return fail("RAFFLE_ALREADY_DRAWN", 409);
         return json({ ok: true, active: d.active });
       }
     }
@@ -135,9 +141,14 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
     if (a === "raffle-payments") {
       if (m === "GET") {
         const [stored] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
+        const [entryRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
         const records = stored?.value ? JSON.parse(stored.value) as Record<string, { paid: boolean; ticketCode: string; updatedAt: string; photoUrl?: string; firstName?: string; lastName?: string; name?: string; phone?: string }> : {};
-        const rows = await db.select({ id: customers.id, name: customers.name, phone: customers.phone, createdAt: customers.createdAt }).from(customers).orderBy(desc(customers.createdAt));
-        return json(rows.map((customer) => ({ ...customer, ...(records[String(customer.id)] ?? { paid: false, ticketCode: "", updatedAt: "", photoUrl: "" }) })));
+        const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number }[] : [];
+        const ids = [...new Set(entries.map((entry) => entry.customerId).filter((id) => Number.isInteger(id) && id > 0))];
+        if (!ids.length) return json([]);
+        const customersRows = await db.select({ id: customers.id, name: customers.name, phone: customers.phone, createdAt: customers.createdAt }).from(customers).where(inArray(customers.id, ids));
+        const byId = new Map(customersRows.map((customer) => [customer.id, customer]));
+        return json(ids.map((id) => byId.get(id)).filter((customer): customer is NonNullable<typeof customer> => !!customer).map((customer) => ({ ...customer, ...(records[String(customer.id)] ?? { paid: false, ticketCode: "", updatedAt: "", photoUrl: "" }) })));
       }
       if (m === "POST") {
         const d = await body(req);
