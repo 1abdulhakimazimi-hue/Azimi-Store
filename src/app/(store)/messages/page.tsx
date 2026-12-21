@@ -30,6 +30,7 @@ export default function MessagesPage() {
   const [loadingThread, setLoadingThread] = useState(false);
   const [sendingError, setSendingError] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
+  const nearBottom = useRef(true);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const loadS = useCallback(async () => {
@@ -71,7 +72,7 @@ export default function MessagesPage() {
     return () => window.clearInterval(timer);
   }, [customer, mode, seller, target, load, loadI, loadS]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [rows]);
+  useEffect(() => { if (nearBottom.current) bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [rows]);
 
   const send = async () => {
     if ((!msg.trim() && !file) || busy) return;
@@ -189,7 +190,7 @@ export default function MessagesPage() {
                 <span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{title}</b><small className="mt-1 flex items-center gap-1 text-[11px] text-emerald-600"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> گفتگوی اختصاصی</small></span>
                 <button onClick={() => void load()} aria-label="تازه‌سازی پیام‌ها" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-50 text-xl text-slate-500 transition hover:bg-amber-50 hover:text-amber-700">↻</button>
               </div>
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_#ffffff_0%,_#f6f8fc_58%,_#eef2f8_100%)] p-3 sm:p-6">
+              <div onScroll={(event) => { const el = event.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }} className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_#ffffff_0%,_#f6f8fc_58%,_#eef2f8_100%)] p-3 sm:p-6">
                 <div className="mx-auto mb-2 rounded-full border border-slate-200/80 bg-white/80 px-4 py-1.5 text-[10px] text-slate-400 shadow-sm">🔒 گفتگو فقط میان طرفین همین مکالمه است</div>
                 {loadingThread && !rows.length && <div className="space-y-3">{[1,2,3].map(x => <div key={x} className={"h-14 w-2/3 animate-pulse rounded-2xl bg-slate-200/70 " + (x % 2 ? "me-auto" : "ms-auto")}/>)}</div>}
                 {rows.map(r => {
