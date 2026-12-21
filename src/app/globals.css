@@ -279,3 +279,24 @@ select,
   user-select: text;
   -webkit-touch-callout: default;
 }
+
+/* Stronger mobile protection: no text highlight, caret, or long-press callout. */
+html,
+body,
+body *:not(input):not(textarea):not(select):not([contenteditable="true"]) {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  caret-color: transparent !important;
+}
+
+::selection {
+  color: inherit;
+  background: transparent;
+}
+
+img,
+a,
+button {
+  -webkit-user-drag: none;
+}
