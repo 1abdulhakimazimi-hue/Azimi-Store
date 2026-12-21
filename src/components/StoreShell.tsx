@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { LANGS } from "@/lib/i18n";
 import { useStore } from "./Providers";
@@ -23,7 +23,6 @@ function Header() {
   const [q, setQ] = useState("");
   const [langOpen, setLangOpen] = useState(false);
   const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,9 +124,7 @@ function Header() {
         <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 sm:px-4">
           {links.map((l) => {
             const base = l.href.split("?")[0];
-            const active = l.href.includes("sale=1")
-              ? pathname === "/shop" && searchParams.get("sale") === "1"
-              : pathname === base && !(base === "/shop" && searchParams.get("sale") === "1");
+            const active = pathname === base && !l.href.includes("sale=1");
             return (
               <Link key={l.href} href={l.href} aria-current={active ? "page" : undefined} className={`shrink-0 border-b-2 px-3 py-2.5 text-xs font-semibold transition hover:text-gold-200 sm:px-4 sm:text-sm ${active ? "border-gold-400 font-black text-gold-300" : "border-transparent text-white/75"}`}>
                 {l.label}
@@ -186,6 +183,7 @@ function Footer() {
 }
 
 export default function StoreShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   return (
     <div className="min-h-screen">
       <Header />
