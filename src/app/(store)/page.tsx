@@ -17,8 +17,8 @@ function SectionHead({ title, href }: { title: string; href: string }) {
   );
 }
 
-function HomeHero() {
-  const { t, settings } = useStore();
+function HomeHero({ cats }: { cats: Category[] }) {
+  const { t, settings, lang } = useStore();
   const banner = settings.bannerImage;
   return (
     <section className="mx-auto max-w-7xl px-3 pt-4 sm:px-4 sm:pt-6">
@@ -26,11 +26,12 @@ function HomeHero() {
         <aside className="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:block">
           <h2 className="mb-3 text-base font-black text-navy-900">دسته‌بندی کالاها</h2>
           <div className="space-y-1">
-            {["موبایل و لوازم جانبی","کمپیوتر و تکنالوژی","خانه و آشپزخانه","پوشاک و مد","زیبایی و صحت","ورزش و سرگرمی","ابزار و تجهیزات","سایر محصولات"].map((item, i) => (
-              <Link key={item} href="/shop" className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-gray-700 transition hover:bg-gold-50 hover:text-[#a97c10]">
-                <span>{["📱","💻","🏠","👕","✨","⚽","🛠️","🛍️"][i]}　{item}</span><span className="text-gray-400">‹</span>
+            {cats.slice(0, 8).map((item) => (
+              <Link key={item.id} href={`/shop?category=${item.id}`} className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-navy-700 transition hover:bg-gold-50 hover:text-navy-950">
+                <span className="flex min-w-0 items-center gap-2"><span className="text-lg">{item.icon}</span><span className="truncate">{loc(item, "name", lang)}</span></span><span className="text-navy-300">‹</span>
               </Link>
             ))}
+            {!cats.length && <p className="px-3 py-5 text-xs leading-6 text-navy-400">دسته‌بندی‌ها در حال بارگذاری هستند.</p>}
           </div>
           <Link href="/shop" className="mt-3 block rounded-lg bg-gold-50 px-3 py-2 text-center text-sm font-bold text-[#a97c10]">دیدن تمام دسته‌بندی‌ها</Link>
         </aside>
@@ -74,7 +75,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-navy-50/40 pb-8">
-      <HomeHero />
+      <HomeHero cats={cats} />
 
       <section className="mx-auto max-w-7xl px-3 pt-5 sm:px-4 sm:pt-7">
         <div className="flex flex-col items-center justify-between gap-4 overflow-hidden rounded-2xl border border-gold-200 bg-gradient-to-l from-[#111b35] via-[#172b50] to-[#263d68] p-5 text-center text-white shadow-md sm:flex-row sm:px-8 sm:py-6 sm:text-right">
