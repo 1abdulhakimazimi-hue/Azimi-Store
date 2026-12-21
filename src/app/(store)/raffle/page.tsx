@@ -79,7 +79,7 @@ export default function RafflePage() {
   const count = raffle?.count ?? 0;
   const phaseCapacity = 50;
   const percent = Math.min(100, count / phaseCapacity * 100);
-  const phaseFull = count >= phaseCapacity;
+  const phaseFull = count >= phaseCapacity;\n  const scheduleMs = raffle?.scheduledAt ? new Date(raffle.scheduledAt).getTime() : 0;\n  const scheduleRemaining = scheduleMs > clock ? Math.ceil((scheduleMs - clock) / 1000) : 0;\n  const countdownDays = Math.floor(scheduleRemaining / 86400);\n  const countdownHours = Math.floor((scheduleRemaining % 86400) / 3600);\n  const countdownMinutes = Math.floor((scheduleRemaining % 3600) / 60);\n  const countdownSeconds = scheduleRemaining % 60;
 
   return (
     <main dir="rtl" className="relative isolate min-h-[80vh] overflow-hidden bg-[#f4f6fa] px-3 py-7 sm:px-6 sm:py-12">
@@ -145,6 +145,18 @@ export default function RafflePage() {
           </div>
         </section>
 
+        {raffle?.scheduledAt && !raffle.winner && (
+          <section className="mt-5 rounded-3xl border border-amber-200 bg-gradient-to-br from-[#111d34] to-[#243b60] p-5 text-center text-white shadow-lg sm:p-7">
+            <div className="text-2xl">⏳</div>
+            <h2 className="mt-2 text-xl font-black text-amber-200">زمان قرعه‌کشی بزرگ</h2>
+            <p className="mt-2 text-sm text-slate-300">{new Date(raffle.scheduledAt).toLocaleString("fa-AF", { dateStyle: "full", timeStyle: "short" })}</p>
+            {scheduleRemaining > 0 ? (
+              <div className="mt-5 grid grid-cols-4 gap-2" dir="rtl">
+                {[[countdownDays,"روز"],[countdownHours,"ساعت"],[countdownMinutes,"دقیقه"],[countdownSeconds,"ثانیه"]].map(([value,label]) => <div key={String(label)} className="rounded-2xl border border-amber-200/20 bg-white/10 px-2 py-3"><div className="text-2xl font-black tabular-nums text-amber-300">{Number(value).toLocaleString("fa-AF",{minimumIntegerDigits:2})}</div><div className="mt-1 text-xs text-slate-300">{label}</div></div>)}
+              </div>
+            ) : <p className="mt-4 rounded-xl bg-emerald-400/15 px-4 py-3 font-bold text-emerald-200">زمان تعیین‌شده فرا رسیده است!</p>}
+          </section>
+        )}
         <div className="mt-5 grid gap-5 md:grid-cols-[1.1fr_.9fr]">
           <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <div className="flex items-center gap-3">
