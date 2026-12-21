@@ -281,7 +281,7 @@ export default function RafflePage() {
           <div className="relative text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-200/25 bg-amber-200/10 px-4 py-2 text-[10px] font-black tracking-[.18em] text-amber-200">✦ AZIMI STORE • قرعه‌کشی زنده ✦</span>
             <h2 className="mt-4 text-2xl font-black text-white sm:text-3xl">استدیوی انتخاب برنده</h2>
-            <p className="mx-auto mt-2 max-w-xl text-xs leading-6 text-slate-300">هر اشتراک تأییدشده یک توپ با نام صاحب آن دارد. توپ‌ها در محفظهٔ شیشه‌ای می‌چرخند؛ شمارهٔ بلیت‌ها تا اعلام برنده پنهان می‌ماند.</p>
+            <p className="mx-auto mt-2 max-w-xl text-xs leading-6 text-slate-300">هر اشتراک تأییدشده یک توپ با نام صاحب آن دارد. به مدت یک دقیقه توپ‌ها با سرعت و مسیرهای گوناگون در محفظهٔ شیشه‌ای می‌چرخند و به هم برخورد می‌کنند؛ سپس برنده اعلام می‌شود.</p>
           </div>
           <div className="relative mx-auto mt-7 max-w-2xl">
             <div className="absolute inset-x-10 top-8 h-48 rounded-full bg-cyan-300/10 blur-3xl" />
@@ -292,10 +292,10 @@ export default function RafflePage() {
                 const colors = ["from-amber-100 to-amber-500", "from-sky-100 to-sky-500", "from-rose-100 to-rose-500", "from-emerald-100 to-emerald-500", "from-violet-100 to-violet-500", "from-fuchsia-100 to-fuchsia-500"];
                 const left = 7 + ((index * 37) % 86);
                 const top = 9 + ((index * 53) % 78);
-                return <span key={index} title={person.name} className={"absolute flex h-11 min-w-11 max-w-20 items-center justify-center rounded-full border-2 border-white/85 bg-gradient-to-br px-2 text-center text-[8px] font-black leading-tight text-slate-900 shadow-[0_5px_13px_rgba(0,0,0,.4)] " + colors[index % colors.length] + " " + (raffle?.winner ? "animate-bounce" : "animate-pulse")} style={{ left: String(left) + "%", top: String(top) + "%", animationDelay: String((index % 12) * 85) + "ms" }}>{person.name}</span>;
+                return <span key={index} title={person.name} className={"absolute flex h-11 min-w-11 max-w-20 items-center justify-center rounded-full border-2 border-white/85 bg-gradient-to-br px-2 text-center text-[8px] font-black leading-tight text-slate-900 shadow-[0_5px_13px_rgba(0,0,0,.4)] " + colors[index % colors.length] + " " + (raffle?.winner ? "raffle-ball-tumble" : "animate-pulse")} style={{ left: String(left) + "%", top: String(top) + "%", animationDelay: String((index % 9) * -170) + "ms", animationDuration: String(1.25 + (index % 5) * 0.19) + "s" }}>{person.name}</span>;
               })}
               {count === 0 && <span className="text-sm font-bold text-white/70">منتظر ثبت اولین اشتراک...</span>}
-              {raffle?.winner && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/10"><span className="rounded-full border border-amber-100/60 bg-slate-950/70 px-5 py-3 text-sm font-black text-amber-200 shadow-xl animate-pulse">🎱 در حال انتخاب برنده</span></div>}
+              {raffle?.winner && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/10"><span className="rounded-full border border-amber-100/60 bg-slate-950/70 px-5 py-3 text-sm font-black text-amber-200 shadow-xl animate-pulse">🎱 در حال مخلوط‌شدن توپ‌ها؛ ۶۰ ثانیه</span></div>}
               <div className="pointer-events-none absolute bottom-3 left-1/2 h-3 w-40 -translate-x-1/2 rounded-full bg-white/15 blur-sm" />
             </div>
             <div className="mx-auto mt-[-2px] h-7 w-40 rounded-b-2xl border-x-4 border-b-4 border-white/35 bg-gradient-to-b from-slate-300/20 to-slate-900/80 shadow-xl" />
@@ -349,7 +349,7 @@ export default function RafflePage() {
                 <button type="button" onClick={() => { void enableWinnerSound(); }} className="mt-4 rounded-full border border-amber-300 bg-amber-100 px-4 py-2 text-sm font-extrabold text-amber-900 shadow-sm">{soundEnabled ? "🔊 صدای اعلام برنده فعال است" : "🔔 برای شنیدن موسیقی، صدا را فعال کن"}</button>
                 <h2 className="mt-4 text-xl font-black text-slate-900">🎉 توپ‌ها در حال چرخش‌اند؛ برنده تا چند لحظه دیگر!</h2>
                 <p className="mt-2 text-sm text-slate-600">شمارش معکوس ده‌ثانیه‌ای با صدا اجرا می‌شود و سپس نام و شمارهٔ بلیت برنده اعلام خواهد شد.</p>
-                <p className="mt-3 text-2xl font-black text-amber-700 tabular-nums">{Math.max(0, Math.ceil((new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime() - clock) / 1000)).toLocaleString("fa-AF")} ثانیه</p>
+                <p className="mt-3 text-2xl font-black text-amber-700 tabular-nums">{Math.max(0, Math.ceil((new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime() - clock) / 1000)).toLocaleString("fa-AF")} ثانیه تا اعلام برنده</p>
               </>
             ) : (
               <>
