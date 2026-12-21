@@ -54,10 +54,15 @@ export class ShopError extends Error {
 /** محاسبه قیمت سمت سرور (قابل اعتماد) */
 export async function calcOrder(input: QuoteInput) {
   const wanted = new Map<number, number>();
-  for (const it of input.items ?? []) {
-    const id = Number(it.id);
-    const qty = Math.floor(Number(it.qty));
-    if (!Number.isFinite(id) || !Number.isFinite(qty) || qty < 1) continue;
+  const items = Array.isArray(input.items) ? input.items : [];
+  for (const raw of items) {
+    if (!raw || typeof raw !== "object") throw new ShopError("INVALID_CART_ITEM");
+    const item = raw as { id?: unknown; qty?: unknown };
+    const id = Number(item.id);
+    const qty = Number(item.qty);
+    if (!Number.isInteger(id) || id < 1 || !Number.isInteger(qty) || qty < 1) {
+      throw new ShopError("INVALID_CART_ITEM");
+    }
     wanted.set(id, Math.min((wanted.get(id) ?? 0) + qty, 99));
   }
   if (!wanted.size) throw new ShopError("EMPTY_CART");
@@ -66,6 +71,8 @@ export async function calcOrder(input: QuoteInput) {
     .select()
     .from(products)
     .where(and(inArray(products.id, [...wanted.keys()]), eq(products.active, true)));
+
+  if (rows.length !== wanted.size) throw new ShopError("PRODUCT_UNAVAILABLE", 409);
 
   const lines: OrderItem[] = [];
   const problems: { id: number; name: string; stock: number }[] = [];
