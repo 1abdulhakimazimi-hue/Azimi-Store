@@ -95,6 +95,21 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
     if (!verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) return fail("UNAUTHORIZED", 401);
     await ensureSeed();
 
+    if (a === "raffle-schedule") {
+      if (m === "GET") {
+        const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_scheduled_at")).limit(1);
+        return json({ scheduledAt: row?.value || "" });
+      }
+      if (m === "PUT") {
+        const d = await body(req);
+        const scheduledAt = str(d.scheduledAt, 40);
+        const timestamp = Date.parse(scheduledAt);
+        if (!scheduledAt || !Number.isFinite(timestamp) || timestamp <= Date.now()) return fail("INVALID_DATE", 400);
+        await db.insert(settings).values({ key: "raffle_scheduled_at", value: new Date(timestamp).toISOString() }).onConflictDoUpdate({ target: settings.key, set: { value: new Date(timestamp).toISOString() } });
+        return json({ ok: true, scheduledAt: new Date(timestamp).toISOString() });
+      }
+    }
+
     /* ---------- پرداخت و بلیت قرعه‌کشی ---------- */
     if (a === "raffle-payments") {
       const [stored] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
