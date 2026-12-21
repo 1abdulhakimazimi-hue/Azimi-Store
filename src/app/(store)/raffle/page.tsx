@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useStore } from "@/components/Providers";
+import { whatsappLink } from "@/components/ui";
 
 type RaffleState = {
   active?: boolean;
@@ -18,6 +20,7 @@ type RaffleState = {
 type MyRaffleTicket = { paid?: boolean; ticketCode?: string; firstName?: string; lastName?: string; name?: string; photoUrl?: string } | null;
 
 export default function RafflePage() {
+  const { settings } = useStore();
   const [raffle, setRaffle] = useState<RaffleState | null>(null);
   const [myTicket, setMyTicket] = useState<MyRaffleTicket>(null);
   const [loadError, setLoadError] = useState(false);
@@ -145,11 +148,11 @@ export default function RafflePage() {
       return;
     }
     if (!result.ok && result.error !== "ALREADY_JOINED") {
-      window.alert(result.error === "RAFFLE_CLOSED" ? "ثبت‌نام این دوره بسته شده است." : "ثبت درخواست ناموفق بود؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
+      window.alert(result.error === "RAFFLE_CLOSED" ? "ثبت‌نام این دوره بسته شده است." : result.error === "RAFFLE_DISABLED" ? "ثبت‌نام قرعه‌کشی فعلاً توسط مدیریت غیرفعال شده است." : "ثبت درخواست ناموفق بود؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن.");
       return;
     }
     const message = "سلام، برای اشتراک در قرعه‌کشی جایزه بزرگ AZIMI STORE درخواست ثبت‌نام دارم. لطفاً پرداخت و مشخصات حسابم را بررسی کنید.";
-    window.location.href = "https://wa.me/989908561971?text=" + encodeURIComponent(message);
+    window.location.href = whatsappLink(settings.whatsapp || "09908561971", message);
   };
 
   const people = (raffle?.participants ?? []).slice(0, 50);
@@ -230,7 +233,7 @@ export default function RafflePage() {
 
         {raffle?.scheduledAt && !raffle.winner && <section className="mt-5 rounded-3xl border border-fuchsia-300/30 bg-[#130a2e] p-5 text-center shadow-[0_0_30px_rgba(168,85,247,.12)]"><h2 className="font-black text-amber-200">⏳ زمان قرعه‌کشی بزرگ</h2><p className="mt-2 text-xs text-white/60">{new Date(raffle.scheduledAt).toLocaleString("fa-AF",{dateStyle:"full",timeStyle:"short"})}</p><button type="button" onClick={() => { if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); setCountdownVoiceEnabled(true); const test = new SpeechSynthesisUtterance("صدای شمارش معکوس فعال شد"); test.lang = "fa-IR"; window.speechSynthesis.speak(test); } }} className="mt-3 rounded-full border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-xs font-bold text-amber-100">{countdownVoiceEnabled ? "🔊 صدا فعال است" : "🔔 فعال‌کردن صدای شمارش معکوس"}</button>{scheduleRemaining > 0 ? <div className="mt-4 grid grid-cols-4 gap-2">{[[countdownDays,"روز"],[countdownHours,"ساعت"],[countdownMinutes,"دقیقه"],[countdownSeconds,"ثانیه"]].map(([value,label]) => <div key={String(label)} className="rounded-xl border border-white/10 bg-white/5 p-3"><div className="text-xl font-black text-yellow-300">{Number(value).toLocaleString("fa-AF",{minimumIntegerDigits:2})}</div><div className="text-[10px] text-white/60">{label}</div></div>)}</div> : <p className="mt-4 text-sm font-bold text-emerald-300">زمان تعیین‌شده فرا رسیده است!</p>}</section>}
 
-        {myTicket?.paid && myTicket.ticketCode && <section className="mt-5 rounded-3xl border border-amber-300/50 bg-gradient-to-br from-[#fff5c9] to-white p-3 text-slate-900 shadow-xl"><div className="mx-auto max-w-lg rounded-2xl border-2 border-amber-400 bg-[#100a2c] p-5 text-center text-white"><div className="text-xs font-black tracking-widest text-amber-200">AZIMI STORE</div><h2 className="mt-2 text-xl font-black">بلیت رسمی قرعه‌کشی</h2><div className="mt-4 flex items-center justify-center gap-3">{myTicket.photoUrl ? <img src={myTicket.photoUrl} alt="عکس صاحب بلیت" className="h-16 w-16 rounded-full border-2 border-amber-300 object-cover" /> : <span className="text-4xl">👤</span>}<div className="text-right"><p className="font-black">{myTicket.firstName || myTicket.name || "مشتری"} {myTicket.lastName || ""}</p><p className="text-xs text-emerald-300">اشتراک تأیید شده</p></div></div><div className="mt-4 rounded-xl bg-white/10 p-3"><p className="text-xs text-white/60">شمارهٔ بلیت شخصی شما</p><p className="mt-1 text-2xl font-black tracking-[.2em] text-yellow-300" dir="ltr">{myTicket.ticketCode}</p></div><p className="mt-3 text-xs text-white/60">مبلغ اشتراک: ۵۰ افغانی · این بلیت محرمانه است</p></div></section>}
+        {myTicket?.paid && myTicket.ticketCode && <section className="relative mt-6 overflow-hidden rounded-[2rem] border border-amber-300/70 bg-gradient-to-br from-[#fff5c9] via-white to-[#f8e6a3] p-3 text-slate-900 shadow-[0_24px_70px_-30px_rgba(217,160,20,.55)] sm:p-5"><div className="pointer-events-none absolute -left-12 -top-14 h-40 w-40 rounded-full border-[18px] border-amber-300/20"/><div className="relative mx-auto max-w-2xl overflow-hidden rounded-[1.5rem] border border-amber-300/60 bg-gradient-to-br from-[#0b1b43] via-[#111f48] to-[#060f2a] text-white shadow-2xl"><div className="flex items-center justify-between border-b border-dashed border-amber-300/40 px-5 py-4"><div><div className="text-[10px] font-black tracking-[.24em] text-amber-200">AZIMI STORE · OFFICIAL</div><h2 className="mt-1 text-lg font-black sm:text-xl">بلیت رسمی قرعه‌کشی</h2></div><div className="rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-center"><div className="text-xl">🎟️</div><div className="text-[9px] font-bold text-amber-100">تأییدشده</div></div></div><div className="grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-center"><div className="flex items-center gap-3">{myTicket.photoUrl ? <img src={myTicket.photoUrl} alt="عکس صاحب بلیت" className="h-16 w-16 rounded-2xl border-2 border-amber-300 object-cover shadow-lg" /> : <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/40 bg-white/10 text-3xl">👤</span>}<div className="min-w-0"><p className="text-lg font-black">{myTicket.firstName || myTicket.name || "مشتری"} {myTicket.lastName || ""}</p><p className="mt-1 text-xs text-emerald-300">اشتراک پرداخت و تأیید شده</p><p className="mt-1 text-[10px] text-white/50">این بلیت مخصوص صاحب حساب است</p></div></div><div className="rounded-2xl border border-amber-300/40 bg-black/20 px-5 py-4 text-center"><p className="text-[10px] font-bold text-amber-100/70">شمارهٔ اختصاصی بلیت</p><p className="mt-2 text-3xl font-black tracking-[.2em] text-yellow-300" dir="ltr">{myTicket.ticketCode}</p><div className="mt-2 flex justify-center gap-1" aria-hidden="true">{Array.from({length:28},(_,i)=><span key={i} className="h-5 rounded-sm bg-white/70" style={{width: i%5===0?3:1}}/>)}</div></div></div><div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-amber-300/40 bg-white/5 px-5 py-3 text-[10px] text-white/60"><span>مبلغ اشتراک: ۵۰ افغانی</span><span>شماره بلیت را محرمانه نگه‌دارید</span><span className="font-black text-amber-200">AZIMI · 2026</span></div></div></section>}
 
         {drawRunning && raffle?.winner && <section className="mt-5 rounded-3xl border border-amber-300/50 bg-[#11092b] p-5 text-center shadow-[0_0_35px_rgba(250,204,21,.18)]"><button type="button" onClick={() => { void enableWinnerSound(); }} className="rounded-full border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-xs font-black text-amber-100">{soundEnabled ? "🔊 صدای اعلام برنده فعال است" : "🔔 فعال‌کردن آهنگ و اعلام برنده"}</button><h2 className="mt-4 text-xl font-black text-yellow-200">🎱 توپ‌ها در حال برخورد هستند!</h2><p className="mt-2 text-sm text-white/60">۶۰ ثانیه تا اعلام نتیجهٔ نهایی</p><p className="mt-3 text-3xl font-black tabular-nums text-yellow-300">{Math.max(0,Math.ceil((new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime()-clock)/1000)).toLocaleString("fa-AF")} ثانیه</p></section>}
 
