@@ -197,7 +197,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         await tx.update(settings).set({ value: JSON.stringify(winner) }).where(eq(settings.key, "raffle_winner"));
         return { winner };
       });
-      if ("error" in result) return fail(result.error, result.error === "RAFFLE_ALREADY_DRAWN" ? 409 : result.error === "NO_PAID_TICKETS" ? 409 : 404);
+      if ("error" in result) return fail(result.error ?? "DRAW_FAILED", result.error === "RAFFLE_ALREADY_DRAWN" ? 409 : result.error === "NO_PAID_TICKETS" ? 409 : 404);
       return json({ winner: result.winner });
     }
 
