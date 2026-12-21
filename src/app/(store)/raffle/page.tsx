@@ -9,6 +9,7 @@ type RaffleState = {
   prize: number;
   count: number;
   joined: boolean;
+  participants?: { name: string; photoUrl?: string }[];
   winner?: { name: string; phone?: string; ticketCode?: string; photoUrl?: string; drawnAt: string } | null;
 };
 
@@ -126,6 +127,28 @@ export default function RafflePage() {
             </div>
           </section>
         </div>
+
+        <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-black text-slate-900">اشتراک‌کنندگان قرعه‌کشی</h2>
+              <p className="mt-1 text-xs text-slate-500">نام و عکس کسانی که ثبت‌نام و پرداخت‌شان توسط مدیریت تأیید شده است.</p>
+            </div>
+            <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-800">{(raffle?.participants?.length ?? 0).toLocaleString("fa-AF")} نفر</span>
+          </div>
+          {(raffle?.participants?.length ?? 0) > 0 ? (
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {raffle!.participants!.map((person, index) => (
+                <div key={index} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3">
+                  {person.photoUrl ? <img src={person.photoUrl} alt={person.name} className="h-12 w-12 shrink-0 rounded-full border-2 border-amber-200 object-cover" /> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xl">👤</div>}
+                  <p className="min-w-0 break-words text-sm font-extrabold text-slate-800">{person.name}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-5 rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">هنوز اشتراک‌کنندهٔ تأییدشده‌ای ثبت نشده است.</p>
+          )}
+        </section>
 
         {raffle?.winner && (
           <section className="mt-5 rounded-3xl border border-amber-200 bg-gradient-to-l from-[#fff6db] to-white p-6 text-center shadow-sm">
