@@ -18,7 +18,7 @@ export function RafflePaymentsAdmin({ notify }: { notify: (message: string) => v
   useEffect(() => { void load(); void adm<{ scheduledAt?: string }>("/raffle-schedule").then((r) => { if (r.ok && r.data.scheduledAt) { const d = new Date(r.data.scheduledAt); const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0,16); setDrawDate(local); } }); }, []);
   const filtered = useMemo(() => rows.filter((x) => (x.name + " " + x.phone + " " + x.id).toLowerCase().includes(query.toLowerCase())), [rows, query]);
   const save = async (row: Entry) => {
-    const ticketCode = (codes[row.id] ?? row.ticketCode).trim();
+    const ticketCode = (codes[row.id] ?? row.ticketCode).trim().replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
     const firstName = (firstNames[row.id] ?? row.firstName ?? row.name.split(" ")[0] ?? "").trim();
     const lastName = (lastNames[row.id] ?? row.lastName ?? row.name.split(" ").slice(1).join(" ") ?? "").trim();
     if (!/^[0-9]{8}$/.test(ticketCode)) { notify("شماره بلیت باید دقیقاً ۸ رقم باشد"); return; }
