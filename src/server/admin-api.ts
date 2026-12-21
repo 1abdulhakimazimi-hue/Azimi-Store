@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -149,6 +150,39 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         await db.insert(settings).values({ key: "raffle_entries", value: JSON.stringify(entries) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(entries) } });
         return json({ ok: true, customerId, ticketCode, raffleRegistered: true });
       }
+    }
+
+    /* ---------- آغاز قرعه‌کشی از پنل مدیر ---------- */
+    if (a === "raffle" && b === "draw" && m === "POST") {
+      const [existingWinner] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).limit(1);
+      if (existingWinner?.value) return fail("RAFFLE_ALREADY_DRAWN", 409);
+      const [entryRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).limit(1);
+      const entries = entryRow?.value ? JSON.parse(entryRow.value) as { customerId: number; name: string; ticketCode?: string }[] : [];
+      const [paidRow] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).limit(1);
+      const payments = paidRow?.value ? JSON.parse(paidRow.value) as Record<string, { paid: boolean; ticketCode: string; name?: string; photoUrl?: string }> : {};
+      const eligible = entries.filter((entry) => {
+        const payment = payments[String(entry.customerId)];
+        return !!payment?.paid && !!entry.ticketCode && entry.ticketCode === payment.ticketCode;
+      });
+      if (eligible.length < 50) return fail("RAFFLE_NOT_FULL", 409);
+      const picked = eligible[randomInt(eligible.length)];
+      const [customer] = await db.select({ name: customers.name, phone: customers.phone }).from(customers).where(eq(customers.id, picked.customerId)).limit(1);
+      if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
+      const payment = payments[String(picked.customerId)];
+      const startedAt = new Date();
+      const endsAt = new Date(startedAt.getTime() + 90000);
+      const winner = {
+        customerId: picked.customerId,
+        name: payment.name || customer.name,
+        phone: customer.phone,
+        ticketCode: payment.ticketCode,
+        photoUrl: payment.photoUrl || "",
+        drawnAt: startedAt.toISOString(),
+        drawEndsAt: endsAt.toISOString(),
+      };
+      const saved = await db.insert(settings).values({ key: "raffle_winner", value: JSON.stringify(winner) }).onConflictDoNothing().returning({ value: settings.value });
+      if (!saved.length) return fail("RAFFLE_ALREADY_DRAWN", 409);
+      return json({ winner });
     }
 
     /* ---------- آمار و گزارش ---------- */
