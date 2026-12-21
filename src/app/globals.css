@@ -1,15 +1,7 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 @theme {
-  --font-sans: "Vazirmatn", "Noto Naskh Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-sans: "Vazirmatn", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, "Segoe UI", system-ui, sans-serif;
   --color-navy-50: #eef2fb;
   --color-navy-100: #d9e2f5;
   --color-navy-200: #b3c4e8;
