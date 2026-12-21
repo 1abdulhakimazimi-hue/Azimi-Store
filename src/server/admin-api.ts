@@ -142,7 +142,6 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           existingEntry.name = customer.name;
           existingEntry.ticketCode = ticketCode;
         } else {
-          if (entries.length >= 1000) return fail("RAFFLE_FULL", 409);
           entries.push({ customerId, name: fullName, createdAt: new Date().toISOString(), ticketCode });
         }
         await db.insert(settings).values({ key: "raffle_entries", value: JSON.stringify(entries) }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(entries) } });
