@@ -77,6 +77,23 @@ class MainActivity : Activity() {
                 userAgentString = userAgentString + " AzimiStoreAndroid/1.6"
             }
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    // Hide the APK download promotion only inside the Android app WebView.
+                    view.evaluateJavascript("""(function(){
+                      var link = document.querySelector('a[href*="app-release.apk"]');
+                      if (!link) return;
+                      var section = link.closest('section');
+                      if (section) {
+                        var note = section.nextElementSibling;
+                        if (note && (note.textContent || '').includes('پس از دانلود')) note.remove();
+                        section.remove();
+                      } else {
+                        link.remove();
+                      }
+                    })();""", null)
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     return openExternalIfNeeded(request.url)
                 }
