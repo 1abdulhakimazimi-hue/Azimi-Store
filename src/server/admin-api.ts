@@ -148,6 +148,25 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       }
     }
 
+    if (a === "raffle-new-round" && m === "POST") {
+      const result = await db.transaction(async (tx) => {
+        await tx.insert(settings).values([
+          { key: "raffle_winner", value: "" },
+          { key: "raffle_entries", value: "[]" },
+          { key: "raffle_payments", value: "{}" },
+          { key: "raffle_active", value: "true" },
+          { key: "raffle_scheduled_at", value: "" },
+        ]).onConflictDoNothing();
+        await tx.update(settings).set({ value: "" }).where(eq(settings.key, "raffle_winner"));
+        await tx.update(settings).set({ value: "[]" }).where(eq(settings.key, "raffle_entries"));
+        await tx.update(settings).set({ value: "{}" }).where(eq(settings.key, "raffle_payments"));
+        await tx.update(settings).set({ value: "true" }).where(eq(settings.key, "raffle_active"));
+        await tx.update(settings).set({ value: "" }).where(eq(settings.key, "raffle_scheduled_at"));
+        return true;
+      });
+      return json({ ok: result, active: true, newRound: true });
+    }
+
     if (a === "raffle-control") {
       if (m === "GET") {
         const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_active")).limit(1);
