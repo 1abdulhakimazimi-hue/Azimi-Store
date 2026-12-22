@@ -189,7 +189,7 @@ export function MessagesPage({ conversation }: { conversation?: { kind: "seller"
       )}
 
       </>}
-      <section className={"grid gap-4 " + (isOpen ? "min-h-[calc(100dvh-24px)] grid-cols-1" : "min-h-[620px] lg:grid-cols-[350px_minmax(0,1fr)]")}>
+      <section className={"grid gap-4 " + (isOpen ? "h-[calc(100dvh-24px)] min-h-[560px] grid-cols-1" : "min-h-[620px] lg:grid-cols-[350px_minmax(0,1fr)]")}>
         <aside className={(isOpen ? "hidden" : "flex") + " min-h-[520px] flex-col overflow-hidden rounded-[1.6rem] border border-blue-100 bg-white shadow-[0_12px_35px_rgba(12,48,110,.12)]"}>
           <div className="border-b border-slate-100 bg-slate-50/80 p-4">
             <div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-slate-900">{mode === "seller" ? "صندوق پیام‌ها" : "گفتگوهای شما"}</h2><p className="mt-1 text-[11px] text-slate-500">{mode === "seller" ? "پیام‌های مشتریان شما" : "فروشنده یا پشتیبانی را انتخاب کنید"}</p></div><span className="rounded-xl bg-white px-3 py-2 text-xs font-black text-slate-600 shadow-sm">{mode === "seller" ? inbox.length : sellers.length}</span></div>
@@ -219,11 +219,11 @@ export function MessagesPage({ conversation }: { conversation?: { kind: "seller"
           <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 text-[10px] text-slate-400">پیام‌ها به‌صورت خودکار تازه می‌شوند.</div>
         </aside>
 
-        <section className={(isOpen ? "flex" : "hidden lg:flex") + " min-h-[620px] flex-col overflow-hidden rounded-[1.6rem] border border-blue-100 bg-white shadow-[0_12px_35px_rgba(12,48,110,.12)]"}>
+        <section className={(isOpen ? "flex h-full min-h-0" : "hidden lg:flex min-h-[620px]") + " flex-col overflow-hidden rounded-[1.6rem] border border-blue-100 bg-white shadow-[0_12px_35px_rgba(12,48,110,.12)]"}>
           {isOpen ? (
             <>
               <div className="flex items-center gap-3 border-b border-slate-100 bg-white px-3 py-3.5 sm:px-5">
-                <button onClick={back} aria-label="بازگشت به گفتگوها" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg text-slate-700 transition hover:bg-amber-100 lg:hidden">→</button>
+                <button onClick={back} aria-label="بازگشت به گفتگوها" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg text-slate-700 transition hover:bg-amber-100">→</button>
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-slate-950 text-lg font-black text-amber-200">{mode === "seller" ? initials(target?.customerName || "") : supportOpen ? "🎧" : initials(seller?.name || "")}</span>
                 <span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{title}</b><small className="mt-1 flex items-center gap-1 text-[11px] text-emerald-600"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> گفتگوی اختصاصی</small></span>
                 <button onClick={() => void load()} aria-label="تازه‌سازی پیام‌ها" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-50 text-xl text-slate-500 transition hover:bg-amber-50 hover:text-amber-700">↻</button>
