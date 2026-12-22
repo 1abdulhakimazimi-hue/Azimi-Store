@@ -269,3 +269,6 @@ export function MessagesPage({ conversation }: { conversation?: { kind: "seller"
     </main>
   );
 }
+
+
+export default MessagesPage;
