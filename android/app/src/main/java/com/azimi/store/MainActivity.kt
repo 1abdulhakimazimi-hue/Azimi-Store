@@ -19,6 +19,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Button
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 
 class MainActivity : Activity() {
@@ -29,6 +33,9 @@ class MainActivity : Activity() {
     private val audioRequestCode = 4103
     private var pendingWebPermission: PermissionRequest? = null
     private var offlineWarningShown = false
+    private lateinit var loadingOverlay: FrameLayout
+    private val loadHandler = Handler(Looper.getMainLooper())
+    private var pageLoaded = false
     private val homeUrl = "https://azimi-store-5mu8.vercel.app/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,7 +64,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildWebsiteApp() {
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(242, 246, 253)) }
         webView = WebView(this)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -67,14 +74,19 @@ class MainActivity : Activity() {
         }
         root.addView(webView, FrameLayout.LayoutParams(-1, -1))
         root.addView(progress, FrameLayout.LayoutParams(-1, dp(3)))
+        loadingOverlay = FrameLayout(this).apply { setBackgroundColor(Color.rgb(242, 246, 253)) }
+        val loadingText = TextView(this).apply { text = "فروشگاه در حال باز شدن است..."; textSize = 16f; setTextColor(Color.rgb(35, 55, 90)); gravity = android.view.Gravity.CENTER }
+        loadingOverlay.addView(loadingText, FrameLayout.LayoutParams(-1, -1))
+        root.addView(loadingOverlay, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        loadHandler.postDelayed({ if (!pageLoaded && !isFinishing) showLoadError() }, 12000)
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
         }
         webView.apply {
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(242, 246, 253))
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
@@ -93,45 +105,69 @@ class MainActivity : Activity() {
                 userAgentString = userAgentString + " AzimiStoreAndroid/1.6"
             }
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    pageLoaded = false
+                    loadingOverlay.visibility = View.VISIBLE
+                    this@MainActivity.progress.visibility = View.VISIBLE
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    // Remove the Android-app download promotion only inside this native app.
-                    // The website remains unchanged in ordinary mobile/desktop browsers.
+                    pageLoaded = true
+                    loadHandler.removeCallbacksAndMessages(null)
+                    loadingOverlay.visibility = View.GONE
+                    // Hide the app-download promotion only in the installed Android app.
+                    // Keep the public website unchanged in ordinary browsers.
                     view.evaluateJavascript("""(function(){
-                      function removeAppDownloadCard() {
-                        var nodes = Array.from(document.querySelectorAll('a,button,[role="button"]'));
-                        var trigger = nodes.find(function(el) {
-                          var t = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
-                          return t.includes('دانلود اپلیکیشن اندروید') || t.includes('دانلود برنامه اندروید');
-                        });
-                        if (!trigger) {
-                          trigger = Array.from(document.querySelectorAll('body *')).find(function(el) {
-                            if (el.children.length > 2) return false;
-                            var t = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
-                            return t.length < 90 && t.includes('دانلود اپلیکیشن اندروید');
-                          });
-                        }
-                        if (!trigger) return;
-                        var card = trigger;
-                        for (var i = 0; i < 8 && card.parentElement; i++) {
-                          var p = card.parentElement;
-                          var text = (p.innerText || p.textContent || '').replace(/\\s+/g, ' ');
-                          if (text.includes('نسخه اندروید') && (text.includes('AZIMI STORE') || text.includes('فروشگاه را همیشه'))) {
-                            card = p;
-                            break;
-                          }
-                          card = p;
-                        }
-                        if (card && card !== document.body && card.parentElement) {
-                          var note = card.nextElementSibling;
-                          if (note && (note.innerText || note.textContent || '').includes('پس از دانلود')) note.remove();
-                          card.remove();
-                        }
+                      function cleanText(el) {
+                        return (el && (el.innerText || el.textContent) || '').replace(/\s+/g, ' ').trim();
                       }
+                      function removeAppDownloadCard() {
+                        var trigger = Array.from(document.querySelectorAll('a,button,[role="button"]'))
+                          .find(function(el) {
+                            return cleanText(el).includes('دانلود اپلیکیشن اندروید') ||
+                                   cleanText(el).includes('دانلود برنامه اندروید');
+                          });
+                        if (!trigger) return false;
+
+                        var section = trigger.closest('section');
+                        if (!section) {
+                          var node = trigger;
+                          for (var i = 0; i < 10 && node && node !== document.body; i++, node = node.parentElement) {
+                            var text = cleanText(node);
+                            if (text.includes('نسخه اندروید فروشگاه') &&
+                                text.includes('AZIMI STORE') &&
+                                text.includes('دانلود اپلیکیشن اندروید')) {
+                              section = node;
+                              break;
+                            }
+                          }
+                        }
+                        if (!section || section === document.body) return false;
+
+                        var sectionText = cleanText(section);
+                        if (!sectionText.includes('نسخه اندروید فروشگاه') ||
+                            !sectionText.includes('AZIMI STORE')) return false;
+
+                        var note = section.nextElementSibling;
+                        if (note && cleanText(note).includes('پس از دانلود')) note.remove();
+                        section.remove();
+                        return true;
+                      }
+
                       removeAppDownloadCard();
-                      setTimeout(removeAppDownloadCard, 600);
-                      setTimeout(removeAppDownloadCard, 1600);
-                      setTimeout(removeAppDownloadCard, 3200);
+                      var attempts = 0;
+                      var observer = new MutationObserver(function() {
+                        removeAppDownloadCard();
+                        attempts++;
+                        if (attempts > 30) observer.disconnect();
+                      });
+                      if (document.body) observer.observe(document.body, { childList: true, subtree: true });
+                      [300, 700, 1400, 2500, 4000, 6000, 9000].forEach(function(delay) {
+                        setTimeout(removeAppDownloadCard, delay);
+                      });
+                      setTimeout(function(){ observer.disconnect(); }, 12000);
                     })();""", null)
                 }
 
@@ -146,21 +182,7 @@ class MainActivity : Activity() {
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                     super.onReceivedError(view, request, error)
-                    if (request.isForMainFrame && !offlineWarningShown) {
-                        offlineWarningShown = true
-                        runOnUiThread {
-                            AlertDialog.Builder(this@MainActivity)
-                                .setTitle("اتصال اینترنت")
-                                .setMessage("برای باز شدن کامل فروشگاه عظیمی، لطفاً اینترنت را وصل کنید. برنامه باز می‌ماند و محتوای ذخیره‌شده در صورت موجود بودن نمایش داده می‌شود.")
-                                .setPositiveButton("تلاش دوباره") { _, _ ->
-                                    offlineWarningShown = false
-                                    view.reload()
-                                }
-                                .setNegativeButton("ادامه") { dialog, _ -> dialog.dismiss() }
-                                .setOnCancelListener { offlineWarningShown = false }
-                                .show()
-                        }
-                    }
+                    if (request.isForMainFrame) runOnUiThread { showLoadError() }
                 }            }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -201,6 +223,19 @@ class MainActivity : Activity() {
             }
             loadUrl(homeUrl)
         }
+    }
+
+
+    private fun showLoadError() {
+        if (!::loadingOverlay.isInitialized || pageLoaded || isFinishing) return
+        loadingOverlay.removeAllViews()
+        loadingOverlay.visibility = View.VISIBLE
+        val panel = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24)) }
+        val message = TextView(this).apply { text = "فروشگاه باز نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."; textSize = 16f; setTextColor(Color.rgb(35, 55, 90)); gravity = android.view.Gravity.CENTER }
+        val retry = Button(this).apply { text = "تلاش دوباره"; setOnClickListener { pageLoaded = false; loadingOverlay.visibility = View.VISIBLE; this@MainActivity.progress.visibility = View.VISIBLE; webView.loadUrl(homeUrl); loadHandler.postDelayed({ if (!pageLoaded && !isFinishing) showLoadError() }, 12000) } }
+        panel.addView(message, android.widget.LinearLayout.LayoutParams(-1, dp(72)))
+        panel.addView(retry, android.widget.LinearLayout.LayoutParams(-2, dp(52)))
+        loadingOverlay.addView(panel, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun openExternalIfNeeded(uri: Uri): Boolean {

@@ -120,7 +120,7 @@ function Header() {
           </div>
         </form>
       </div>
-      <nav className="border-t border-white/10 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800">
+      <nav className="hidden border-t border-white/10 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800 md:block">
         <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 sm:px-4">
           {links.map((l) => {
             const base = l.href.split("?")[0];
@@ -141,7 +141,7 @@ function Footer() {
   const { t, settings } = useStore();
   const phone = settings.whatsapp || "09908561971";
   return (
-    <footer className="mt-16 bg-gradient-to-br from-navy-950 via-navy-900 to-[#101f43] text-white">
+    <footer className="mt-16 hidden bg-gradient-to-br from-navy-950 via-navy-900 to-[#101f43] text-white md:block">
       <div className="h-1 bg-gradient-to-r from-gold-700 via-gold-300 to-gold-600" />
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-3">
         <div>
@@ -184,6 +184,7 @@ function Footer() {
 
 export default function StoreShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const isChatRoute = pathname.startsWith("/messages");
   const [isNavigating, setIsNavigating] = useState(false);
 
   useEffect(() => {
@@ -202,16 +203,16 @@ export default function StoreShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div onClick={handleNavigation} className="min-h-screen pb-20 md:pb-0">
+    <div onClick={handleNavigation} className={isChatRoute ? "min-h-[100dvh] bg-slate-50 pb-0" : "min-h-screen pb-20 md:pb-0"}>
       {isNavigating && (
         <div className="fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-gold-100/70" role="status" aria-label="در حال باز شدن صفحه">
           <div className="h-full w-2/5 animate-[store-loading_1s_ease-in-out_infinite] rounded-full bg-gold-500" />
         </div>
       )}
-      <Header />
+      {!isChatRoute && <Header />}
       <main>{children}</main>
-      <Footer />
-      <nav aria-label="دسترسی سریع موبایل" className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-100 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_28px_rgba(11,27,67,.12)] backdrop-blur-xl md:hidden">
+      {!isChatRoute && <Footer />}
+      {!isChatRoute && <nav aria-label="دسترسی سریع موبایل" className="fixed inset-x-0 bottom-0 z-50 border-t border-navy-100 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_28px_rgba(11,27,67,.12)] backdrop-blur-xl md:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
           {[
             { href: "/", icon: "⌂", label: "خانه" },
@@ -226,7 +227,7 @@ export default function StoreShell({ children }: { children: ReactNode }) {
             </Link>;
           })}
         </div>
-      </nav>
+      </nav>}
     </div>
   );
 }
