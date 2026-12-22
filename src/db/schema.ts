@@ -234,3 +234,15 @@ export const manualSales = pgTable("manual_sales", {
   channel: text("channel").default("offline").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+
+/** دفتر مالی مستقل هر فروشنده؛ فقط مالک حساب به رکوردهای خودش دسترسی دارد. */
+export const sellerLedger = pgTable("seller_ledger", {
+  id: serial("id").primaryKey(),
+  sellerCustomerId: integer("seller_customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // expense | withdrawal | income
+  title: text("title").notNull(),
+  amount: integer("amount").notNull(),
+  note: text("note").default("").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("seller_ledger_owner_created_idx").on(t.sellerCustomerId, t.createdAt)]);
