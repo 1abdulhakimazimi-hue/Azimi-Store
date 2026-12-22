@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { LANGS } from "@/lib/i18n";
 import { useStore } from "./Providers";
 import { Logo, telLink, whatsappLink } from "./ui";
@@ -184,8 +184,30 @@ function Footer() {
 
 export default function StoreShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const [isNavigating, setIsNavigating] = useState(false);
+
+  useEffect(() => {
+    setIsNavigating(false);
+  }, [pathname]);
+
+  const handleNavigation = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest("a[href]") as HTMLAnchorElement | null;
+    if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+    const destination = new URL(link.href, window.location.href);
+    if (destination.origin !== window.location.origin || destination.pathname === pathname) return;
+    setIsNavigating(true);
+  };
+
   return (
-    <div className="min-h-screen pb-20 md:pb-0">
+    <div onClick={handleNavigation} className="min-h-screen pb-20 md:pb-0">
+      {isNavigating && (
+        <div className="fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-gold-100/70" role="status" aria-label="در حال باز شدن صفحه">
+          <div className="h-full w-2/5 animate-[store-loading_1s_ease-in-out_infinite] rounded-full bg-gold-500" />
+        </div>
+      )}
       <Header />
       <main>{children}</main>
       <Footer />
