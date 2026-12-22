@@ -212,7 +212,7 @@ export default function BusinessDashboardPage() {
             <StatCard icon="💰" label="مجموع مبلغ سفارش‌ها" value={price(revenue)} note="بدون سفارش‌های لغوشده" tone="blue" />
           </section>
 
-          <nav className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-blue-100 bg-white p-2 shadow-sm">
+          <nav className="mt-5 grid grid-cols-2 gap-2 rounded-2xl border border-blue-100 bg-white p-2 shadow-sm sm:grid-cols-4">
             {([["overview","▦","داشبورد"],["products","▣","محصولات"],["orders","🛒","سفارش‌ها"],["accounting","💼","حسابداری"]] as const).map(([key,icon,label]) => <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-2 py-3 text-sm font-black transition ${tab === key ? "bg-blue-700 text-white shadow-lg shadow-blue-900/20" : "text-slate-600 hover:bg-blue-50"}`}><span className="me-1">{icon}</span>{label}</button>)}
           </nav>
 
