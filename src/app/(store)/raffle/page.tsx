@@ -159,6 +159,7 @@ export default function RafflePage() {
   const displayCount = Math.min(count, 50);
   const drawRunning = !!raffle?.winner && clock < new Date(raffle.winner.drawEndsAt || raffle.winner.drawnAt).getTime();
 
+  return (
     <main dir="rtl" className="relative isolate min-h-screen overflow-hidden bg-[#06132d] px-3 pb-12 pt-4 text-white sm:px-6 sm:pt-6">
       <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_-10%,rgba(59,130,246,.38),transparent_48%),radial-gradient(ellipse_at_0%_55%,rgba(14,165,233,.15),transparent_35%),linear-gradient(180deg,#071a3b_0%,#06132d_48%,#030b1d_100%)]" />
       <div className="pointer-events-none absolute inset-0 -z-10 opacity-[.12]" style={{backgroundImage:"linear-gradient(rgba(255,255,255,.15) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.15) 1px,transparent 1px)",backgroundSize:"42px 42px"}} />
