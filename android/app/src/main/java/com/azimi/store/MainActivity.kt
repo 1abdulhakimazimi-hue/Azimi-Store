@@ -109,7 +109,7 @@ class MainActivity : Activity() {
                     super.onPageStarted(view, url, favicon)
                     pageLoaded = false
                     loadingOverlay.visibility = View.VISIBLE
-                    progress.visibility = View.VISIBLE
+                    this@MainActivity.progress.visibility = View.VISIBLE
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
@@ -232,7 +232,7 @@ class MainActivity : Activity() {
         loadingOverlay.visibility = View.VISIBLE
         val panel = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24)) }
         val message = TextView(this).apply { text = "فروشگاه باز نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."; textSize = 16f; setTextColor(Color.rgb(35, 55, 90)); gravity = android.view.Gravity.CENTER }
-        val retry = Button(this).apply { text = "تلاش دوباره"; setOnClickListener { pageLoaded = false; loadingOverlay.visibility = View.VISIBLE; progress.visibility = View.VISIBLE; loadUrl(homeUrl); loadHandler.postDelayed({ if (!pageLoaded && !isFinishing) showLoadError() }, 12000) } }
+        val retry = Button(this).apply { text = "تلاش دوباره"; setOnClickListener { pageLoaded = false; loadingOverlay.visibility = View.VISIBLE; this@MainActivity.progress.visibility = View.VISIBLE; webView.loadUrl(homeUrl); loadHandler.postDelayed({ if (!pageLoaded && !isFinishing) showLoadError() }, 12000) } }
         panel.addView(message, android.widget.LinearLayout.LayoutParams(-1, dp(72)))
         panel.addView(retry, android.widget.LinearLayout.LayoutParams(-2, dp(52)))
         loadingOverlay.addView(panel, FrameLayout.LayoutParams(-1, -1))
