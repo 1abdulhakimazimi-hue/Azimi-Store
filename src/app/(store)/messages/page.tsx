@@ -14,7 +14,7 @@ const initials = (name: string) => name?.trim()?.slice(0, 1) || "؟";
 const clock = (value: string) => { try { return new Date(value).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 const dayLabel = (value: string) => { try { return new Date(value).toLocaleDateString("fa-AF", { day: "numeric", month: "short" }); } catch { return ""; } };
 
-export default function MessagesPage() {
+export function MessagesPage({ conversation }: { conversation?: { kind: "seller" | "customer" | "support"; id?: number } }) {
   const { customer, authLoaded, toast } = useStore();
   const router = useRouter();
   const [routeReady, setRouteReady] = useState(false);
@@ -62,11 +62,14 @@ export default function MessagesPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setRouteSellerId(Number(params.get("sellerId") || 0));
-    setRouteCustomerId(Number(params.get("customerId") || 0));
-    setSupportOpen(params.get("support") === "1");
+    const sellerId = conversation?.kind === "seller" ? Number(conversation.id || 0) : Number(params.get("sellerId") || 0);
+    const customerId = conversation?.kind === "customer" ? Number(conversation.id || 0) : Number(params.get("customerId") || 0);
+    setRouteSellerId(sellerId);
+    setRouteCustomerId(customerId);
+    setSupportOpen(conversation?.kind === "support" || params.get("support") === "1");
+    if (customerId) setMode("seller");
     setRouteReady(true);
-  }, []);
+  }, [conversation]);
 
   useEffect(() => {
     if (!customer) return;
@@ -161,7 +164,8 @@ export default function MessagesPage() {
   );
 
   return (
-    <main className="mx-auto max-w-7xl px-3 py-5 pb-24 sm:px-5 sm:py-8" dir="rtl">
+    <main className={"mx-auto max-w-7xl px-3 sm:px-5 " + (isOpen ? "min-h-[100dvh] py-3 pb-4" : "py-5 pb-24 sm:py-8")} dir="rtl">
+      {!isOpen && <>
       <header className="relative mb-5 overflow-hidden rounded-[1.8rem] bg-gradient-to-l from-[#06143a] via-[#073aa8] to-[#071b58] p-5 text-white shadow-xl sm:p-7">
         <div className="pointer-events-none absolute -left-12 -top-20 h-56 w-56 rounded-full border-[28px] border-amber-300/10" />
         <div className="pointer-events-none absolute -bottom-24 right-1/3 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
@@ -184,7 +188,8 @@ export default function MessagesPage() {
         </div>
       )}
 
-      <section className="grid min-h-[620px] gap-4 lg:grid-cols-[350px_minmax(0,1fr)]">
+      </>}
+      <section className={"grid gap-4 " + (isOpen ? "min-h-[calc(100dvh-24px)] grid-cols-1" : "min-h-[620px] lg:grid-cols-[350px_minmax(0,1fr)]")}>
         <aside className={(isOpen ? "hidden" : "flex") + " min-h-[520px] flex-col overflow-hidden rounded-[1.6rem] border border-blue-100 bg-white shadow-[0_12px_35px_rgba(12,48,110,.12)]"}>
           <div className="border-b border-slate-100 bg-slate-50/80 p-4">
             <div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-slate-900">{mode === "seller" ? "صندوق پیام‌ها" : "گفتگوهای شما"}</h2><p className="mt-1 text-[11px] text-slate-500">{mode === "seller" ? "پیام‌های مشتریان شما" : "فروشنده یا پشتیبانی را انتخاب کنید"}</p></div><span className="rounded-xl bg-white px-3 py-2 text-xs font-black text-slate-600 shadow-sm">{mode === "seller" ? inbox.length : sellers.length}</span></div>
@@ -193,10 +198,10 @@ export default function MessagesPage() {
           <div className="flex-1 overflow-y-auto p-2">
             {mode === "customer" && (
               <>
-                <button onClick={() => { nearBottom.current = true; router.push("/messages?support=1"); setSeller(null); setSupportOpen(true); setRows([]); }} className={"mb-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition " + (supportOpen ? "border-amber-300 bg-amber-50" : "border-amber-100 bg-gradient-to-l from-amber-50/80 to-white hover:border-amber-300")}>
+                <button onClick={() => { nearBottom.current = true; router.push("/messages/chat/support"); setSeller(null); setSupportOpen(true); setRows([]); }} className={"mb-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition " + (supportOpen ? "border-amber-300 bg-amber-50" : "border-amber-100 bg-gradient-to-l from-amber-50/80 to-white hover:border-amber-300")}>
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-950 text-2xl text-amber-200 shadow">🎧</span><span className="min-w-0 flex-1"><b className="block text-sm text-slate-900">پشتیبانی فروشگاه عظیمی</b><small className="mt-1 block text-xs text-slate-500">راهنمایی و پاسخ‌گویی</small></span><span className="text-amber-600">←</span>
                 </button>
-                {filteredSellers.map(s => <button key={s.id} onClick={() => { nearBottom.current = true; router.push("/messages?sellerId=" + s.id); setSeller(s); setSupportOpen(false); setRows([]); }} className={"mb-1 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition hover:border-amber-200 hover:bg-amber-50/50 " + (seller?.id === s.id ? "border-amber-300 bg-amber-50" : "border-transparent")}>
+                {filteredSellers.map(s => <button key={s.id} onClick={() => { nearBottom.current = true; router.push("/messages/chat/seller/" + s.id); setSeller(s); setSupportOpen(false); setRows([]); }} className={"mb-1 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition hover:border-amber-200 hover:bg-amber-50/50 " + (seller?.id === s.id ? "border-amber-300 bg-amber-50" : "border-transparent")}>
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-slate-700 to-slate-950 text-lg font-black text-amber-200">{initials(s.name)}</span><span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{s.name}</b><small className="mt-1 block text-xs text-slate-400" dir="ltr">{s.phone}</small><small className="mt-1 block text-[10px] font-bold text-emerald-600">حساب تجاری فعال</small></span><span className="text-slate-300">←</span>
                 </button>)}
                 {!filteredSellers.length && <div className="px-4 py-10 text-center"><div className="text-3xl">🏬</div><p className="mt-3 text-sm font-bold text-slate-700">{sellers.length ? "فروشنده‌ای پیدا نشد" : "فروشنده فعالی موجود نیست"}</p><p className="mt-1 text-xs leading-6 text-slate-400">فروشنده‌های دارای حساب تجاری فعال در این بخش نمایش داده می‌شوند.</p></div>}
@@ -204,7 +209,7 @@ export default function MessagesPage() {
             )}
             {mode === "seller" && (
               <>
-                {filteredInbox.map(i => <button key={i.customerId} onClick={() => { nearBottom.current = true; router.push("/messages?customerId=" + i.customerId); setTarget(i); }} className={"mb-1 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition hover:border-amber-200 hover:bg-amber-50/50 " + (target?.customerId === i.customerId ? "border-amber-300 bg-amber-50" : "border-transparent")}>
+                {filteredInbox.map(i => <button key={i.customerId} onClick={() => { nearBottom.current = true; router.push("/messages/chat/customer/" + i.customerId); setTarget(i); }} className={"mb-1 flex w-full items-center gap-3 rounded-2xl border p-3 text-start transition hover:border-amber-200 hover:bg-amber-50/50 " + (target?.customerId === i.customerId ? "border-amber-300 bg-amber-50" : "border-transparent")}>
                   <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-100 to-slate-200 text-lg font-black text-slate-700">{initials(i.customerName)}{i.unread > 0 && <i className="absolute -left-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-red-500"/>}</span><span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{i.customerName}</b><small className="mt-1 block truncate text-xs text-slate-500">{i.message || "عکس یا پیام چندرسانه‌ای"}</small><small className="mt-1 block text-[10px] text-slate-400" dir="ltr">{i.phone}</small></span><span className="text-left"><small className="block text-[10px] text-slate-400">{clock(i.createdAt)}</small>{i.unread > 0 && <b className="mt-1 inline-flex min-w-6 justify-center rounded-full bg-red-500 px-2 py-1 text-[10px] text-white">{i.unread}</b>}</span>
                 </button>)}
                 {!filteredInbox.length && <div className="px-4 py-12 text-center"><div className="text-4xl">📭</div><p className="mt-3 text-sm font-bold text-slate-700">{inbox.length ? "موردی پیدا نشد" : "صندوق پیام خالی است"}</p><p className="mt-1 text-xs leading-6 text-slate-400">وقتی مشتری به شما پیام بدهد، گفتگو در اینجا ظاهر می‌شود.</p></div>}
@@ -264,3 +269,6 @@ export default function MessagesPage() {
     </main>
   );
 }
+
+
+export default MessagesPage;
