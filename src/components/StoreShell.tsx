@@ -219,7 +219,7 @@ export default function StoreShell({ children }: { children: ReactNode }) {
             { href: "/shop", icon: "▦", label: "فروشگاه" },
             { href: "/raffle", icon: "🎁", label: "قرعه‌کشی" },
             { href: "/messages", icon: "💬", label: "پیام‌ها" },
-            { href: "/account", icon: "👤", label: "حساب من" },
+            { href: "/cart", icon: "🛒", label: "سبد خرید" },
           ].map((item) => {
             const active = pathname === item.href;
             return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={"flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-bold transition " + (active ? "bg-gold-50 text-navy-950" : "text-navy-400 hover:bg-navy-50")}>
