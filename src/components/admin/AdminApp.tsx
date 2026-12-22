@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CrownMark } from "@/components/ui";
 import { CategoriesAdmin, ProductsAdmin } from "./AdminCatalog";
-import { BusinessAdmin, CouponsAdmin, CustomerPasswordAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
+import { BusinessAdmin, CouponsAdmin, CreateOrderAdmin, CustomerPasswordAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
 import { ERR_FA, Field, ImageUploader, adm, faNum, money } from "./common";
 import { RafflePaymentsAdmin } from "./RafflePaymentsAdmin";
 
@@ -216,6 +216,7 @@ const TABS = [
   ["dashboard", "📊", "داشبورد"],
   ["products", "🛍️", "محصولات"],
   ["orders", "📦", "سفارش‌ها"],
+  ["createOrder", "✍️", "ثبت سفارش جدید"],
   ["coupons", "🎁", "کد تخفیف"],
   ["reviews", "⭐", "نظرات"],
   ["customers", "👥", "مشتریان"],
@@ -277,6 +278,7 @@ export default function AdminApp() {
         {tab === "dashboard" && <Dashboard />}
         {tab === "products" && <ProductsAdmin notify={notify} />}
         {tab === "orders" && <OrdersAdmin notify={notify} />}
+        {tab === "createOrder" && <CreateOrderAdmin notify={notify} />}
         {tab === "coupons" && <CouponsAdmin notify={notify} />}
         {tab === "reviews" && <ReviewsAdmin notify={notify} />}
         {tab === "customers" && <CustomersAdmin />}
