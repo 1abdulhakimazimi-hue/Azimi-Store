@@ -46,7 +46,7 @@ export default function BusinessDashboardPage() {
   const [form, setForm] = useState({ name: "", description: "", price: "", stock: "1" });
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
-  const [tab, setTab] = useState<"overview" | "products" | "orders">("overview");
+  const [tab, setTab] = useState<"overview" | "products" | "orders" | "accounting">("overview");
   const [productSearch, setProductSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
 
@@ -85,6 +85,12 @@ export default function BusinessDashboardPage() {
   const productCount = info?.productCount ?? products.length;
   const revenue = useMemo(() => orders.filter(o => o.status !== "cancelled").reduce((sum, o) => sum + money(o.total), 0), [orders]);
   const pending = orders.filter(o => o.status === "new").length;
+  const activeOrders = orders.filter(o => o.status !== "cancelled");
+  const paidOrders = activeOrders.filter(o => ["paid", "completed", "success", "succeeded"].includes(String(o.paymentStatus || "").toLowerCase()));
+  const accountingSales = activeOrders.reduce((sum, o) => sum + money(o.total), 0);
+  const accountingReceived = paidOrders.reduce((sum, o) => sum + money(o.total), 0);
+  const accountingDue = Math.max(0, accountingSales - accountingReceived);
+  const cancelledTotal = orders.filter(o => o.status === "cancelled").reduce((sum, o) => sum + money(o.total), 0);
   const filteredProducts = products.filter(p => p.name.toLowerCase().includes(productSearch.trim().toLowerCase()));
   const filteredOrders = orders.filter(o => [o.name, o.code, o.phone].some(v => String(v || "").toLowerCase().includes(orderSearch.trim().toLowerCase())));
   const expiresAt = info?.businessExpiresAt ? new Date(info.businessExpiresAt) : null;
@@ -155,6 +161,7 @@ export default function BusinessDashboardPage() {
             <NavItem icon="▦" label="داشبورد اصلی" active={tab === "overview"} onClick={() => setTab("overview")} />
             <NavItem icon="▣" label="محصولات من" active={tab === "products"} onClick={() => setTab("products")} />
             <NavItem icon="🛒" label="سفارش‌ها" active={tab === "orders"} onClick={() => setTab("orders")} />
+            <NavItem icon="💼" label="حسابداری" active={tab === "accounting"} onClick={() => setTab("accounting")} />
             <NavItem icon="💬" label="پیام‌رسان" href="/messages" />
             <NavItem icon="🎁" label="قرعه‌کشی" href="/raffle" />
             <NavItem icon="🎟" label="حساب و بلیت‌های من" href="/account" />
@@ -206,7 +213,7 @@ export default function BusinessDashboardPage() {
           </section>
 
           <nav className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-blue-100 bg-white p-2 shadow-sm">
-            {([["overview","▦","داشبورد"],["products","▣","محصولات"],["orders","🛒","سفارش‌ها"]] as const).map(([key,icon,label]) => <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-2 py-3 text-sm font-black transition ${tab === key ? "bg-blue-700 text-white shadow-lg shadow-blue-900/20" : "text-slate-600 hover:bg-blue-50"}`}><span className="me-1">{icon}</span>{label}</button>)}
+            {([["overview","▦","داشبورد"],["products","▣","محصولات"],["orders","🛒","سفارش‌ها"],["accounting","💼","حسابداری"]] as const).map(([key,icon,label]) => <button key={key} onClick={() => setTab(key)} className={`rounded-xl px-2 py-3 text-sm font-black transition ${tab === key ? "bg-blue-700 text-white shadow-lg shadow-blue-900/20" : "text-slate-600 hover:bg-blue-50"}`}><span className="me-1">{icon}</span>{label}</button>)}
           </nav>
 
           {tab === "overview" && <div className="mt-4 grid gap-4 xl:grid-cols-[1.15fr_.85fr]">
@@ -244,6 +251,35 @@ export default function BusinessDashboardPage() {
             </section>
           </div>}
 
+          {tab === "accounting" && <div className="mt-4 space-y-4">
+            <section className="overflow-hidden rounded-[1.8rem] bg-gradient-to-l from-[#071b4b] via-[#0d367b] to-[#1762bd] p-5 text-white shadow-xl sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-black tracking-[.18em] text-blue-200">AZIMI STORE · FINANCE</p><h2 className="mt-2 text-2xl font-black">مرکز حسابداری فروشگاه</h2><p className="mt-2 text-sm text-blue-100/75">نمای روشن از فروش، دریافتی‌ها و مطالبات سفارش‌های شما</p></div><div className="grid h-14 w-14 place-items-center rounded-2xl border border-amber-300/30 bg-amber-400/15 text-3xl">💼</div></div>
+              <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <div className="rounded-2xl border border-white/10 bg-white/10 p-4"><p className="text-xs font-bold text-blue-100/70">فروش غیرلغوشده</p><p className="mt-2 text-xl font-black">{price(accountingSales)}</p><p className="mt-1 text-[10px] text-blue-100/60">مجموع مبلغ سفارش‌ها</p></div>
+                <div className="rounded-2xl border border-white/10 bg-white/10 p-4"><p className="text-xs font-bold text-blue-100/70">مبلغ دریافت‌شده</p><p className="mt-2 text-xl font-black text-emerald-300">{price(accountingReceived)}</p><p className="mt-1 text-[10px] text-blue-100/60">{n(paidOrders.length)} سفارش پرداخت‌شده</p></div>
+                <div className="rounded-2xl border border-white/10 bg-white/10 p-4"><p className="text-xs font-bold text-blue-100/70">مطالبات پرداخت‌نشده</p><p className="mt-2 text-xl font-black text-amber-300">{price(accountingDue)}</p><p className="mt-1 text-[10px] text-blue-100/60">نیازمند پیگیری پرداخت</p></div>
+                <div className="rounded-2xl border border-white/10 bg-white/10 p-4"><p className="text-xs font-bold text-blue-100/70">مبلغ سفارش‌های لغوشده</p><p className="mt-2 text-xl font-black">{price(cancelledTotal)}</p><p className="mt-1 text-[10px] text-blue-100/60">{n(orders.filter(o=>o.status==="cancelled").length)} سفارش لغوشده</p></div>
+              </div>
+            </section>
+            <div className="grid gap-4 xl:grid-cols-[1.05fr_.95fr]">
+              <section className="rounded-[1.6rem] border border-blue-100 bg-white p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black text-blue-700">خلاصه مالی</p><h3 className="mt-1 text-lg font-black">وضعیت حساب فروش</h3></div><span className="text-2xl">📊</span></div>
+                <div className="mt-5 space-y-4">
+                  <div><div className="mb-2 flex justify-between gap-2 text-sm"><span className="font-bold text-slate-600">دریافت‌شده</span><b className="text-emerald-700">{price(accountingReceived)}</b></div><div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{width:accountingSales>0?(accountingReceived/accountingSales*100)+"%":"0%"}}/></div></div>
+                  <div><div className="mb-2 flex justify-between gap-2 text-sm"><span className="font-bold text-slate-600">پرداخت‌نشده</span><b className="text-amber-700">{price(accountingDue)}</b></div><div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-amber-400" style={{width:accountingSales>0?(accountingDue/accountingSales*100)+"%":"0%"}}/></div></div>
+                </div><p className="mt-5 rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-900">این گزارش بر اساس وضعیت پرداخت ثبت‌شده برای سفارش‌ها محاسبه می‌شود. سفارش لغوشده در فروش و مطالبات حساب نشده است.</p>
+              </section>
+              <section className="rounded-[1.6rem] border border-blue-100 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div><p className="text-xs font-black text-blue-700">کنترل مالی</p><h3 className="mt-1 text-lg font-black">شاخص‌های حسابداری</h3></div><span className="text-2xl">🧾</span></div>
+                <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">تعداد کل سفارش‌ها</p><p className="mt-2 text-2xl font-black">{n(orders.length)}</p></div><div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">میانگین فروش سفارش</p><p className="mt-2 text-lg font-black">{price(activeOrders.length?accountingSales/activeOrders.length:0)}</p></div><div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">پرداخت‌شده</p><p className="mt-2 text-2xl font-black text-emerald-700">{n(paidOrders.length)}</p></div><div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">در انتظار پرداخت</p><p className="mt-2 text-2xl font-black text-amber-700">{n(activeOrders.length-paidOrders.length)}</p></div></div>
+              </section>
+            </div>
+            <section className="rounded-[1.6rem] border border-blue-100 bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-black text-blue-700">دفتر ثبت فروش</p><h3 className="mt-1 text-lg font-black">ریز تراکنش سفارش‌ها</h3><p className="mt-1 text-xs text-slate-500">برای بررسی جزئیات هر سفارش، وضعیت و مبلغ آن را مشاهده کنید.</p></div><button onClick={()=>void load(true)} disabled={refreshing} className="rounded-xl bg-blue-50 px-4 py-2 text-xs font-black text-blue-800 disabled:opacity-50">{refreshing?"در حال دریافت…":"↻ به‌روزرسانی گزارش"}</button></div>
+              <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-right text-sm"><thead><tr className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500"><th className="rounded-r-xl px-3 py-3">کد سفارش</th><th className="px-3 py-3">مشتری</th><th className="px-3 py-3">تاریخ</th><th className="px-3 py-3">مبلغ</th><th className="rounded-l-xl px-3 py-3">وضعیت مالی</th></tr></thead><tbody>
+                {orders.map(o=><tr key={o.id} className="border-b border-slate-100 last:border-0"><td className="px-3 py-3 font-black text-blue-800" dir="ltr">{o.code}</td><td className="px-3 py-3 font-bold">{o.name}</td><td className="px-3 py-3 text-xs text-slate-500">{new Date(o.createdAt).toLocaleDateString("fa-AF")}</td><td className="px-3 py-3 font-black">{price(money(o.total))}</td><td className="px-3 py-3"><span className={["paid","completed","success","succeeded"].includes(String(o.paymentStatus||"").toLowerCase())?"rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700":"rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700"}>{["paid","completed","success","succeeded"].includes(String(o.paymentStatus||"").toLowerCase())?"پرداخت‌شده":o.status==="cancelled"?"لغوشده":"پرداخت‌نشده"}</span></td></tr>)}
+                {!orders.length&&<tr><td colSpan={5} className="py-12 text-center text-sm text-slate-400">هنوز تراکنشی برای گزارش وجود ندارد.</td></tr>}
+              </tbody></table></div>
+            </section>
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">یادداشت: در این نسخه، گزارش فروش و پرداخت سفارش‌ها فعال است. بخش ثبت هزینه، برداشت و سود خالص تا زمان ایجاد دفتر مالی ذخیره‌شونده و تأییدشده، فعال یا محاسبه نشده است.</p>
+          </div>}
           {tab === "orders" && <section className="mt-4 rounded-[1.7rem] border border-blue-100 bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">مدیریت سفارش‌ها</h2><p className="mt-1 text-xs text-slate-500">فقط سفارش‌های مربوط به فروشگاه شما نمایش داده می‌شود.</p></div><input value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} className="field max-w-xs" placeholder="نام، شماره یا کد سفارش…"/></div>
             {orderError && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{orderError}</p>}
             <div className="mt-4 space-y-3">{filteredOrders.map(o=><article key={o.id} className="rounded-2xl border border-slate-200 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-black">{o.name}</p><p className="mt-1 text-xs text-slate-500" dir="ltr">{o.code} · {o.phone}</p><p className="mt-2 text-sm leading-6 text-slate-600">{o.items?.map(i=>`${i.name} × ${i.qty}`).join("، ")}</p></div><div className="shrink-0 text-left"><p className="font-black">{price(money(o.total))}</p><p className="mt-1 text-xs text-slate-500">{statusLabel[o.status] || o.status}</p><p className="mt-1 text-[11px] text-slate-400">پرداخت: {o.paymentStatus || "نامشخص"}</p></div></div>
