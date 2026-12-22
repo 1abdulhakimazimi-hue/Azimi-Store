@@ -4,6 +4,7 @@ import { and, desc, eq, ilike, inArray, isNotNull, or, sql, asc } from "drizzle-
 import { db } from "@/db";
 import {
   categories,
+  businessApplications,
   coupons,
   customers,
   customerMessages,
@@ -492,6 +493,37 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         .orderBy(desc(customers.points), asc(customers.createdAt), asc(customers.id))
         .limit(500);
       return json(rows.map((r, i) => ({ ...r, rank: i + 1 })));
+    }
+
+    /* ---------- ثبت درخواست حساب تجاری با نگهداری خصوصی مدرک ---------- */
+    if (a === "business" && b === "application" && m === "POST") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const form = await req.formData();
+      const firstName = str(form.get("firstName"), 60);
+      const lastName = str(form.get("lastName"), 60);
+      const phone = normPhone(str(form.get("phone"), 20));
+      const province = str(form.get("province"), 80);
+      const city = str(form.get("city"), 80);
+      const plan = str(form.get("plan"), 20) || "month";
+      const file = form.get("document");
+      if (firstName.length < 2 || lastName.length < 2 || phone.replace(/\\D/g, "").length < 8 || !province || !city) return fail("APPLICATION_FIELDS_REQUIRED", 400);
+      if (!["trial", "week", "month"].includes(plan)) return fail("INVALID_BUSINESS_PLAN", 400);
+      if (!(file instanceof File)) return fail("DOCUMENT_REQUIRED", 400);
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) return fail("DOCUMENT_INVALID", 413);
+      const [current] = await db.select({ businessStatus: customers.businessStatus, businessTrialUsed: customers.businessTrialUsed, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+      if (current?.businessStatus === "pending") return fail("BUSINESS_APPLICATION_PENDING", 409);
+      if (current?.businessStatus === "active" && current.businessExpiresAt && current.businessExpiresAt > new Date()) return fail("BUSINESS_ALREADY_ACTIVE", 409);
+      if (plan === "trial" && current?.businessTrialUsed) return fail("BUSINESS_TRIAL_ALREADY_USED", 409);
+      const documentData = Buffer.from(await file.arrayBuffer());
+      await db.transaction(async (tx) => {
+        await tx.insert(businessApplications).values({
+          customerId: cu.id, firstName, lastName, phone, province, city,
+          documentMime: file.type, documentData, requestedPlan: plan, status: "pending",
+        });
+        await tx.update(customers).set({ businessStatus: "pending", businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
+      });
+      return json({ ok: true, status: "pending" });
     }
 
     /* ---------- حساب تجاری مشتری ---------- */
