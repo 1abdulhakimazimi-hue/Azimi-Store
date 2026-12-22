@@ -104,7 +104,25 @@ export default function BusinessDashboardPage() {
   const chartOrders = [...orders].filter(o => o.status !== "cancelled").slice(0, 7).reverse();
   const maxChartValue = Math.max(1, ...chartOrders.map(o => money(o.total)));
 
-  useEffect(() => {\n    if (tab !== "accounting" || !customer) return;\n    let alive = true;\n    api<{rows:typeof ledger;summary:typeof ledgerSummary}>("/business/accounting").then(r => { if (alive && r.ok && r.data) { setLedger(r.data.rows || []); setLedgerSummary(r.data.summary || {revenue:0,received:0,due:0,expenses:0,withdrawals:0,net:0,orderCount:0}); } });\n    return () => { alive = false; };\n  }, [tab, customer]);\n\n  async function saveLedgerEntry(e: React.FormEvent) {\n    e.preventDefault(); if (ledgerSaving) return; setLedgerSaving(true);\n    const r = await api("/business/accounting", {method:"POST", body:{type:ledgerForm.type,title:ledgerForm.title.trim(),amount:Number(ledgerForm.amount),note:ledgerForm.note.trim()}});\n    setLedgerSaving(false);\n    if (!r.ok) { toast(r.error === "BUSINESS_SUBSCRIPTION_EXPIRED" ? "اعتبار حساب تجاری پایان یافته است." : "ثبت مورد مالی انجام نشد."); return; }\n    setLedgerForm({type:"expense",title:"",amount:"",note:""});\n    const fresh = await api<{rows:typeof ledger;summary:typeof ledgerSummary}>("/business/accounting");\n    if (fresh.ok && fresh.data) { setLedger(fresh.data.rows || []); setLedgerSummary(fresh.data.summary || ledgerSummary); }\n    toast("مورد مالی در دفتر حسابداری شما ثبت شد.");\n  }\n\n  async function addProduct(e: React.FormEvent) {
+  useEffect(() => {
+    if (tab !== "accounting" || !customer) return;
+    let alive = true;
+    api<{rows:typeof ledger;summary:typeof ledgerSummary}>("/business/accounting").then(r => { if (alive && r.ok && r.data) { setLedger(r.data.rows || []); setLedgerSummary(r.data.summary || {revenue:0,received:0,due:0,expenses:0,withdrawals:0,net:0,orderCount:0}); } });
+    return () => { alive = false; };
+  }, [tab, customer]);
+
+  async function saveLedgerEntry(e: React.FormEvent) {
+    e.preventDefault(); if (ledgerSaving) return; setLedgerSaving(true);
+    const r = await api("/business/accounting", {method:"POST", body:{type:ledgerForm.type,title:ledgerForm.title.trim(),amount:Number(ledgerForm.amount),note:ledgerForm.note.trim()}});
+    setLedgerSaving(false);
+    if (!r.ok) { toast(r.error === "BUSINESS_SUBSCRIPTION_EXPIRED" ? "اعتبار حساب تجاری پایان یافته است." : "ثبت مورد مالی انجام نشد."); return; }
+    setLedgerForm({type:"expense",title:"",amount:"",note:""});
+    const fresh = await api<{rows:typeof ledger;summary:typeof ledgerSummary}>("/business/accounting");
+    if (fresh.ok && fresh.data) { setLedger(fresh.data.rows || []); setLedgerSummary(fresh.data.summary || ledgerSummary); }
+    toast("مورد مالی در دفتر حسابداری شما ثبت شد.");
+  }
+
+  async function addProduct(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
