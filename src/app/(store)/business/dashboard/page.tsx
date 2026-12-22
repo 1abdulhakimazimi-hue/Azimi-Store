@@ -49,6 +49,10 @@ export default function BusinessDashboardPage() {
   const [tab, setTab] = useState<"overview" | "products" | "orders" | "accounting">("overview");
   const [productSearch, setProductSearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
+  const [ledger, setLedger] = useState<{id:number;type:string;title:string;amount:number;note:string;createdAt:string}[]>([]);
+  const [ledgerSummary, setLedgerSummary] = useState({revenue:0,received:0,due:0,expenses:0,withdrawals:0,net:0,orderCount:0});
+  const [ledgerForm, setLedgerForm] = useState({type:"expense",title:"",amount:"",note:""});
+  const [ledgerSaving, setLedgerSaving] = useState(false);
 
   useEffect(() => {
     const urls = imageFiles.map(file => URL.createObjectURL(file));
@@ -100,7 +104,7 @@ export default function BusinessDashboardPage() {
   const chartOrders = [...orders].filter(o => o.status !== "cancelled").slice(0, 7).reverse();
   const maxChartValue = Math.max(1, ...chartOrders.map(o => money(o.total)));
 
-  async function addProduct(e: React.FormEvent) {
+  useEffect(() => {\n    if (tab !== "accounting" || !customer) return;\n    let alive = true;\n    api<{rows:typeof ledger;summary:typeof ledgerSummary}>("/business/accounting").then(r => { if (alive && r.ok && r.data) { setLedger(r.data.rows || []); setLedgerSummary(r.data.summary || {revenue:0,received:0,due:0,expenses:0,withdrawals:0,net:0,orderCount:0}); } });\n    return () => { alive = false; };\n  }, [tab, customer]);\n\n  async function saveLedgerEntry(e: React.FormEvent) {\n    e.preventDefault(); if (ledgerSaving) return; setLedgerSaving(true);\n    const r = await api("/business/accounting", {method:"POST", body:{type:ledgerForm.type,title:ledgerForm.title.trim(),amount:Number(ledgerForm.amount),note:ledgerForm.note.trim()}});\n    setLedgerSaving(false);\n    if (!r.ok) { toast(r.error === "BUSINESS_SUBSCRIPTION_EXPIRED" ? "اعتبار حساب تجاری پایان یافته است." : "ثبت مورد مالی انجام نشد."); return; }\n    setLedgerForm({type:"expense",title:"",amount:"",note:""});\n    const fresh = await api<{rows:typeof ledger;summary:typeof ledgerSummary}>("/business/accounting");\n    if (fresh.ok && fresh.data) { setLedger(fresh.data.rows || []); setLedgerSummary(fresh.data.summary || ledgerSummary); }\n    toast("مورد مالی در دفتر حسابداری شما ثبت شد.");\n  }\n\n  async function addProduct(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
@@ -252,6 +256,19 @@ export default function BusinessDashboardPage() {
           </div>}
 
           {tab === "accounting" && <div className="mt-4 space-y-4">
+            <section className="rounded-[1.6rem] border border-blue-100 bg-white p-5 shadow-sm">
+              <div><p className="text-xs font-black text-blue-700">دفتر مالی اختصاصی شما</p><h3 className="mt-1 text-lg font-black">ثبت هزینه و برداشت</h3><p className="mt-1 text-xs leading-6 text-slate-500">این دفتر فقط برای حساب خودتان است. درآمد فروش از سفارش‌ها محاسبه می‌شود؛ هزینه‌ها و برداشت‌ها را دستی ثبت کنید.</p></div>
+              <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4"><div className="rounded-xl bg-slate-50 p-3"><small className="text-slate-500">درآمد فروش</small><b className="mt-1 block">{price(ledgerSummary.revenue)}</b></div><div className="rounded-xl bg-slate-50 p-3"><small className="text-slate-500">هزینه‌ها</small><b className="mt-1 block">{price(ledgerSummary.expenses)}</b></div><div className="rounded-xl bg-slate-50 p-3"><small className="text-slate-500">برداشت‌ها</small><b className="mt-1 block">{price(ledgerSummary.withdrawals)}</b></div><div className="rounded-xl bg-blue-50 p-3"><small className="text-blue-700">مانده پس از هزینه و برداشت</small><b className="mt-1 block text-blue-900">{price(ledgerSummary.net)}</b></div></div>
+              <form onSubmit={saveLedgerEntry} className="mt-4 grid gap-3 md:grid-cols-4">
+                <select className="field" value={ledgerForm.type} onChange={e=>setLedgerForm({...ledgerForm,type:e.target.value})}><option value="expense">ثبت هزینه</option><option value="withdrawal">ثبت برداشت</option></select>
+                <input required minLength={2} maxLength={120} className="field" placeholder="عنوان؛ مانند کرایه یا بسته‌بندی" value={ledgerForm.title} onChange={e=>setLedgerForm({...ledgerForm,title:e.target.value})}/>
+                <input required type="number" min="1" max="1000000000" className="field" placeholder="مبلغ" value={ledgerForm.amount} onChange={e=>setLedgerForm({...ledgerForm,amount:e.target.value})}/>
+                <button disabled={ledgerSaving || !active} className="btn-gold rounded-xl disabled:opacity-50">{ledgerSaving?"در حال ثبت…":"ثبت در دفتر مالی"}</button>
+                <input className="field md:col-span-4" maxLength={500} placeholder="یادداشت (اختیاری)" value={ledgerForm.note} onChange={e=>setLedgerForm({...ledgerForm,note:e.target.value})}/>
+              </form>
+              {!active && <p className="mt-2 text-xs text-amber-700">برای ثبت هزینه یا برداشت، حساب تجاری باید فعال باشد.</p>}
+              <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[560px] text-right text-sm"><thead><tr className="border-b bg-slate-50 text-slate-500"><th className="p-3">نوع</th><th className="p-3">عنوان</th><th className="p-3">مبلغ</th><th className="p-3">تاریخ</th></tr></thead><tbody>{ledger.map(x=><tr key={x.id} className="border-b border-slate-100"><td className="p-3">{x.type==="expense"?"هزینه":x.type==="withdrawal"?"برداشت":"درآمد"}</td><td className="p-3 font-bold">{x.title}{x.note&&<small className="block text-slate-400">{x.note}</small>}</td><td className="p-3 font-black">{price(x.amount)}</td><td className="p-3 text-xs text-slate-500">{new Date(x.createdAt).toLocaleDateString("fa-AF")}</td></tr>)}{!ledger.length&&<tr><td colSpan={4} className="p-8 text-center text-slate-400">هنوز هزینه یا برداشتی ثبت نشده است.</td></tr>}</tbody></table></div>
+            </section>
             <section className="overflow-hidden rounded-[1.8rem] bg-gradient-to-l from-[#071b4b] via-[#0d367b] to-[#1762bd] p-5 text-white shadow-xl sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-black tracking-[.18em] text-blue-200">AZIMI STORE · FINANCE</p><h2 className="mt-2 text-2xl font-black">مرکز حسابداری فروشگاه</h2><p className="mt-2 text-sm text-blue-100/75">نمای روشن از فروش، دریافتی‌ها و مطالبات سفارش‌های شما</p></div><div className="grid h-14 w-14 place-items-center rounded-2xl border border-amber-300/30 bg-amber-400/15 text-3xl">💼</div></div>
               <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
