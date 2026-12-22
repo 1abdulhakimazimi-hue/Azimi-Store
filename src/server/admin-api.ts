@@ -392,7 +392,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           requested.set(id, (requested.get(id) ?? 0) + qty);
         }
         const ids = [...requested.keys()];
-        let created: Awaited<ReturnType<typeof db.transaction>>;
+        let created: { error: "PRODUCT_NOT_AVAILABLE" | "STOCK" | "INVALID_ITEMS" } | { order: typeof orders.$inferSelect };
         try {
           created = await db.transaction(async (tx) => {
           const rows = await tx.select().from(products).where(inArray(products.id, ids));
@@ -431,7 +431,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           await tx.insert(manualSales).values(lines.map((line) => ({
             productId: line.productId, orderId: saved!.id, productName: line.name, qty: line.qty,
             salePrice: line.price, purchaseCost: rows.find((product) => product.id === line.productId)?.purchaseCost ?? 0,
-            channel: "offline",
+            channel: "online",
           })));
           return { order: saved };
         });
