@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   categories,
+  businessApplications,
   coupons,
   customers,
   customerSessions,
@@ -96,6 +97,56 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
 
     if (!verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) return fail("UNAUTHORIZED", 401);
     await ensureSeed();
+
+    /* ---------- درخواست‌های خصوصی حساب تجاری ---------- */
+    if (a === "business-applications") {
+      if (m === "GET") {
+        const rows = await db.select({
+          id: businessApplications.id,
+          customerId: businessApplications.customerId,
+          firstName: businessApplications.firstName,
+          lastName: businessApplications.lastName,
+          phone: businessApplications.phone,
+          province: businessApplications.province,
+          city: businessApplications.city,
+          documentMime: businessApplications.documentMime,
+          documentData: businessApplications.documentData,
+          requestedPlan: businessApplications.requestedPlan,
+          status: businessApplications.status,
+          reviewNote: businessApplications.reviewNote,
+          submittedAt: businessApplications.submittedAt,
+        }).from(businessApplications).orderBy(desc(businessApplications.submittedAt)).limit(200);
+        return json(rows.map((row) => ({ ...row, documentData: Buffer.from(row.documentData).toString("base64") })));
+      }
+      if (m === "PATCH" && b) {
+        const d = await body(req);
+        const id = Number(b);
+        const status = str(d.status, 20);
+        const reviewNote = str(d.reviewNote, 500);
+        if (!Number.isInteger(id) || id < 1 || !["approved", "rejected"].includes(status)) return fail("INVALID_APPLICATION", 400);
+        const result = await db.transaction(async (tx) => {
+          const [application] = await tx.select().from(businessApplications).where(eq(businessApplications.id, id)).for("update").limit(1);
+          if (!application) return "NOT_FOUND" as const;
+          if (application.status !== "pending") return "ALREADY_REVIEWED" as const;
+          const now = new Date();
+          await tx.update(businessApplications).set({ status, reviewNote, reviewedAt: now }).where(eq(businessApplications.id, id));
+          if (status === "approved") {
+            const duration = application.requestedPlan === "trial" ? 3 : application.requestedPlan === "week" ? 7 : 30;
+            await tx.update(customers).set({
+              businessStatus: "active",
+              businessExpiresAt: new Date(now.getTime() + duration * 24 * 60 * 60 * 1000),
+              businessTrialUsed: application.requestedPlan === "trial",
+            }).where(eq(customers.id, application.customerId));
+          } else {
+            await tx.update(customers).set({ businessStatus: "rejected" }).where(eq(customers.id, application.customerId));
+          }
+          return "SAVED" as const;
+        });
+        if (result === "NOT_FOUND") return fail("NOT_FOUND", 404);
+        if (result === "ALREADY_REVIEWED") return fail("ALREADY_REVIEWED", 409);
+        return json({ ok: true, status });
+      }
+    }
 
     if (a === "raffle-control") {
       if (m === "GET") {
