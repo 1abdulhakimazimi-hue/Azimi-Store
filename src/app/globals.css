@@ -334,3 +334,14 @@ html[data-compact="true"] .field {
   0% { transform: translateX(-120%); }
   100% { transform: translateX(260%); }
 }
+
+
+/* Prevent accidental selection/copy of page text while keeping form editing available. */
+html, body, body * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, select, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
