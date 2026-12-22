@@ -16,6 +16,7 @@ import {
   products,
   reviews,
   settings,
+  sellerLedger,
   wishlist,
 } from "@/db/schema";
 import {
@@ -545,6 +546,33 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         if (!["trial", "week", "month"].includes(String(d.plan))) return fail("INVALID_BUSINESS_PLAN");
         await db.update(customers).set({ businessStatus: "pending", businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
         return json({ ok: true, status: "pending", requestedPlan: d.plan });
+      }
+    }
+
+    /* ---------- دفتر حسابداری خصوصی فروشنده ---------- */
+    if (a === "business" && b === "accounting" && !c) {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      if (m === "GET") {
+        const rows = await db.select().from(sellerLedger).where(eq(sellerLedger.sellerCustomerId, cu.id)).orderBy(desc(sellerLedger.createdAt)).limit(500);
+        const sales = await db.select({ total: orders.total, status: orders.status, paymentStatus: orders.paymentStatus, createdAt: orders.createdAt }).from(orders).where(eq(orders.sellerCustomerId, cu.id)).orderBy(desc(orders.createdAt)).limit(1000);
+        const validSales = sales.filter((o) => o.status !== "cancelled");
+        const revenue = validSales.reduce((sum, o) => sum + o.total, 0);
+        const received = validSales.filter((o) => ["paid", "completed", "success", "succeeded"].includes(String(o.paymentStatus).toLowerCase())).reduce((sum, o) => sum + o.total, 0);
+        const expenses = rows.filter((r) => r.type === "expense").reduce((sum, r) => sum + r.amount, 0);
+        const withdrawals = rows.filter((r) => r.type === "withdrawal").reduce((sum, r) => sum + r.amount, 0);
+        return json({ rows, summary: { revenue, received, due: Math.max(0, revenue - received), expenses, withdrawals, net: revenue - expenses - withdrawals, orderCount: validSales.length } });
+      }
+      if (m === "POST") {
+        const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+        if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+        const d = await body(req);
+        const type = str(d.type, 20);
+        const title = str(d.title, 120);
+        const amount = Math.floor(num(d.amount));
+        if (!["expense", "withdrawal"].includes(type) || title.length < 2 || amount <= 0 || amount > 1000000000) return fail("ACCOUNTING_ENTRY_INVALID", 400);
+        const [entry] = await db.insert(sellerLedger).values({ sellerCustomerId: cu.id, type, title, amount, note: str(d.note, 500) }).returning();
+        return json({ ok: true, entry });
       }
     }
 
