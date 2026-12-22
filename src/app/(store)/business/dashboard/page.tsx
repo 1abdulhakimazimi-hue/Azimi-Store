@@ -313,7 +313,7 @@ export default function BusinessDashboardPage() {
                 {!orders.length&&<tr><td colSpan={5} className="py-12 text-center text-sm text-slate-400">هنوز تراکنشی برای گزارش وجود ندارد.</td></tr>}
               </tbody></table></div>
             </section>
-            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">یادداشت: در این نسخه، گزارش فروش و پرداخت سفارش‌ها فعال است. بخش ثبت هزینه، برداشت و سود خالص تا زمان ایجاد دفتر مالی ذخیره‌شونده و تأییدشده، فعال یا محاسبه نشده است.</p>
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">یادداشت: درآمد و دریافتی‌ها از سفارش‌های ثبت‌شده محاسبه می‌شوند؛ هزینه‌ها و برداشت‌ها از دفتر مالی اختصاصی همین فروشنده خوانده می‌شوند. ماندهٔ خالص برابر درآمد فروش منهای هزینه‌ها و برداشت‌های ثبت‌شده است.</p>
           </div>}
           {tab === "orders" && <section className="mt-4 rounded-[1.7rem] border border-blue-100 bg-white p-5 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-black">مدیریت سفارش‌ها</h2><p className="mt-1 text-xs text-slate-500">فقط سفارش‌های مربوط به فروشگاه شما نمایش داده می‌شود.</p></div><input value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} className="field max-w-xs" placeholder="نام، شماره یا کد سفارش…"/></div>
             {orderError && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{orderError}</p>}
