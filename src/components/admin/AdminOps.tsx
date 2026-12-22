@@ -500,3 +500,144 @@ export function BusinessAdmin({ notify }: { notify: (m: string) => void }) {
     })}
   </div>;
 }
+
+
+type AdminOrderProduct = { id: number; name: string; price: number; salePrice: number | null; stock: number; images: string[]; active: boolean };
+type AdminOrderCustomer = { id: number; name: string; phone: string };
+type DraftOrderLine = { productId: number; name: string; price: number; qty: number; stock: number; image: string | null };
+
+export function CreateOrderAdmin({ notify }: { notify: (m: string) => void }) {
+  const [products, setProducts] = useState<AdminOrderProduct[]>([]);
+  const [customers, setCustomers] = useState<AdminOrderCustomer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [customerId, setCustomerId] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [note, setNote] = useState("");
+  const [productId, setProductId] = useState("");
+  const [qty, setQty] = useState("1");
+  const [lines, setLines] = useState<DraftOrderLine[]>([]);
+  const [productQuery, setProductQuery] = useState("");
+  const [createdCode, setCreatedCode] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [p, c] = await Promise.all([
+      adm<AdminOrderProduct[]>("/products"),
+      adm<AdminOrderCustomer[]>("/customers"),
+    ]);
+    if (Array.isArray(p.data)) setProducts(p.data.filter((item) => item.active));
+    if (Array.isArray(c.data)) setCustomers(c.data);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const total = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+  const selectedProduct = products.find((item) => item.id === Number(productId));
+  const shownProducts = products.filter((item) => item.name.toLowerCase().includes(productQuery.trim().toLowerCase()));
+
+  const chooseCustomer = (value: string) => {
+    setCustomerId(value);
+    const customer = customers.find((item) => String(item.id) === value);
+    if (customer) { setName(customer.name); setPhone(customer.phone); }
+    else { setName(""); setPhone(""); }
+  };
+
+  const addLine = () => {
+    if (!selectedProduct) return notify("لطفاً یک محصول انتخاب کنید.");
+    const amount = Number(qty);
+    if (!Number.isInteger(amount) || amount < 1) return notify("تعداد محصول درست نیست.");
+    const price = selectedProduct.salePrice && selectedProduct.salePrice > 0 && selectedProduct.salePrice < selectedProduct.price ? selectedProduct.salePrice : selectedProduct.price;
+    const existing = lines.find((line) => line.productId === selectedProduct.id);
+    const nextQty = (existing?.qty ?? 0) + amount;
+    if (nextQty > selectedProduct.stock) return notify("تعداد واردشده از موجودی محصول بیشتر است.");
+    setLines((old) => existing
+      ? old.map((line) => line.productId === selectedProduct.id ? { ...line, qty: nextQty } : line)
+      : [...old, { productId: selectedProduct.id, name: selectedProduct.name, price, qty: amount, stock: selectedProduct.stock, image: selectedProduct.images?.[0] ?? null }]);
+    setProductId("");
+    setQty("1");
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    if (name.trim().length < 2 || phone.trim().length < 8 || address.trim().length < 5 || !lines.length) return notify("مشخصات مشتری، آدرس و حداقل یک محصول را وارد کنید.");
+    setSaving(true);
+    setCreatedCode("");
+    const result = await adm<{ code?: string; total?: number }>("/orders", {
+      method: "POST",
+      body: { customerId: customerId ? Number(customerId) : null, name: name.trim(), phone: phone.trim(), address: address.trim(), note: note.trim(), items: lines.map((line) => ({ productId: line.productId, qty: line.qty })) },
+    });
+    setSaving(false);
+    if (!result.ok) {
+      const messages: Record<string, string> = { STOCK: "موجودی یکی از محصولات کافی نیست.", PRODUCT_NOT_AVAILABLE: "یکی از محصولات غیرفعال یا پیدا نشد.", CUSTOMER_NOT_FOUND: "مشتری انتخاب‌شده پیدا نشد.", INVALID: "اطلاعات سفارش ناقص است." };
+      notify(messages[result.error ?? ""] ?? ERR_FA[result.error ?? ""] ?? "ثبت سفارش ناموفق بود.");
+      await load();
+      return;
+    }
+    setCreatedCode(result.data.code ?? "");
+    notify("سفارش با موفقیت ثبت شد.");
+    setCustomerId(""); setName(""); setPhone(""); setAddress(""); setNote(""); setLines([]); setProductId(""); setQty("1");
+    await load();
+  };
+
+  if (loading) return <div className="card animate-pulse p-10 text-center text-navy-400">در حال بارگذاری محصولات و مشتریان…</div>;
+
+  return (
+    <div className="space-y-5">
+      <section className="hero-bg overflow-hidden rounded-[1.8rem] p-5 text-white shadow-xl ring-1 ring-gold-400/30 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><p className="text-[10px] font-black tracking-[.2em] text-gold-300">AZIMI STORE · ORDER DESK</p><h2 className="mt-2 text-2xl font-black sm:text-3xl">ثبت سفارش جدید</h2><p className="mt-2 text-xs leading-6 text-blue-100/70">سفارش مشتری را از طرف مدیریت ثبت کنید؛ موجودی محصولات پس از ثبت موفق به‌صورت خودکار کم می‌شود.</p></div>
+          <div className="grid h-16 w-16 place-items-center rounded-2xl border border-gold-300/40 bg-white/10 text-3xl shadow-lg">🧾</div>
+        </div>
+      </section>
+
+      {createdCode && <div className="card border border-emerald-200 bg-emerald-50 p-4 text-emerald-800"><p className="font-black">سفارش ثبت شد ✔</p><p className="mt-1 text-sm">کد پیگیری: <b dir="ltr">{createdCode}</b></p></div>}
+
+      <form onSubmit={submit} className="grid items-start gap-5 xl:grid-cols-[1.1fr_.9fr]">
+        <div className="space-y-5">
+          <section className="card space-y-4 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2"><h3 className="font-black text-navy-900">👤 مشخصات مشتری</h3><span className="rounded-full bg-blue-50 px-3 py-1 text-[10px] font-bold text-blue-700">مرحله ۱</span></div>
+            <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">انتخاب مشتری ثبت‌شده (اختیاری)</span><select className="field" value={customerId} onChange={(e) => chooseCustomer(e.target.value)}><option value="">مشتری جدید / ورود دستی مشخصات</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} — {customer.phone}</option>)}</select></label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">نام مشتری</span><input required minLength={2} className="field" value={name} onChange={(e) => { setName(e.target.value); setCustomerId(""); }} placeholder="نام و تخلص"/></label>
+              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">شماره تماس</span><input required inputMode="tel" dir="ltr" className="field text-end" value={phone} onChange={(e) => { setPhone(e.target.value); setCustomerId(""); }} placeholder="+93…"/></label>
+            </div>
+            <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">آدرس تحویل</span><textarea required minLength={5} rows={2} className="field" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="ولایت، شهر، ناحیه و آدرس دقیق"/></label>
+            <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">یادداشت سفارش (اختیاری)</span><textarea rows={2} className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیحات لازم برای تحویل یا مشتری"/></label>
+          </section>
+
+          <section className="card space-y-4 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2"><h3 className="font-black text-navy-900">🛍️ افزودن محصولات</h3><span className="rounded-full bg-blue-50 px-3 py-1 text-[10px] font-bold text-blue-700">مرحله ۲</span></div>
+            <input className="field" value={productQuery} onChange={(e) => setProductQuery(e.target.value)} placeholder="جستجوی نام محصول…"/>
+            <div className="grid gap-3 sm:grid-cols-[1fr_110px]">
+              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">محصول</span><select className="field" value={productId} onChange={(e) => setProductId(e.target.value)}><option value="">انتخاب محصول</option>{shownProducts.map((product) => <option key={product.id} value={product.id}>{product.name} · موجودی {faNum(product.stock)}</option>)}</select></label>
+              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">تعداد</span><input type="number" min="1" max={selectedProduct?.stock ?? 10000} className="field" dir="ltr" value={qty} onChange={(e) => setQty(e.target.value)}/></label>
+            </div>
+            {selectedProduct && <div className="flex items-center justify-between rounded-xl bg-navy-50 p-3 text-xs"><span className="font-bold">{selectedProduct.name}</span><span className="font-black text-emerald-700">{money(selectedProduct.salePrice && selectedProduct.salePrice > 0 && selectedProduct.salePrice < selectedProduct.price ? selectedProduct.salePrice : selectedProduct.price)}</span></div>}
+            <button type="button" onClick={addLine} className="btn-navy w-full rounded-xl py-3 font-bold">＋ افزودن به سفارش</button>
+          </section>
+        </div>
+
+        <aside className="card h-fit space-y-4 p-4 sm:p-5 xl:sticky xl:top-28">
+          <div className="flex items-center justify-between"><h3 className="font-black text-navy-900">🧺 خلاصه سفارش</h3><span className="rounded-full bg-gold-50 px-3 py-1 text-[10px] font-bold text-gold-700">{faNum(lines.length)} قلم</span></div>
+          <div className="space-y-2">
+            {lines.map((line) => <div key={line.productId} className="flex items-center gap-3 rounded-xl border border-navy-100 p-2">
+              <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-navy-50 text-xl">{line.image ? <img src={line.image} alt={line.name} className="h-full w-full object-cover"/> : "📦"}</div>
+              <div className="min-w-0 flex-1"><p className="truncate text-xs font-black">{line.name}</p><p className="mt-1 text-[10px] text-navy-400">{money(line.price)} × {faNum(line.qty)}</p></div>
+              <b className="text-xs">{money(line.price * line.qty)}</b>
+              <button type="button" onClick={() => setLines((old) => old.filter((item) => item.productId !== line.productId))} className="rounded-lg bg-red-50 px-2 py-1 text-xs font-bold text-red-600" aria-label="حذف محصول">✕</button>
+            </div>)}
+            {!lines.length && <div className="rounded-xl border border-dashed border-navy-200 p-8 text-center text-xs text-navy-400">هنوز محصولی به سفارش اضافه نشده است.</div>}
+          </div>
+          <div className="border-t border-dashed border-navy-200 pt-4"><div className="flex justify-between text-sm text-navy-500"><span>جمع سفارش</span><b className="text-xl font-black text-navy-950">{money(total)}</b></div><p className="mt-2 text-[10px] text-navy-400">روش پرداخت: پرداخت در محل · وضعیت اولیه: پرداخت‌نشده</p></div>
+          <button type="submit" disabled={saving || !lines.length} className="btn-gold w-full rounded-xl py-3.5 text-base font-black disabled:cursor-not-allowed disabled:opacity-50">{saving ? "در حال ثبت سفارش…" : "✔ ثبت نهایی سفارش"}</button>
+          <p className="text-center text-[10px] leading-5 text-navy-400">با ثبت نهایی، سفارش در فهرست سفارش‌ها ثبت و موجودی محصولات به‌روزرسانی می‌شود.</p>
+        </aside>
+      </form>
+    </div>
+  );
+}
