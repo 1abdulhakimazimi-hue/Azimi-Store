@@ -328,3 +328,9 @@ html[data-compact="true"] .field {
   padding-top: .55rem;
   padding-bottom: .55rem;
 }
+
+
+@keyframes store-loading {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(260%); }
+}
