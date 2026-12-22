@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CrownMark } from "@/components/ui";
 import { CategoriesAdmin, ProductsAdmin } from "./AdminCatalog";
-import { BusinessAdmin, CouponsAdmin, CreateOrderAdmin, CustomerPasswordAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
+import { BusinessAdmin, BusinessApplicationsAdmin, CouponsAdmin, CreateOrderAdmin, CustomerPasswordAdmin, CustomersAdmin, MessagesAdmin, NotificationsAdmin, OrdersAdmin, ReviewsAdmin, SalesAdmin } from "./AdminOps";
 import { ERR_FA, Field, ImageUploader, adm, faNum, money } from "./common";
 import { RafflePaymentsAdmin } from "./RafflePaymentsAdmin";
 
@@ -284,7 +284,7 @@ export default function AdminApp() {
         {tab === "customers" && <CustomersAdmin />}
         {tab === "raffle" && <RafflePaymentsAdmin notify={notify} />}
         {tab === "password" && <CustomerPasswordAdmin notify={notify} />}
-        {tab === "business" && <BusinessAdmin notify={notify} />}
+        {tab === "business" && <div className="space-y-6"><BusinessApplicationsAdmin notify={notify} /><BusinessAdmin notify={notify} /></div>}
         {tab === "sales" && <SalesAdmin notify={notify} />}
         {tab === "notifications" && <NotificationsAdmin notify={notify} />}
         {tab === "messages" && <MessagesAdmin notify={notify} />}
