@@ -95,18 +95,43 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    // Hide the APK download promotion only inside the Android app WebView.
+                    // Remove the Android-app download promotion only inside this native app.
+                    // The website remains unchanged in ordinary mobile/desktop browsers.
                     view.evaluateJavascript("""(function(){
-                      var link = document.querySelector('a[href*="app-release.apk"]');
-                      if (!link) return;
-                      var section = link.closest('section');
-                      if (section) {
-                        var note = section.nextElementSibling;
-                        if (note && (note.textContent || '').includes('پس از دانلود')) note.remove();
-                        section.remove();
-                      } else {
-                        link.remove();
+                      function removeAppDownloadCard() {
+                        var nodes = Array.from(document.querySelectorAll('a,button,[role="button"]'));
+                        var trigger = nodes.find(function(el) {
+                          var t = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
+                          return t.includes('دانلود اپلیکیشن اندروید') || t.includes('دانلود برنامه اندروید');
+                        });
+                        if (!trigger) {
+                          trigger = Array.from(document.querySelectorAll('body *')).find(function(el) {
+                            if (el.children.length > 2) return false;
+                            var t = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
+                            return t.length < 90 && t.includes('دانلود اپلیکیشن اندروید');
+                          });
+                        }
+                        if (!trigger) return;
+                        var card = trigger;
+                        for (var i = 0; i < 8 && card.parentElement; i++) {
+                          var p = card.parentElement;
+                          var text = (p.innerText || p.textContent || '').replace(/\\s+/g, ' ');
+                          if (text.includes('نسخه اندروید') && (text.includes('AZIMI STORE') || text.includes('فروشگاه را همیشه'))) {
+                            card = p;
+                            break;
+                          }
+                          card = p;
+                        }
+                        if (card && card !== document.body && card.parentElement) {
+                          var note = card.nextElementSibling;
+                          if (note && (note.innerText || note.textContent || '').includes('پس از دانلود')) note.remove();
+                          card.remove();
+                        }
                       }
+                      removeAppDownloadCard();
+                      setTimeout(removeAppDownloadCard, 600);
+                      setTimeout(removeAppDownloadCard, 1600);
+                      setTimeout(removeAppDownloadCard, 3200);
                     })();""", null)
                 }
 
