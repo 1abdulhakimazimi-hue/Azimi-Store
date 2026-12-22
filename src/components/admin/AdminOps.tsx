@@ -513,8 +513,11 @@ export function CreateOrderAdmin({ notify }: { notify: (m: string) => void }) {
   const [saving, setSaving] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [name, setName] = useState("");
+  const [surname, setSurname] = useState("");
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [province, setProvince] = useState("");
+  const [city, setCity] = useState("");
+  const [alley, setAlley] = useState("");
   const [note, setNote] = useState("");
   const [productId, setProductId] = useState("");
   const [qty, setQty] = useState("1");
@@ -542,8 +545,8 @@ export function CreateOrderAdmin({ notify }: { notify: (m: string) => void }) {
   const chooseCustomer = (value: string) => {
     setCustomerId(value);
     const customer = customers.find((item) => String(item.id) === value);
-    if (customer) { setName(customer.name); setPhone(customer.phone); }
-    else { setName(""); setPhone(""); }
+    if (customer) { setName(customer.name); setSurname(""); setPhone(customer.phone); }
+    else { setName(""); setSurname(""); setPhone(""); }
   };
 
   const addLine = () => {
@@ -564,12 +567,14 @@ export function CreateOrderAdmin({ notify }: { notify: (m: string) => void }) {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    if (name.trim().length < 2 || phone.trim().length < 8 || address.trim().length < 5 || !lines.length) return notify("مشخصات مشتری، آدرس و حداقل یک محصول را وارد کنید.");
+    if (name.trim().length < 2 || surname.trim().length < 2 || phone.trim().length < 8 || province.trim().length < 2 || city.trim().length < 2 || alley.trim().length < 1 || !lines.length) return notify("تمام مشخصات مشتری و آدرس کوچه و حداقل یک محصول را وارد کنید.");
+    const fullName = `${name.trim()} ${surname.trim()}`;
+    const deliveryAddress = `ولایت: ${province.trim()}، شهر: ${city.trim()}، کوچه: ${alley.trim()}`;
     setSaving(true);
     setCreatedCode("");
     const result = await adm<{ code?: string; total?: number }>("/orders", {
       method: "POST",
-      body: { customerId: customerId ? Number(customerId) : null, name: name.trim(), phone: phone.trim(), address: address.trim(), note: note.trim(), items: lines.map((line) => ({ productId: line.productId, qty: line.qty })) },
+      body: { customerId: customerId ? Number(customerId) : null, name: fullName, phone: phone.trim(), address: deliveryAddress, note: note.trim(), items: lines.map((line) => ({ productId: line.productId, qty: line.qty })) },
     });
     setSaving(false);
     if (!result.ok) {
@@ -580,7 +585,7 @@ export function CreateOrderAdmin({ notify }: { notify: (m: string) => void }) {
     }
     setCreatedCode(result.data.code ?? "");
     notify("سفارش با موفقیت ثبت شد.");
-    setCustomerId(""); setName(""); setPhone(""); setAddress(""); setNote(""); setLines([]); setProductId(""); setQty("1");
+    setCustomerId(""); setName(""); setSurname(""); setPhone(""); setProvince(""); setCity(""); setAlley(""); setNote(""); setLines([]); setProductId(""); setQty("1");
     await load();
   };
 
@@ -603,10 +608,13 @@ export function CreateOrderAdmin({ notify }: { notify: (m: string) => void }) {
             <div className="flex items-center justify-between gap-2"><h3 className="font-black text-navy-900">👤 مشخصات مشتری</h3><span className="rounded-full bg-blue-50 px-3 py-1 text-[10px] font-bold text-blue-700">مرحله ۱</span></div>
             <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">انتخاب مشتری ثبت‌شده (اختیاری)</span><select className="field" value={customerId} onChange={(e) => chooseCustomer(e.target.value)}><option value="">مشتری جدید / ورود دستی مشخصات</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} — {customer.phone}</option>)}</select></label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">نام مشتری</span><input required minLength={2} className="field" value={name} onChange={(e) => { setName(e.target.value); setCustomerId(""); }} placeholder="نام و تخلص"/></label>
-              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">شماره تماس</span><input required inputMode="tel" dir="ltr" className="field text-end" value={phone} onChange={(e) => { setPhone(e.target.value); setCustomerId(""); }} placeholder="+93…"/></label>
+              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">نام</span><input required minLength={2} className="field" value={name} onChange={(e) => { setName(e.target.value); setCustomerId(""); }} placeholder="نام مشتری"/></label>
+              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">تخلص</span><input required minLength={2} className="field" value={surname} onChange={(e) => { setSurname(e.target.value); setCustomerId(""); }} placeholder="تخلص مشتری"/></label>
+              <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-bold text-navy-500">شماره تلفن</span><input required inputMode="tel" dir="ltr" className="field text-end" value={phone} onChange={(e) => { setPhone(e.target.value); setCustomerId(""); }} placeholder="+93…"/></label>
+              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">ولایت</span><input required minLength={2} className="field" value={province} onChange={(e) => setProvince(e.target.value)} placeholder="نام ولایت"/></label>
+              <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">شهر</span><input required minLength={2} className="field" value={city} onChange={(e) => setCity(e.target.value)} placeholder="نام شهر"/></label>
+              <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-bold text-navy-500">شماره یا نام کوچه</span><input required minLength={1} className="field" value={alley} onChange={(e) => setAlley(e.target.value)} placeholder="مثلاً کوچه ۴ یا کوچه گل‌ها"/></label>
             </div>
-            <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">آدرس تحویل</span><textarea required minLength={5} rows={2} className="field" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="ولایت، شهر، ناحیه و آدرس دقیق"/></label>
             <label className="block"><span className="mb-1 block text-xs font-bold text-navy-500">یادداشت سفارش (اختیاری)</span><textarea rows={2} className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیحات لازم برای تحویل یا مشتری"/></label>
           </section>
 
