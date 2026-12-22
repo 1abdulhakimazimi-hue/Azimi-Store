@@ -99,7 +99,7 @@ class MainActivity : Activity() {
                     // Keep the public website unchanged in ordinary browsers.
                     view.evaluateJavascript("""(function(){
                       function cleanText(el) {
-                        return (el && (el.innerText || el.textContent) || '').replace(/\\s+/g, ' ').trim();
+                        return (el && (el.innerText || el.textContent) || '').replace(/\s+/g, ' ').trim();
                       }
                       function removeAppDownloadCard() {
                         var trigger = Array.from(document.querySelectorAll('a,button,[role="button"]'))
