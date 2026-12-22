@@ -4,6 +4,7 @@ import { and, desc, eq, ilike, inArray, isNotNull, or, sql, asc } from "drizzle-
 import { db } from "@/db";
 import {
   categories,
+  businessApplications,
   coupons,
   customers,
   customerMessages,
@@ -15,6 +16,7 @@ import {
   products,
   reviews,
   settings,
+  sellerLedger,
   wishlist,
 } from "@/db/schema";
 import {
@@ -312,7 +314,13 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
             .where(and(eq(coupons.code, q.couponCode), or(eq(coupons.maxUses, 0), sql`${coupons.used} < ${coupons.maxUses}`))).returning({ id: coupons.id });
           if (!changed.length) throw new ShopError("COUPON_USED_UP");
         }
-        if (cu) await tx.update(customers).set({ points: sql`${customers.points} - ${q.pointsUsed} + ${q.pointsEarned}` }).where(eq(customers.id, cu.id));
+        if (cu) {
+          const pointsUpdated = await tx.update(customers)
+            .set({ points: sql`${customers.points} - ${q.pointsUsed} + ${q.pointsEarned}` })
+            .where(and(eq(customers.id, cu.id), sql`${customers.points} >= ${q.pointsUsed}`))
+            .returning({ id: customers.id });
+          if (!pointsUpdated.length) throw new ShopError("POINTS_CHANGED", 409);
+        }
         const infoRows = await tx.select({ id: products.id, sellerCustomerId: products.sellerCustomerId, purchaseCost: products.purchaseCost })
           .from(products).where(inArray(products.id, q.lines.map((line) => line.productId)));
         const info = new Map(infoRows.map((row) => [row.id, row]));
@@ -329,8 +337,8 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
           const [key, lines] = groups[index];
           const subtotal = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
           const last = index === groups.length - 1;
-          const discount = last ? q.discount - discountUsed : Math.round(q.discount * subtotal / Math.max(1, q.subtotal));
-          const points = last ? q.pointsUsed - pointsUsed : Math.round(q.pointsUsed * subtotal / Math.max(1, q.subtotal));
+          const discount = last ? q.discount - discountUsed : Math.floor(q.discount * subtotal / Math.max(1, q.subtotal));
+          const points = last ? q.pointsUsed - pointsUsed : Math.floor(q.pointsUsed * subtotal / Math.max(1, q.subtotal));
           discountUsed += discount; pointsUsed += points;
           let saved: typeof orders.$inferSelect | undefined;
           for (let attempt = 0; attempt < 5; attempt++) {
@@ -488,6 +496,37 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
       return json(rows.map((r, i) => ({ ...r, rank: i + 1 })));
     }
 
+    /* ---------- ثبت درخواست حساب تجاری با نگهداری خصوصی مدرک ---------- */
+    if (a === "business" && b === "application" && m === "POST") {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      const form = await req.formData();
+      const firstName = str(form.get("firstName"), 60);
+      const lastName = str(form.get("lastName"), 60);
+      const phone = normPhone(str(form.get("phone"), 20));
+      const province = str(form.get("province"), 80);
+      const city = str(form.get("city"), 80);
+      const plan = str(form.get("plan"), 20) || "month";
+      const file = form.get("document");
+      if (firstName.length < 2 || lastName.length < 2 || phone.replace(/\\D/g, "").length < 8 || !province || !city) return fail("APPLICATION_FIELDS_REQUIRED", 400);
+      if (!["trial", "week", "month"].includes(plan)) return fail("INVALID_BUSINESS_PLAN", 400);
+      if (!(file instanceof File)) return fail("DOCUMENT_REQUIRED", 400);
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) return fail("DOCUMENT_INVALID", 413);
+      const [current] = await db.select({ businessStatus: customers.businessStatus, businessTrialUsed: customers.businessTrialUsed, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+      if (current?.businessStatus === "pending") return fail("BUSINESS_APPLICATION_PENDING", 409);
+      if (current?.businessStatus === "active" && current.businessExpiresAt && current.businessExpiresAt > new Date()) return fail("BUSINESS_ALREADY_ACTIVE", 409);
+      if (plan === "trial" && current?.businessTrialUsed) return fail("BUSINESS_TRIAL_ALREADY_USED", 409);
+      const documentData = Buffer.from(await file.arrayBuffer());
+      await db.transaction(async (tx) => {
+        await tx.insert(businessApplications).values({
+          customerId: cu.id, firstName, lastName, phone, province, city,
+          documentMime: file.type, documentData, requestedPlan: plan, status: "pending",
+        });
+        await tx.update(customers).set({ businessStatus: "pending", businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
+      });
+      return json({ ok: true, status: "pending" });
+    }
+
     /* ---------- حساب تجاری مشتری ---------- */
     if (a === "business" && b === "me") {
       const cu = await currentCustomer(req);
@@ -507,6 +546,33 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         if (!["trial", "week", "month"].includes(String(d.plan))) return fail("INVALID_BUSINESS_PLAN");
         await db.update(customers).set({ businessStatus: "pending", businessRequestedAt: new Date() }).where(eq(customers.id, cu.id));
         return json({ ok: true, status: "pending", requestedPlan: d.plan });
+      }
+    }
+
+    /* ---------- دفتر حسابداری خصوصی فروشنده ---------- */
+    if (a === "business" && b === "accounting" && !c) {
+      const cu = await currentCustomer(req);
+      if (!cu) return fail("LOGIN_REQUIRED", 401);
+      if (m === "GET") {
+        const rows = await db.select().from(sellerLedger).where(eq(sellerLedger.sellerCustomerId, cu.id)).orderBy(desc(sellerLedger.createdAt)).limit(500);
+        const sales = await db.select({ total: orders.total, status: orders.status, paymentStatus: orders.paymentStatus, createdAt: orders.createdAt }).from(orders).where(eq(orders.sellerCustomerId, cu.id)).orderBy(desc(orders.createdAt)).limit(1000);
+        const validSales = sales.filter((o) => o.status !== "cancelled");
+        const revenue = validSales.reduce((sum, o) => sum + o.total, 0);
+        const received = validSales.filter((o) => ["paid", "completed", "success", "succeeded"].includes(String(o.paymentStatus).toLowerCase())).reduce((sum, o) => sum + o.total, 0);
+        const expenses = rows.filter((r) => r.type === "expense").reduce((sum, r) => sum + r.amount, 0);
+        const withdrawals = rows.filter((r) => r.type === "withdrawal").reduce((sum, r) => sum + r.amount, 0);
+        return json({ rows, summary: { revenue, received, due: Math.max(0, revenue - received), expenses, withdrawals, net: revenue - expenses - withdrawals, orderCount: validSales.length } });
+      }
+      if (m === "POST") {
+        const [account] = await db.select({ businessStatus: customers.businessStatus, businessExpiresAt: customers.businessExpiresAt }).from(customers).where(eq(customers.id, cu.id)).limit(1);
+        if (account?.businessStatus !== "active" || !account.businessExpiresAt || account.businessExpiresAt <= new Date()) return fail("BUSINESS_SUBSCRIPTION_EXPIRED", 403);
+        const d = await body(req);
+        const type = str(d.type, 20);
+        const title = str(d.title, 120);
+        const amount = Math.floor(num(d.amount));
+        if (!["expense", "withdrawal"].includes(type) || title.length < 2 || amount <= 0 || amount > 1000000000) return fail("ACCOUNTING_ENTRY_INVALID", 400);
+        const [entry] = await db.insert(sellerLedger).values({ sellerCustomerId: cu.id, type, title, amount, note: str(d.note, 500) }).returning();
+        return json({ ok: true, entry });
       }
     }
 
@@ -549,12 +615,19 @@ export async function handlePublic(req: NextRequest, seg: string[]): Promise<Nex
         if (!["preparing", "shipped", "delivered", "cancelled"].includes(status)) return fail("INVALID_STATUS");
         const [old] = await db.select().from(orders).where(and(eq(orders.id, id), eq(orders.sellerCustomerId, cu.id))).limit(1);
         if (!old) return fail("NOT_FOUND", 404);
+        if (old.status === "cancelled" && status !== "cancelled") return fail("ORDER_CANCELLED", 409);
         await db.transaction(async (tx) => {
-          await tx.update(orders).set({ status }).where(eq(orders.id, id));
-          if (status === "cancelled" && old.status !== "cancelled") {
-            await tx.delete(manualSales).where(eq(manualSales.orderId, id));
-            for (const item of old.items) await tx.update(products).set({ stock: sql`${products.stock} + ${item.qty}` })
-              .where(and(eq(products.id, item.productId), eq(products.sellerCustomerId, cu.id)));
+          if (status === "cancelled") {
+            const [transition] = await tx.update(orders).set({ status })
+              .where(and(eq(orders.id, id), eq(orders.sellerCustomerId, cu.id), sql`${orders.status} <> 'cancelled'`))
+              .returning({ id: orders.id });
+            if (transition) {
+              await tx.delete(manualSales).where(eq(manualSales.orderId, id));
+              for (const item of old.items) await tx.update(products).set({ stock: sql`${products.stock} + ${item.qty}` })
+                .where(and(eq(products.id, item.productId), eq(products.sellerCustomerId, cu.id)));
+            }
+          } else {
+            await tx.update(orders).set({ status }).where(and(eq(orders.id, id), eq(orders.sellerCustomerId, cu.id)));
           }
         });
         return json({ ok: true });

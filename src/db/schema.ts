@@ -84,6 +84,23 @@ export const customers = pgTable("customers", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const businessApplications = pgTable("business_applications", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  phone: text("phone").notNull(),
+  province: text("province").notNull(),
+  city: text("city").notNull(),
+  documentMime: text("document_mime").notNull(),
+  documentData: bytea("document_data").notNull(),
+  requestedPlan: text("requested_plan").notNull().default("month"),
+  status: text("status").notNull().default("pending"),
+  reviewNote: text("review_note").default("").notNull(),
+  submittedAt: timestamp("submitted_at").defaultNow().notNull(),
+  reviewedAt: timestamp("reviewed_at"),
+});
+
 export const customerSessions = pgTable("customer_sessions", {
   tokenHash: text("token_hash").primaryKey(),
   customerId: integer("customer_id")
@@ -217,3 +234,15 @@ export const manualSales = pgTable("manual_sales", {
   channel: text("channel").default("offline").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+
+/** دفتر مالی مستقل هر فروشنده؛ فقط مالک حساب به رکوردهای خودش دسترسی دارد. */
+export const sellerLedger = pgTable("seller_ledger", {
+  id: serial("id").primaryKey(),
+  sellerCustomerId: integer("seller_customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // expense | withdrawal | income
+  title: text("title").notNull(),
+  amount: integer("amount").notNull(),
+  note: text("note").default("").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [index("seller_ledger_owner_created_idx").on(t.sellerCustomerId, t.createdAt)]);

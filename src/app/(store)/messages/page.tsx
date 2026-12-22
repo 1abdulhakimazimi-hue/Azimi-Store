@@ -134,12 +134,12 @@ export default function MessagesPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-5 pb-24 sm:px-5 sm:py-8" dir="rtl">
-      <header className="relative mb-5 overflow-hidden rounded-[1.8rem] bg-gradient-to-l from-[#07152f] via-[#102b55] to-[#172e5c] p-5 text-white shadow-xl sm:p-7">
+      <header className="relative mb-5 overflow-hidden rounded-[1.8rem] bg-gradient-to-l from-[#06143a] via-[#073aa8] to-[#071b58] p-5 text-white shadow-xl sm:p-7">
         <div className="pointer-events-none absolute -left-12 -top-20 h-56 w-56 rounded-full border-[28px] border-amber-300/10" />
         <div className="pointer-events-none absolute -bottom-24 right-1/3 h-56 w-56 rounded-full bg-blue-400/10 blur-3xl" />
         <div className="relative flex flex-wrap items-center gap-4">
-          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-amber-200/30 bg-white/10 text-3xl shadow-inner">💬</div>
-          <div className="min-w-0 flex-1"><p className="text-[11px] font-black tracking-[.18em] text-amber-200">AZIMI STORE · MESSENGER</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">مرکز گفتگو</h1><p className="mt-1 text-xs text-blue-100/80 sm:text-sm">ارتباط مستقیم، خصوصی و سریع با فروشنده‌ها و پشتیبانی</p></div>
+          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-amber-200/30 bg-white/10 text-3xl shadow-inner">👑</div>
+          <div className="min-w-0 flex-1"><p className="text-[11px] font-black tracking-[.18em] text-amber-200">AZIMI STORE · MESSENGER</p><h1 className="mt-1 text-2xl font-black sm:text-3xl">پیام‌رسان فروشگاه عظیمی</h1><p className="mt-1 text-xs text-blue-100/80 sm:text-sm">ارتباط مستقیم، خصوصی و سریع با فروشنده‌ها و پشتیبانی</p></div>
           <Link href="/shop" className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20">بازگشت به فروشگاه ←</Link>
         </div>
         <div className="relative mt-5 flex flex-wrap gap-2 text-[11px] font-semibold">
@@ -151,13 +151,13 @@ export default function MessagesPage() {
 
       {business && (
         <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
-          <button onClick={() => { setMode("seller"); setSeller(null); setTarget(null); setSupportOpen(false); setRows([]); setSearch(""); }} className={"rounded-xl px-3 py-3 text-sm font-black transition " + (mode === "seller" ? "bg-slate-950 text-white shadow-md" : "text-slate-500 hover:bg-slate-50")}>📥 صندوق مشتریان {unreadTotal > 0 && <span className="ms-1 rounded-full bg-red-500 px-2 py-0.5 text-[10px] text-white">{unreadTotal}</span>}</button>
+          <button onClick={() => { setMode("seller"); setSeller(null); setTarget(null); setSupportOpen(false); setRows([]); setSearch(""); }} className={"rounded-xl px-3 py-3 text-sm font-black transition " + (mode === "seller" ? "bg-gradient-to-l from-[#06143a] to-[#0b45bd] text-white shadow-md" : "text-slate-500 hover:bg-slate-50")}>📥 صندوق مشتریان {unreadTotal > 0 && <span className="ms-1 rounded-full bg-red-500 px-2 py-0.5 text-[10px] text-white">{unreadTotal}</span>}</button>
           <button onClick={() => { setMode("customer"); setTarget(null); setSeller(null); setSupportOpen(false); setRows([]); setSearch(""); }} className={"rounded-xl px-3 py-3 text-sm font-black transition " + (mode === "customer" ? "bg-slate-950 text-white shadow-md" : "text-slate-500 hover:bg-slate-50")}>🏬 گفتگو با فروشنده‌ها</button>
         </div>
       )}
 
       <section className="grid min-h-[620px] gap-4 lg:grid-cols-[350px_minmax(0,1fr)]">
-        <aside className={(isOpen ? "hidden lg:flex" : "flex") + " min-h-[520px] flex-col overflow-hidden rounded-[1.6rem] border border-slate-200 bg-white shadow-lg"}>
+        <aside className={(isOpen ? "hidden lg:flex" : "flex") + " min-h-[520px] flex-col overflow-hidden rounded-[1.6rem] border border-blue-100 bg-white shadow-[0_12px_35px_rgba(12,48,110,.12)]"}>
           <div className="border-b border-slate-100 bg-slate-50/80 p-4">
             <div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-slate-900">{mode === "seller" ? "صندوق پیام‌ها" : "گفتگوهای شما"}</h2><p className="mt-1 text-[11px] text-slate-500">{mode === "seller" ? "پیام‌های مشتریان شما" : "فروشنده یا پشتیبانی را انتخاب کنید"}</p></div><span className="rounded-xl bg-white px-3 py-2 text-xs font-black text-slate-600 shadow-sm">{mode === "seller" ? inbox.length : sellers.length}</span></div>
             <div className="relative mt-4"><span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">⌕</span><input value={search} onChange={e => setSearch(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white py-3 pe-9 ps-3 text-sm outline-none transition focus:border-amber-400 focus:ring-4 focus:ring-amber-100" placeholder={mode === "seller" ? "جست‌وجوی مشتری…" : "جست‌وجوی فروشنده…"}/></div>
@@ -186,7 +186,7 @@ export default function MessagesPage() {
           <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 text-[10px] text-slate-400">پیام‌ها به‌صورت خودکار تازه می‌شوند.</div>
         </aside>
 
-        <section className={(isOpen ? "flex" : "hidden lg:flex") + " min-h-[620px] flex-col overflow-hidden rounded-[1.6rem] border border-slate-200 bg-white shadow-lg"}>
+        <section className={(isOpen ? "flex" : "hidden lg:flex") + " min-h-[620px] flex-col overflow-hidden rounded-[1.6rem] border border-blue-100 bg-white shadow-[0_12px_35px_rgba(12,48,110,.12)]"}>
           {isOpen ? (
             <>
               <div className="flex items-center gap-3 border-b border-slate-100 bg-white px-3 py-3.5 sm:px-5">
@@ -195,13 +195,13 @@ export default function MessagesPage() {
                 <span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{title}</b><small className="mt-1 flex items-center gap-1 text-[11px] text-emerald-600"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> گفتگوی اختصاصی</small></span>
                 <button onClick={() => void load()} aria-label="تازه‌سازی پیام‌ها" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-50 text-xl text-slate-500 transition hover:bg-amber-50 hover:text-amber-700">↻</button>
               </div>
-              <div onScroll={(event) => { const el = event.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }} className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_#ffffff_0%,_#f6f8fc_58%,_#eef2f8_100%)] p-3 sm:p-6">
+              <div onScroll={(event) => { const el = event.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }} className="flex flex-1 flex-col gap-3 overflow-y-auto bg-[radial-gradient(circle_at_15%_20%,rgba(59,130,246,.10)_0_2px,transparent_3px),radial-gradient(circle_at_80%_70%,rgba(59,130,246,.08)_0_2px,transparent_3px),linear-gradient(145deg,#eaf3ff,#dceaff_55%,#f2f7ff)] p-3 sm:p-6">
                 <div className="mx-auto mb-2 rounded-full border border-slate-200/80 bg-white/80 px-4 py-1.5 text-[10px] text-slate-400 shadow-sm">🔒 گفتگو فقط میان طرفین همین مکالمه است</div>
                 {loadingThread && !rows.length && <div className="space-y-3">{[1,2,3].map(x => <div key={x} className={"h-14 w-2/3 animate-pulse rounded-2xl bg-slate-200/70 " + (x % 2 ? "me-auto" : "ms-auto")}/>)}</div>}
                 {rows.map(r => {
                   const mine = mode === "seller" ? r.senderRole !== "customer" : r.senderRole === "customer";
                   return <div key={r.id} className={"flex " + (mine ? "justify-start" : "justify-end")}>
-                    <div className={"max-w-[88%] rounded-2xl px-4 py-3 shadow-sm sm:max-w-[76%] " + (mine ? "rounded-tr-md bg-gradient-to-br from-slate-900 to-[#142c53] text-white" : "rounded-tl-md border border-slate-200/80 bg-white text-slate-800")}>
+                    <div className={"max-w-[88%] rounded-2xl px-4 py-3 shadow-sm sm:max-w-[76%] " + (mine ? "rounded-tr-md bg-gradient-to-br from-[#087bff] via-[#0759ed] to-[#0736c8] text-white shadow-[0_8px_24px_rgba(0,82,220,.22)]" : "rounded-tl-md border border-blue-100 bg-white text-[#10234b] shadow-[0_7px_20px_rgba(30,80,150,.10)]")}>
                       {r.message && <p className="whitespace-pre-wrap break-words text-sm leading-7">{r.message}</p>}
                       {r.mediaDataUrl && r.mediaType === "image" && <a href={r.mediaDataUrl} target="_blank" rel="noreferrer"><img src={r.mediaDataUrl} className="mt-2 max-h-72 rounded-xl object-contain" alt="عکس ارسال‌شده"/></a>}
                       {r.mediaDataUrl && r.mediaType === "audio" && <audio controls src={r.mediaDataUrl} className="mt-2 max-w-full"/>}
@@ -215,7 +215,7 @@ export default function MessagesPage() {
               <div className="border-t border-slate-100 bg-white p-3 sm:p-4">
                 {file && <div className="mb-3 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-2.5"><img src={file.data} alt="پیش‌نمایش عکس" className="h-12 w-12 rounded-lg object-cover"/><span className="flex-1 text-xs font-bold text-amber-900">عکس آماده ارسال است</span><button onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = ""; }} className="rounded-lg px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-100">حذف</button></div>}
                 {sendingError && <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{sendingError}</p>}
-                <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 transition focus-within:border-amber-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-amber-100">
+                <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-gradient-to-l from-blue-50 to-white p-2 transition focus-within:border-blue-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-amber-100">
                   <button type="button" onClick={() => fileInput.current?.click()} aria-label="افزودن عکس" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-xl text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:text-amber-700">＋</button>
                   <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={e => choose(e.target.files?.[0])}/>
                   <textarea rows={1} value={msg} onChange={e => setMsg(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} className="max-h-32 min-h-11 flex-1 resize-y bg-transparent px-2 py-3 text-sm leading-6 outline-none placeholder:text-slate-400" placeholder="پیام خود را بنویسید…"/>

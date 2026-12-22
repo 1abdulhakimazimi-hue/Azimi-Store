@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   categories,
+  businessApplications,
   coupons,
   customers,
   customerSessions,
@@ -29,6 +30,7 @@ import {
 } from "./auth";
 import { body, clientIp, fail, json, normPhone, num, str } from "./http";
 import { DEFAULT_SETTINGS, ensureSeed } from "./seed";
+import { genOrderCode } from "./shop";
 
 const STATUSES = ["new", "preparing", "shipped", "delivered", "cancelled"];
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
@@ -95,6 +97,56 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
 
     if (!verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) return fail("UNAUTHORIZED", 401);
     await ensureSeed();
+
+    /* ---------- درخواست‌های خصوصی حساب تجاری ---------- */
+    if (a === "business-applications") {
+      if (m === "GET") {
+        const rows = await db.select({
+          id: businessApplications.id,
+          customerId: businessApplications.customerId,
+          firstName: businessApplications.firstName,
+          lastName: businessApplications.lastName,
+          phone: businessApplications.phone,
+          province: businessApplications.province,
+          city: businessApplications.city,
+          documentMime: businessApplications.documentMime,
+          documentData: businessApplications.documentData,
+          requestedPlan: businessApplications.requestedPlan,
+          status: businessApplications.status,
+          reviewNote: businessApplications.reviewNote,
+          submittedAt: businessApplications.submittedAt,
+        }).from(businessApplications).orderBy(desc(businessApplications.submittedAt)).limit(200);
+        return json(rows.map((row) => ({ ...row, documentData: Buffer.from(row.documentData).toString("base64") })));
+      }
+      if (m === "PATCH" && b) {
+        const d = await body(req);
+        const id = Number(b);
+        const status = str(d.status, 20);
+        const reviewNote = str(d.reviewNote, 500);
+        if (!Number.isInteger(id) || id < 1 || !["approved", "rejected"].includes(status)) return fail("INVALID_APPLICATION", 400);
+        const result = await db.transaction(async (tx) => {
+          const [application] = await tx.select().from(businessApplications).where(eq(businessApplications.id, id)).for("update").limit(1);
+          if (!application) return "NOT_FOUND" as const;
+          if (application.status !== "pending") return "ALREADY_REVIEWED" as const;
+          const now = new Date();
+          await tx.update(businessApplications).set({ status, reviewNote, reviewedAt: now }).where(eq(businessApplications.id, id));
+          if (status === "approved") {
+            const duration = application.requestedPlan === "trial" ? 3 : application.requestedPlan === "week" ? 7 : 30;
+            await tx.update(customers).set({
+              businessStatus: "active",
+              businessExpiresAt: new Date(now.getTime() + duration * 24 * 60 * 60 * 1000),
+              businessTrialUsed: application.requestedPlan === "trial",
+            }).where(eq(customers.id, application.customerId));
+          } else {
+            await tx.update(customers).set({ businessStatus: "rejected" }).where(eq(customers.id, application.customerId));
+          }
+          return "SAVED" as const;
+        });
+        if (result === "NOT_FOUND") return fail("NOT_FOUND", 404);
+        if (result === "ALREADY_REVIEWED") return fail("ALREADY_REVIEWED", 409);
+        return json({ ok: true, status });
+      }
+    }
 
     if (a === "raffle-control") {
       if (m === "GET") {
@@ -370,6 +422,77 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
 
     /* ---------- سفارش‌ها ---------- */
     if (a === "orders") {
+      if (m === "POST") {
+        const d = await body(req);
+        const name = str(d.name, 100);
+        const phone = normPhone(d.phone);
+        const address = str(d.address, 500);
+        const note = str(d.note, 500) || null;
+        const customerId = d.customerId ? num(d.customerId) : null;
+        const rawItems = Array.isArray(d.items) ? d.items.slice(0, 40) : [];
+        if (name.length < 2 || phone.length < 9 || phone.length > 16 || address.length < 5 || !rawItems.length) return fail("INVALID");
+        if (customerId) {
+          const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
+          if (!customer) return fail("CUSTOMER_NOT_FOUND", 404);
+        }
+        const requested = new Map<number, number>();
+        for (const item of rawItems) {
+          const id = num((item as Record<string, unknown>)?.productId);
+          const qty = num((item as Record<string, unknown>)?.qty);
+          if (!Number.isInteger(id) || id < 1 || !Number.isInteger(qty) || qty < 1 || qty > 10000) return fail("INVALID_ITEMS");
+          requested.set(id, (requested.get(id) ?? 0) + qty);
+        }
+        const ids = [...requested.keys()];
+        let created: { error: "PRODUCT_NOT_AVAILABLE" | "STOCK" | "INVALID_ITEMS" } | { order: typeof orders.$inferSelect };
+        try {
+          created = await db.transaction(async (tx) => {
+          const rows = await tx.select().from(products).where(inArray(products.id, ids));
+          if (rows.length !== ids.length || rows.some((product) => !product.active)) return { error: "PRODUCT_NOT_AVAILABLE" as const };
+          if (rows.some((product) => (requested.get(product.id) ?? 0) > product.stock)) return { error: "STOCK" as const };
+          const lines = rows.map((product) => ({
+            productId: product.id,
+            name: product.name,
+            price: product.salePrice && product.salePrice > 0 && product.salePrice < product.price ? product.salePrice : product.price,
+            qty: requested.get(product.id) ?? 0,
+            image: product.images[0] ?? null,
+          }));
+          if (lines.some((line) => line.qty < 1)) return { error: "INVALID_ITEMS" as const };
+          for (const line of lines) {
+            const changed = await tx.update(products).set({ stock: sql`${products.stock} - ${line.qty}` })
+              .where(and(eq(products.id, line.productId), eq(products.active, true), sql`${products.stock} >= ${line.qty}`))
+              .returning({ id: products.id });
+            if (!changed.length) throw new Error("ORDER_STOCK_CONFLICT");
+          }
+          const subtotal = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+          let saved: typeof orders.$inferSelect | undefined;
+          for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+              const [row] = await tx.insert(orders).values({
+                code: genOrderCode(), customerId, sellerCustomerId: null, name, phone, address, note,
+                items: lines, subtotal, discount: 0, pointsUsed: 0, couponCode: null, total: subtotal,
+                status: "new", paymentMethod: "cod", paymentStatus: "unpaid",
+              }).returning();
+              saved = row;
+              break;
+            } catch (error) {
+              if (attempt === 4) throw error;
+            }
+          }
+          if (!saved) throw new Error("ORDER_CODE_GENERATION_FAILED");
+          await tx.insert(manualSales).values(lines.map((line) => ({
+            productId: line.productId, orderId: saved!.id, productName: line.name, qty: line.qty,
+            salePrice: line.price, purchaseCost: rows.find((product) => product.id === line.productId)?.purchaseCost ?? 0,
+            channel: "online",
+          })));
+          return { order: saved };
+        });
+        } catch (error) {
+          if (error instanceof Error && error.message === "ORDER_STOCK_CONFLICT") return fail("STOCK", 409);
+          throw error;
+        }
+        if ("error" in created) return fail(created.error, created.error === "STOCK" ? 409 : 400);
+        return json({ ok: true, order: created.order, code: created.order.code, total: created.order.total });
+      }
       if (m === "GET") return json(await db.select().from(orders).orderBy(desc(orders.createdAt)).limit(300));
       if (m === "PATCH" && b) {
         const d = await body(req);
@@ -379,14 +502,24 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         const patch: Partial<typeof orders.$inferInsert> = {};
         if (typeof d.status === "string" && STATUSES.includes(d.status)) patch.status = d.status;
         if (d.paymentStatus === "paid" || d.paymentStatus === "unpaid") patch.paymentStatus = d.paymentStatus;
+        if (!Object.keys(patch).length) return fail("INVALID_UPDATE");
+        if (old.status === "cancelled" && patch.status && patch.status !== "cancelled") return fail("ORDER_CANCELLED", 409);
         await db.transaction(async (tx) => {
-          await tx.update(orders).set(patch).where(eq(orders.id, id));
-          // لغو سفارش: موجودی کالاها برگردانده می‌شود
-          if (patch.status === "cancelled" && old.status !== "cancelled") {
-            await tx.delete(manualSales).where(eq(manualSales.orderId, id));
-            for (const it of old.items) {
-              await tx.update(products).set({ stock: sql`${products.stock} + ${it.qty}` }).where(eq(products.id, it.productId));
+          if (patch.status === "cancelled") {
+            const [transition] = await tx.update(orders).set(patch)
+              .where(and(eq(orders.id, id), sql`${orders.status} <> 'cancelled'`))
+              .returning({ id: orders.id });
+            if (transition) {
+              // لغو سفارش: موجودی کالاها فقط یک‌بار برگردانده می‌شود.
+              await tx.delete(manualSales).where(eq(manualSales.orderId, id));
+              for (const it of old.items) {
+                await tx.update(products).set({ stock: sql`${products.stock} + ${it.qty}` }).where(eq(products.id, it.productId));
+              }
+            } else if (patch.paymentStatus) {
+              await tx.update(orders).set({ paymentStatus: patch.paymentStatus }).where(eq(orders.id, id));
             }
+          } else {
+            await tx.update(orders).set(patch).where(eq(orders.id, id));
           }
         });
         return json({ ok: true });
