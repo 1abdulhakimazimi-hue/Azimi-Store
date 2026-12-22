@@ -19,6 +19,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Button
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 
 class MainActivity : Activity() {
@@ -29,6 +33,9 @@ class MainActivity : Activity() {
     private val audioRequestCode = 4103
     private var pendingWebPermission: PermissionRequest? = null
     private var offlineWarningShown = false
+    private lateinit var loadingOverlay: FrameLayout
+    private val loadHandler = Handler(Looper.getMainLooper())
+    private var pageLoaded = false
     private val homeUrl = "https://azimi-store-5mu8.vercel.app/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,7 +74,12 @@ class MainActivity : Activity() {
         }
         root.addView(webView, FrameLayout.LayoutParams(-1, -1))
         root.addView(progress, FrameLayout.LayoutParams(-1, dp(3)))
+        loadingOverlay = FrameLayout(this).apply { setBackgroundColor(Color.rgb(242, 246, 253)) }
+        val loadingText = TextView(this).apply { text = "فروشگاه در حال باز شدن است..."; textSize = 16f; setTextColor(Color.rgb(35, 55, 90)); gravity = android.view.Gravity.CENTER }
+        loadingOverlay.addView(loadingText, FrameLayout.LayoutParams(-1, -1))
+        root.addView(loadingOverlay, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        loadHandler.postDelayed({ if (!pageLoaded && !isFinishing) showLoadError() }, 12000)
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -93,8 +105,18 @@ class MainActivity : Activity() {
                 userAgentString = userAgentString + " AzimiStoreAndroid/1.6"
             }
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    pageLoaded = false
+                    loadingOverlay.visibility = View.VISIBLE
+                    progress.visibility = View.VISIBLE
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
+                    pageLoaded = true
+                    loadHandler.removeCallbacksAndMessages(null)
+                    loadingOverlay.visibility = View.GONE
                     // Hide the app-download promotion only in the installed Android app.
                     // Keep the public website unchanged in ordinary browsers.
                     view.evaluateJavascript("""(function(){
@@ -160,21 +182,7 @@ class MainActivity : Activity() {
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                     super.onReceivedError(view, request, error)
-                    if (request.isForMainFrame && !offlineWarningShown) {
-                        offlineWarningShown = true
-                        runOnUiThread {
-                            AlertDialog.Builder(this@MainActivity)
-                                .setTitle("اتصال اینترنت")
-                                .setMessage("برای باز شدن کامل فروشگاه عظیمی، لطفاً اینترنت را وصل کنید. برنامه باز می‌ماند و محتوای ذخیره‌شده در صورت موجود بودن نمایش داده می‌شود.")
-                                .setPositiveButton("تلاش دوباره") { _, _ ->
-                                    offlineWarningShown = false
-                                    view.reload()
-                                }
-                                .setNegativeButton("ادامه") { dialog, _ -> dialog.dismiss() }
-                                .setOnCancelListener { offlineWarningShown = false }
-                                .show()
-                        }
-                    }
+                    if (request.isForMainFrame) runOnUiThread { showLoadError() }
                 }            }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -215,6 +223,19 @@ class MainActivity : Activity() {
             }
             loadUrl(homeUrl)
         }
+    }
+
+
+    private fun showLoadError() {
+        if (!::loadingOverlay.isInitialized || pageLoaded || isFinishing) return
+        loadingOverlay.removeAllViews()
+        loadingOverlay.visibility = View.VISIBLE
+        val panel = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(24)) }
+        val message = TextView(this).apply { text = "فروشگاه باز نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."; textSize = 16f; setTextColor(Color.rgb(35, 55, 90)); gravity = android.view.Gravity.CENTER }
+        val retry = Button(this).apply { text = "تلاش دوباره"; setOnClickListener { pageLoaded = false; loadingOverlay.visibility = View.VISIBLE; progress.visibility = View.VISIBLE; loadUrl(homeUrl); loadHandler.postDelayed({ if (!pageLoaded && !isFinishing) showLoadError() }, 12000) } }
+        panel.addView(message, android.widget.LinearLayout.LayoutParams(-1, dp(72)))
+        panel.addView(retry, android.widget.LinearLayout.LayoutParams(-2, dp(52)))
+        loadingOverlay.addView(panel, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun openExternalIfNeeded(uri: Uri): Boolean {
