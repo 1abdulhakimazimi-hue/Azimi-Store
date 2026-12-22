@@ -120,7 +120,7 @@ function Header() {
           </div>
         </form>
       </div>
-      <nav className="border-t border-white/10 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800">
+      <nav className="hidden border-t border-white/10 bg-gradient-to-l from-navy-950 via-navy-900 to-navy-800 md:block">
         <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 sm:px-4">
           {links.map((l) => {
             const base = l.href.split("?")[0];
@@ -141,7 +141,7 @@ function Footer() {
   const { t, settings } = useStore();
   const phone = settings.whatsapp || "09908561971";
   return (
-    <footer className="mt-16 bg-gradient-to-br from-navy-950 via-navy-900 to-[#101f43] text-white">
+    <footer className="mt-16 hidden bg-gradient-to-br from-navy-950 via-navy-900 to-[#101f43] text-white md:block">
       <div className="h-1 bg-gradient-to-r from-gold-700 via-gold-300 to-gold-600" />
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-3">
         <div>
