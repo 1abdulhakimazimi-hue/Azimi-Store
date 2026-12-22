@@ -250,7 +250,8 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
       const result = await db.transaction(async (tx) => {
         await tx.insert(settings).values([{ key: "raffle_winner", value: "" }, { key: "raffle_payments", value: "{}" }, { key: "raffle_entries", value: "[]" }]).onConflictDoNothing();
         const [winnerRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_winner")).for("update");
-        if (winnerRow?.value) return "CLOSED" as const;
+        const winner = winnerRow?.value ? JSON.parse(winnerRow.value) as { customerId?: number } : null;
+        if (winner?.customerId === customerId) return "WINNER" as const;
         const [paymentRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_payments")).for("update");
         const [entryRow] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, "raffle_entries")).for("update");
         const records = paymentRow?.value ? JSON.parse(paymentRow.value) as Record<string, unknown> : {};
@@ -260,7 +261,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
         await tx.update(settings).set({ value: JSON.stringify(entries.filter((entry) => entry.customerId !== customerId)) }).where(eq(settings.key, "raffle_entries"));
         return "DELETED" as const;
       });
-      if (result === "CLOSED") return fail("RAFFLE_CLOSED", 409);
+      if (result === "WINNER") return fail("WINNER_TICKET_PROTECTED", 409);
       return json({ ok: true, customerId });
     }
 
