@@ -392,9 +392,12 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           requested.set(id, (requested.get(id) ?? 0) + qty);
         }
         const ids = [...requested.keys()];
-        const created = await db.transaction(async (tx) => {
+        let created: Awaited<ReturnType<typeof db.transaction>>;
+        try {
+          created = await db.transaction(async (tx) => {
           const rows = await tx.select().from(products).where(inArray(products.id, ids));
           if (rows.length !== ids.length || rows.some((product) => !product.active)) return { error: "PRODUCT_NOT_AVAILABLE" as const };
+          if (rows.some((product) => (requested.get(product.id) ?? 0) > product.stock)) return { error: "STOCK" as const };
           const lines = rows.map((product) => ({
             productId: product.id,
             name: product.name,
@@ -407,7 +410,7 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
             const changed = await tx.update(products).set({ stock: sql`${products.stock} - ${line.qty}` })
               .where(and(eq(products.id, line.productId), eq(products.active, true), sql`${products.stock} >= ${line.qty}`))
               .returning({ id: products.id });
-            if (!changed.length) return { error: "STOCK" as const };
+            if (!changed.length) throw new Error("ORDER_STOCK_CONFLICT");
           }
           const subtotal = lines.reduce((sum, line) => sum + line.price * line.qty, 0);
           let saved: typeof orders.$inferSelect | undefined;
@@ -432,6 +435,10 @@ export async function handleAdmin(req: NextRequest, seg: string[]): Promise<Next
           })));
           return { order: saved };
         });
+        } catch (error) {
+          if (error instanceof Error && error.message === "ORDER_STOCK_CONFLICT") return fail("STOCK", 409);
+          throw error;
+        }
         if ("error" in created) return fail(created.error, created.error === "STOCK" ? 409 : 400);
         return json({ ok: true, order: created.order, code: created.order.code, total: created.order.total });
       }
