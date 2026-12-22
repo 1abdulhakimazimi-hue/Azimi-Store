@@ -649,3 +649,44 @@ export function CreateOrderAdmin({ notify }: { notify: (m: string) => void }) {
     </div>
   );
 }
+
+
+type PrivateBusinessApplication = {
+  id: number; customerId: number; firstName: string; lastName: string; phone: string;
+  province: string; city: string; documentMime: string; documentData: string;
+  requestedPlan: string; status: string; reviewNote: string; submittedAt: string;
+};
+
+export function BusinessApplicationsAdmin({ notify }: { notify: (m: string) => void }) {
+  const [rows, setRows] = useState<PrivateBusinessApplication[]>([]);
+  const [busy, setBusy] = useState<number | null>(null);
+  const load = useCallback(async () => {
+    const r = await adm<PrivateBusinessApplication[]>("/business-applications");
+    if (r.ok && Array.isArray(r.data)) setRows(r.data);
+    else notify("بارگذاری درخواست‌های تجاری انجام نشد");
+  }, [notify]);
+  useEffect(() => { void load(); }, [load]);
+  const review = async (id: number, status: "approved" | "rejected") => {
+    if (!confirm(status === "approved" ? "این درخواست تأیید و حساب تجاری فعال شود؟" : "این درخواست رد شود؟")) return;
+    setBusy(id);
+    const r = await adm("/business-applications/" + id, { method: "PATCH", body: { status } });
+    setBusy(null);
+    if (!r.ok) { notify("بررسی درخواست انجام نشد؛ دوباره تازه‌سازی کنید."); return; }
+    notify(status === "approved" ? "درخواست تأیید و حساب تجاری فعال شد." : "درخواست رد شد.");
+    await load();
+  };
+  const pending = rows.filter(row => row.status === "pending");
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-black">درخواست‌های خصوصی حساب تجاری</h2><p className="text-xs text-navy-500">این مشخصات و مدارک فقط در پنل مدیر قابل مشاهده است.</p></div><button onClick={() => void load()} className="rounded-xl bg-white px-4 py-2 text-sm shadow">↻ تازه‌سازی</button></div>
+    <div className="grid grid-cols-3 gap-2"><div className="card p-3"><div className="text-xs text-navy-400">همه درخواست‌ها</div><b className="text-2xl">{faNum(rows.length)}</b></div><div className="card p-3"><div className="text-xs text-navy-400">در انتظار</div><b className="text-2xl">{faNum(pending.length)}</b></div><div className="card p-3"><div className="text-xs text-navy-400">بررسی‌شده</div><b className="text-2xl">{faNum(rows.length-pending.length)}</b></div></div>
+    {pending.map(row => <article key={row.id} className="card space-y-3 border-r-4 border-amber-400 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-black">{row.firstName} {row.lastName}</h3><p className="text-sm text-navy-500" dir="ltr">{row.phone}</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">در انتظار بررسی</span></div>
+      <div className="grid gap-2 text-sm sm:grid-cols-2"><div>ولایت: <b>{row.province}</b></div><div>شهر: <b>{row.city}</b></div><div>شماره مشتری: {faNum(row.customerId)}</div><div>نوع درخواست: {row.requestedPlan === "trial" ? "آزمایشی" : row.requestedPlan === "week" ? "یک‌هفته‌ای" : "یک‌ماهه"}</div><div>تاریخ ارسال: {faDate(row.submittedAt)}</div></div>
+      <div className="rounded-xl bg-slate-50 p-3"><p className="mb-2 text-xs font-bold text-navy-500">مدرک شناسایی خصوصی</p><a href={`data:${row.documentMime};base64,${row.documentData}`} target="_blank" rel="noreferrer" className="inline-block"><img src={`data:${row.documentMime};base64,${row.documentData}`} alt="مدرک شناسایی متقاضی" className="max-h-72 max-w-full rounded-lg border object-contain"/></a></div>
+      <div className="flex flex-wrap gap-2 border-t pt-3"><button disabled={busy===row.id} onClick={() => void review(row.id,"approved")} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">تأیید و فعال‌سازی</button><button disabled={busy===row.id} onClick={() => void review(row.id,"rejected")} className="rounded-xl bg-red-50 px-4 py-2 text-sm font-bold text-red-600 disabled:opacity-50">رد درخواست</button></div>
+    </article>)}
+    {!pending.length && <div className="card p-8 text-center text-navy-400">درخواست در انتظار بررسی وجود ندارد.</div>}
+    <h3 className="pt-2 font-extrabold">سوابق درخواست‌ها</h3>
+    {rows.filter(row => row.status !== "pending").map(row => <div key={row.id} className="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><span>{row.firstName} {row.lastName} · {row.province}، {row.city}</span><span className={row.status === "approved" ? "font-bold text-emerald-700" : "font-bold text-red-600"}>{row.status === "approved" ? "تأیید شده" : "رد شده"}</span></div>)}
+  </div>;
+}
