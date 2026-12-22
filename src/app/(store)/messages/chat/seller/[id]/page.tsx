@@ -1,4 +1,4 @@
-import { MessagesPage } from "@/app/(store)/messages/page";
+import MessagesPage from "@/components/MessagesPage";
 
 export default async function SellerConversationRoute({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
