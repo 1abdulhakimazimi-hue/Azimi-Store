@@ -226,7 +226,7 @@ export default function RafflePage() {
           </div>
 
           <div className="relative mx-auto mt-7 max-w-xl rounded-2xl bg-gradient-to-r from-amber-200 via-yellow-500 to-amber-700 p-[1.5px] shadow-[0_0_30px_rgba(250,204,21,.15)]">
-            <button type="button" onClick={()=>void joinAndOpenWhatsApp()} disabled={joining||!!raffle?.winner||raffle?.active===false} className="flex w-full items-center justify-center gap-3 rounded-[14px] bg-gradient-to-b from-[#163c75] to-[#071a39] px-4 py-4 text-lg font-black text-amber-200 transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xl"><span className="text-2xl">🎟️</span>{joining?"در حال ثبت درخواست...":raffle?.winner?"ثبت‌نام این دوره بسته شد":raffle?.active===false?"ثبت‌نام موقتاً غیرفعال است":"اشتراک در قرعه‌کشی"}</button>
+            <button type="button" onClick={()=>void joinAndOpenWhatsApp()} disabled={joining||!!raffle?.winner||raffle?.active===false} className="flex w-full items-center justify-center gap-3 rounded-[14px] bg-gradient-to-b from-[#163c75] to-[#071a39] px-4 py-4 text-lg font-black text-amber-200 transition hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xl"><span className="text-2xl">🟢</span>{joining?"در حال ثبت درخواست...":raffle?.winner?"ثبت‌نام این دوره بسته شد":raffle?.active===false?"ثبت‌نام موقتاً غیرفعال است":"ثبت‌نام در قرعه‌کشی از طریق واتساپ"}</button>
           </div>
           <p className="relative mt-3 text-center text-[10px] text-blue-100/55">هزینهٔ اشتراک: ۵۰ افغانی · تأیید نهایی توسط مدیریت</p>
         </section>
