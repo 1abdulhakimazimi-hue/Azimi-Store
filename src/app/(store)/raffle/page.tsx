@@ -152,7 +152,7 @@ export default function RafflePage() {
       return;
     }
     const message = "سلام، برای اشتراک در قرعه‌کشی جایزه بزرگ AZIMI STORE درخواست ثبت‌نام دارم. لطفاً پرداخت و مشخصات حسابم را بررسی کنید.";
-    window.location.href = whatsappLink(settings.whatsapp || "09908561971", message);
+    window.location.href = whatsappLink("+989908561971", message);
   };
 
   const people = (raffle?.participants ?? []).slice(0, 50);
